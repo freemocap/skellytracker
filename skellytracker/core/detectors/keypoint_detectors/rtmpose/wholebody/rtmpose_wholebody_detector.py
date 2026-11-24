@@ -160,6 +160,16 @@ class RTMPoseKeypointDetector(KeypointDetector):
         input_name = ort_session.get_inputs()[0].name
         simcc_x, simcc_y = self.session.run(self.config.model_name, {input_name: inp})
 
+        # The MIGraphX EP (AMD ROCm) compiles this model with the two SIMCC
+        # output bindings swapped: every value is bit-identical to CPU but
+        # simcc_x carries the H-binned map and vice versa (verified on a
+        # RX 7900 XTX / gfx1100). Detect by bin count and undo.
+        if (
+            simcc_x.shape[-1] == input_h * _SIMCC_SPLIT_RATIO
+            and simcc_y.shape[-1] == input_w * _SIMCC_SPLIT_RATIO
+        ):
+            simcc_x, simcc_y = simcc_y, simcc_x
+
         keypoints_xy, scores = rtmpose_letterbox_postprocess(
             simcc_x=simcc_x,
             simcc_y=simcc_y,

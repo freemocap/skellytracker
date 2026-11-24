@@ -265,21 +265,62 @@ from skellytracker.core.sessions.execution_provider_name import ExecutionProvide
 _PROVIDER_EP_NAME: dict[str, str] = {
     "trt": "TensorrtExecutionProvider",
     "cuda": "CUDAExecutionProvider",
+    "migraphx": "migraphx",
     "coreml": "CoreMLExecutionProvider",
     "directml": "DmlExecutionProvider",
     "cpu": "CPUExecutionProvider",
 }
+
+_migraphx_registered = False
+
+
+def _ensure_migraphx_plugin() -> bool:
+    """Register the onnxruntime-ep-migraphx plugin EP if it is installed.
+
+    AMD ships the MIGraphX EP as a *plugin* library (onnxruntime-ep-migraphx
+    wheel) rather than built into the onnxruntime package, so it must be
+    registered via ort.register_execution_provider_library() before any
+    session can use it. The plugin's .so also needs the MIGraphX runtime
+    (migraphx-libs) resolvable, so that is preloaded first.
+
+    Idempotent; returns True when the "migraphx" provider is available.
+    """
+    global _migraphx_registered
+    if _migraphx_registered:
+        return True
+    try:
+        import onnxruntime_ep_migraphx  # type: ignore[import-not-found]
+    except ImportError:
+        return False
+    try:
+        import migraphx_libs  # type: ignore[import-not-found]
+
+        lib_dir = Path(migraphx_libs.__file__).parent
+        for candidate in sorted(lib_dir.glob("libmigraphx.so*")):
+            if "device" not in candidate.name:
+                ctypes.CDLL(str(candidate), mode=ctypes.RTLD_GLOBAL)
+                break
+    except (ImportError, OSError):
+        pass  # the EP .so may still resolve its deps via LD_LIBRARY_PATH
+    try:
+        ort.register_execution_provider_library("migraphx", onnxruntime_ep_migraphx.get_library_path())
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("migraphx plugin registration failed: %s", exc)
+        return False
+    _migraphx_registered = True
+    return True
 
 
 def auto_detect_provider() -> ExecutionProviderName:
     """Probe available ONNX Runtime providers and return the best one.
 
     Called when the caller did not specify an execution provider. Probes in
-    preference order: trt → cuda → coreml (macOS only) → cpu. Never raises —
-    cpu is always available.
+    preference order: trt → cuda → migraphx (AMD, if the plugin is installed)
+    → coreml (macOS only) → cpu. Never raises — cpu is always available.
     """
+    _ensure_migraphx_plugin()  # no-op unless onnxruntime-ep-migraphx is installed
     available = set(ort.get_available_providers())
-    probe_order: list[ExecutionProviderName] = ["trt", "cuda", "coreml", "cpu"]
+    probe_order: list[ExecutionProviderName] = ["trt", "cuda", "migraphx", "coreml", "cpu"]
     for candidate in probe_order:
         ep = _PROVIDER_EP_NAME[candidate]
         if candidate == "coreml" and sys.platform != "darwin":
@@ -305,6 +346,8 @@ def require_provider(requested: ExecutionProviderName) -> None:
     """
     from skellytracker.core.sessions.session_errors import SessionCreationError
 
+    if requested == "migraphx":
+        _ensure_migraphx_plugin()  # registers the plugin EP before probing
     available = set(ort.get_available_providers())
     ep_name = _PROVIDER_EP_NAME.get(requested)
     if ep_name and ep_name in available:
@@ -540,6 +583,12 @@ def build_tuned_ort_session(
         providers.append("CPUExecutionProvider")
     elif provider == "cuda":
         providers.append(("CUDAExecutionProvider", cuda_provider_options(gpu_mem_limit=gpu_mem_limit, device_id=device_id)))
+        providers.append("CPUExecutionProvider")
+    elif provider == "migraphx":
+        # AMD ROCm GPUs (gfx1100 etc.) via the onnxruntime-ep-migraphx plugin.
+        # Models with unsupported ops fall back per-session to CPU automatically.
+        _ensure_migraphx_plugin()
+        providers.append("migraphx")
         providers.append("CPUExecutionProvider")
     elif provider == "coreml":
         # CoreML EP uses Metal on Apple Silicon. Dynamic batch dims crash CoreML
