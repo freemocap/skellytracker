@@ -780,3 +780,14 @@ def ensure_cuda_dlls_loaded() -> None:
 
     _make_nvidia_pip_dlls_discoverable_on_windows()
     ort.preload_dlls()
+
+
+# =============================================================================
+# Import-time plugin registration
+# =============================================================================
+
+# Register the MIGraphX plugin EP as soon as this module is imported, so that
+# consumers who call ort.get_available_providers() directly (e.g. FreeMoCap's
+# /onnx/execution_providers endpoint) see "migraphx" before any session is
+# created. Idempotent and a no-op unless onnxruntime-ep-migraphx is installed.
+_ensure_migraphx_plugin()
