@@ -260,6 +260,19 @@ These are availability counts, not accuracy or throughput measurements. Reports
 are ignored under .test-artifacts/crop-policy-{before,after,mediapipe}.xml. Live
 visual acceptance remains open. No cameras or running application were touched.
 
+## Body-derived face crop and tracking loss
+
+The MediaPipe body stage supplies the face center from the available nose and
+eye keypoints. The square side is 2.5 times the largest available ear-to-ear
+or nose-to-ear distance, with a 60-pixel minimum. A missing center suppresses
+face inference. The face child publishes the clipped source-image rectangle.
+
+RTMW requests fresh person detection on the next frame when a measured pose
+loses its usable two-dimensional extent. After an empty search it returns to
+the configured interval, five seconds at the preset's video frame rate
+(150 frames at 30 fps). ONNX person detection runs on all views together.
+Pose inference uses the available crops and skips an entirely empty batch.
+
 ## Hands only
 
 The `mediapipe_hands` preset runs one full-frame Hand Landmarker per camera. In

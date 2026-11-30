@@ -281,10 +281,8 @@ def build_mediapipe_tracker_config(
     Pose is the parent "body" stage; left_hand/right_hand use shared hand crops
     (see mediapipe_hand_stage) instead of full-frame
     sibling detectors, since hands occupy a tiny fraction of a full-body frame
-    and MediaPipe's palm detector struggles to find them at that scale. Face
-    is also a child stage (full-frame, no crop) purely to preserve the
-    existing pose/right_hand/left_hand/face point ordering that
-    the prepared keypoint assembly and tracker profile expect.
+    and MediaPipe's palm detector struggles to find them at that scale.
+    The face child uses the pose detector's facial keypoints in source pixels.
     """
     from skellytracker.core.detectors.keypoint_detectors.mediapipe.body.mediapipe_pose_detector import (
         MediapipePoseDetectorConfig,
@@ -340,6 +338,17 @@ def build_mediapipe_tracker_config(
                     ),
                     DetectionStageConfig(
                         name="face",
+                        object_detector=KeypointBoundingBoxDetectorConfig(
+                            center_keypoint_names=("nose", "left_eye", "right_eye"),
+                            scale_keypoint_pairs=(
+                                ("left_ear", "right_ear"),
+                                ("nose", "left_ear"),
+                                ("nose", "right_ear"),
+                            ),
+                            scale_factor=2.5,
+                            min_box_size_px=60.0,
+                        ),
+                        bbox_smoothing=BBoxSmoothingConfig(),
                         keypoint_detectors=[
                             MediapipeFaceDetectorConfig(
                                 num_faces=num_faces,

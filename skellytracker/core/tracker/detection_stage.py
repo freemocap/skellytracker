@@ -150,12 +150,17 @@ class DetectionStage:
             crop, crop_bbox, state, context
         )
 
+        if self.bbox_policy.keypoint_bbox_expansion is not None:
+            measured = any(self._has_pose_extent(points) for points in raw_keypoints)
+            bbox_state = replace(bbox_state, pose_measured=measured,
+                                 retry_after_loss=state.bbox_state.pose_measured and not measured)
+
         # 4. Keypoint smoothing (one-euro/Kalman filter)
         merged, updated_kp_states = self._smooth_keypoints(raw_keypoints, state, dt)
 
         # 4b. Refresh the keypoint-tracked bbox every frame (detect or skip) from
         # this frame's actual keypoints — see BBoxSmoothingState.keypoint_tracked_bbox.
-        if self.bbox_policy.keypoint_bbox_expansion is not None and merged is not None:
+        if self.bbox_policy.keypoint_bbox_expansion is not None and merged is not None and crop_bbox is not None:
             fresh_tracked = predict_bbox_from_keypoints(
                 merged,
                 self.bbox_policy.keypoint_bbox_expansion,
@@ -185,6 +190,13 @@ class DetectionStage:
             consecutive_resets=updated_resets,
         )
         return obs, updated_state
+
+    def _has_pose_extent(self, points: Keypoints) -> bool:
+        """A reusable pose needs measured, visible points spanning both image axes."""
+        valid = (np.isfinite(points.xyz).all(axis=1) & (points.visibility > 0)
+                 & (points.visibility >= self.bbox_policy.keypoint_bbox_min_visibility))
+        xy = points.xy[valid]
+        return len(xy) >= 2 and bool(np.all(np.ptp(xy, axis=0) > 0))
 
     def _smooth_bbox(self, raw_bbox: BoundingBox | None,
                      bbox_state: BBoxSmoothingState, dt: float | None):
@@ -559,8 +571,11 @@ class DetectionStage:
         # (index i) so misses_per_cam[cam_id][i] lines up with keypoint_detectors[i].
         misses_per_cam: dict[str, list[int]] = {cam_id: [] for cam_id in cam_ids}
         resets_per_cam: dict[str, list[int]] = {cam_id: [] for cam_id in cam_ids}
+        pose_measured = dict.fromkeys(cam_ids, False)
 
         def _update_misses(cam_id: str, detector: KeypointDetector, kpts: Keypoints, i: int) -> None:
+            if self.bbox_policy.keypoint_bbox_expansion is not None and self._has_pose_extent(kpts):
+                pose_measured[cam_id] = True
             prior_state = states.get(cam_id, StageState())
             prev_misses = (
                 prior_state.consecutive_misses[i]
@@ -698,8 +713,13 @@ class DetectionStage:
         # ── 5b. Refresh the keypoint-tracked bbox every frame (detect or skip) ──
         if self.bbox_policy.keypoint_bbox_expansion is not None:
             for cam_id in cam_ids:
+                bbox_state = bbox_states_per_cam[cam_id]
+                bbox_states_per_cam[cam_id] = replace(
+                    bbox_state, pose_measured=pose_measured[cam_id],
+                    retry_after_loss=bbox_state.pose_measured and not pose_measured[cam_id],
+                )
                 merged = merged_per_cam[cam_id]
-                if merged is None:
+                if merged is None or crop_bboxes[cam_id] is None:
                     continue
                 fresh_tracked = predict_bbox_from_keypoints(
                     merged,

@@ -17,7 +17,7 @@ Add extras to enable additional tracker backends. Pick the bundle that matches y
 
 | Extra | Hardware | What's included |
 |---|---|---|
-| `recommended-cpu` | Any platform (CPU / Apple Silicon) | MediaPipe + RTMPose + YOLOX on CPU; enables CoreML EP on macOS |
+| `recommended-cpu` | Windows/Linux CPU or Apple Silicon | MediaPipe + RTMPose + YOLOX on CPU; enables CoreML EP on macOS |
 | `recommended-cuda` | NVIDIA GPU (Linux / Windows) | MediaPipe + RTMPose + YOLOX with TensorRT (best performance) |
 | `all-cpu` | Same as `recommended-cpu` | — |
 | `all-cuda` | NVIDIA GPU, CUDA 12 only | MediaPipe + RTMPose + YOLOX via CUDA EP (no TensorRT) |
@@ -69,6 +69,23 @@ Available granular extras: `mediapipe`, `onnx`, `onnx-cpu`, `onnx-cuda`, `onnx-t
 > **Note:** `onnx-*` backend extras are mutually exclusive — install exactly one.
 
 ## Quick start
+
+### RTMPose on Intel macOS
+
+For YOLOX and RTMPose on an Intel Mac, install the ONNX-only extras with
+`pip install ".[onnx,onnx-cpu]"` from the checkout. The Intel macOS CPU
+extra selects ONNX Runtime 1.23.2. MediaPipe Tasks wheels are unavailable
+on Intel macOS, so the MediaPipe extra supplies no backend there. Select the
+CPU provider explicitly:
+
+```bash
+python -m skellytracker.core.detectors.keypoint_detectors.rtmpose.run_demo --provider cpu --camera 0
+```
+
+The demo checks for a person every 100 processed frames and once immediately
+after losing a tracked pose. If the search finds an empty view, the periodic
+checks continue. Set `--redetect-frames` to another positive interval or use
+`--no-detector` for full-frame pose inference.
 
 ### MediaPipe (pose, hands, face)
 

@@ -32,6 +32,10 @@ class BBoxSmoothingState:
     # keypoint-tracked crop is allowed to shrink between redetects — see
     # BBoxPolicy.min_detected_bbox_ratio.
     last_detected_bbox: BoundingBox | None = None
+    # Raw pose extent drives a one-frame retry on the tracked-to-lost transition.
+    # Smoothing can retain previous measurements after the subject leaves.
+    pose_measured: bool = False
+    retry_after_loss: bool = False
 
 
 @dataclass

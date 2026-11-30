@@ -89,5 +89,5 @@ def tracker_profile(preset: str) -> TrackerProfile:
         return TrackerProfile(preset, load_point_names(body) + hand_names + load_point_names(face),
                               load_connections(body) + hand_edges + load_connections(face),
                               (MEDIAPIPE_BODY_MAPPING, MEDIAPIPE_HAND_MAPPING),
-                              (('body', 'right_hand'), ('body', 'left_hand')))
+                              (('body', 'right_hand'), ('body', 'left_hand'), ('body', 'face')))
     raise ValueError(f"Unknown tracker preset {preset!r}")

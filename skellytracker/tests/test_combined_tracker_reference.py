@@ -99,3 +99,68 @@ def test_combined_reference_recording(dataset, mode, preset, record_property):
     assert visible_points > 0
     record_property("observations", total_observations)
     record_property("finite_hand_keypoints", hand_points)
+
+
+@pytest.mark.video
+@pytest.mark.parametrize("dataset", ["freemocap_test_data", "freemocap_sample_data"])
+def test_mediapipe_child_crops_and_keypoints_match_between_entrypoints(dataset, record_property):
+    root = Path(os.environ.get("SKELLYTRACKER_REFERENCE_ROOT",
+                               str(Path.home() / "freemocap_data/testing/prepared")))
+    paths = sorted((root / dataset / "current/recordings" / dataset / "synchronized_videos").glob("*.mp4"))
+    if not paths:
+        pytest.skip(f"Prepared reference recording unavailable: {root / dataset}")
+
+    config = human_tracker_config(preset="mediapipe")
+    profile = tracker_profile("mediapipe")
+    frames = {}
+    expected = {}
+    for path in paths:
+        capture = cv2.VideoCapture(str(path))
+        single = build_tracker(config, batch_size=1)
+        state = TrackerState()
+        try:
+            fps = capture.get(cv2.CAP_PROP_FPS)
+            for number in range(6):
+                ok, frame = capture.read()
+                assert ok
+                timestamp = round(number * 1000 / fps)
+                frames[number, path.stem] = (timestamp, frame)
+                observation, state = single.process_image(frame, number, state, timestamp_ms=timestamp)
+                expected[number, path.stem] = observation.stages["body"]
+        finally:
+            single.close()
+            capture.release()
+
+    batch = build_tracker(config, batch_size=len(paths))
+    states = {}
+    found = dict.fromkeys(("right_hand", "left_hand", "face"), 0)
+    child_indices = {
+        child: [i for i, name in enumerate(profile.keypoint_names) if name.startswith(child + "_")]
+        for child in found
+    }
+    try:
+        for number in range(6):
+            timestamp = frames[number, paths[0].stem][0]
+            assert all(frames[number, path.stem][0] == timestamp for path in paths)
+            images = {path.stem: frames[number, path.stem][1] for path in paths}
+            observations, states = batch.process_batch(images, number, states, timestamp_ms=timestamp)
+            for camera, observation in observations.items():
+                actual = observation.stages["body"]
+                reference = expected[number, camera]
+                assert tuple(actual.children) == tuple(reference.children) == tuple(found)
+                assert actual.keypoints.names == reference.keypoints.names == profile.keypoint_names
+                np.testing.assert_allclose(actual.keypoints.xyz, reference.keypoints.xyz, rtol=0, atol=1e-3)
+                np.testing.assert_allclose(actual.keypoints.visibility, reference.keypoints.visibility, atol=1e-5)
+                for child, stage in actual.children.items():
+                    assert stage.bounding_boxes == reference.children[child].bounding_boxes
+                    points = actual.keypoints.xy[child_indices[child]]
+                    visible = points[np.isfinite(points).all(axis=1)]
+                    if len(visible):
+                        box, = stage.bounding_boxes
+                        x, y = np.median(visible, axis=0)
+                        assert box.x1 <= x <= box.x2 and box.y1 <= y <= box.y2
+                        found[child] += 1
+    finally:
+        batch.close()
+    record_property("observations_with_child_points", str(found))
+    assert all(found.values()), found
