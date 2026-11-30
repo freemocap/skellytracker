@@ -5,12 +5,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-import mediapipe as mp
 import numpy as np
 from numpy.typing import NDArray
 
 from skellytracker.core.config.detector_configs import KeypointDetectorConfig
 from skellytracker.core.data_primitives import Keypoints
+from skellytracker.core.io.mapping_paths import MEDIAPIPE_BODY_MAPPING
 from skellytracker.core.detectors.detection_context import DetectionContext
 from skellytracker.core.detectors.detector_base_classes import (
     KEYPOINT_DETECTOR_REGISTRY,
@@ -24,9 +24,9 @@ from skellytracker.core.detectors.keypoint_detectors.mediapipe.mediapipe_model_m
     get_pose_model_path,
 )
 from skellytracker.core.sessions.mediapipe_session import MediaPipeSession
+from skellytracker.core.detectors.keypoint_detectors.mediapipe.mediapipe_task import MediaPipeTask
 
 _POINT_NAMES: tuple[str, ...] = load_point_names(Path(__file__).parent / "mediapipe_body.yaml")
-_NUM_LANDMARKS = len(_POINT_NAMES)
 
 
 class MediapipePoseDetectorConfig(KeypointDetectorConfig):
@@ -41,7 +41,7 @@ class MediapipePoseDetectorConfig(KeypointDetectorConfig):
 
 @dataclass
 class MediapipePoseKeypointDetector(KeypointDetector):
-    """Detects body pose landmarks using MediaPipe PoseLandmarker.
+    """Detects body pose keypoints using MediaPipe PoseLandmarker.
 
     Returns 33 named keypoints in pixel space. Points not detected have NaN
     coordinates and 0.0 visibility.
@@ -63,7 +63,7 @@ class MediapipePoseKeypointDetector(KeypointDetector):
         return rgb, EmptyMetadata()
 
     def postprocess(self, raw: Any, metadata: EmptyMetadata) -> Keypoints:
-        """Extract landmarks from a MediaPipe PoseLandmarkerResult.
+        """Extract keypoints from a MediaPipe PoseLandmarkerResult.
 
         raw is the result object returned by landmarker.detect() or
         detect_for_video(). image dimensions are encoded in EmptyMetadata —
@@ -82,13 +82,13 @@ class MediapipePoseKeypointDetector(KeypointDetector):
         if not result.pose_landmarks:
             return Keypoints.empty(self._point_names)
 
-        landmarks = result.pose_landmarks[0]
+        lms = result.pose_landmarks[0]
         xyz = np.array(
-            [(lm.x * w, lm.y * h, lm.z * w) for lm in landmarks],
+            [(lm.x * w, lm.y * h, lm.z * w) for lm in lms],
             dtype=np.float64,
         )
         visibility = np.array(
-            [lm.visibility if lm.visibility is not None else 0.0 for lm in landmarks],
+            [lm.visibility if lm.visibility is not None else 0.0 for lm in lms],
             dtype=np.float64,
         )
         return Keypoints(names=self._point_names, xyz=xyz, visibility=visibility)
@@ -100,6 +100,7 @@ class MediapipePoseKeypointDetector(KeypointDetector):
     ) -> Keypoints:
         h, w = image.shape[:2]
         rgb = _to_rgb(image)
+        import mediapipe as mp  # noqa: PLC0415 — heavy; deferred to the per-frame path
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
 
         if self.session.running_mode == "video":
@@ -115,13 +116,13 @@ class MediapipePoseKeypointDetector(KeypointDetector):
         if not result.pose_landmarks:
             return Keypoints.empty(self._point_names)
 
-        landmarks = result.pose_landmarks[0]
+        lms = result.pose_landmarks[0]
         xyz = np.array(
-            [(lm.x * w, lm.y * h, lm.z * w) for lm in landmarks],
+            [(lm.x * w, lm.y * h, lm.z * w) for lm in lms],
             dtype=np.float64,
         )
         visibility = np.array(
-            [lm.visibility if lm.visibility is not None else 0.0 for lm in landmarks],
+            [lm.visibility if lm.visibility is not None else 0.0 for lm in lms],
             dtype=np.float64,
         )
         return Keypoints(names=self._point_names, xyz=xyz, visibility=visibility)
@@ -131,7 +132,6 @@ class MediapipePoseKeypointDetector(KeypointDetector):
 
     def reset_temporal_state(self) -> None:
         self.landmarker.close()
-        self.landmarker = type(self).create(self.config, self.session).landmarker
 
     @classmethod
     def connections(cls) -> tuple[tuple[str, str], ...]:
@@ -139,8 +139,8 @@ class MediapipePoseKeypointDetector(KeypointDetector):
         return load_connections(Path(__file__).parent / "mediapipe_body.yaml")
 
     @classmethod
-    def canonical_mapping_path(cls) -> Path:
-        return Path(__file__).parent / "mediapipe_body_to_canonical_mapping.yaml"
+    def standard_human_mapping_path(cls) -> Path:
+        return MEDIAPIPE_BODY_MAPPING
 
     @classmethod
     def create(
@@ -159,14 +159,14 @@ class MediapipePoseKeypointDetector(KeypointDetector):
         mp_running_mode = RunningMode.VIDEO if session.running_mode == "video" else RunningMode.IMAGE
         pose_path = get_pose_model_path(config.model_complexity)
         opts = PoseLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(pose_path)),
+            base_options=BaseOptions(model_asset_path=str(pose_path), delegate=BaseOptions.Delegate.CPU),
             running_mode=mp_running_mode,
             num_poses=config.num_poses,
             min_pose_detection_confidence=config.min_pose_detection_confidence,
             min_pose_presence_confidence=config.min_pose_presence_confidence,
             min_tracking_confidence=config.min_pose_tracking_confidence,
         )
-        landmarker = PoseLandmarker.create_from_options(opts)
+        landmarker = MediaPipeTask(PoseLandmarker.create_from_options, opts)
         return cls(config=config, session=session, landmarker=landmarker)
 
 

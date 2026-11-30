@@ -8,12 +8,14 @@ and caching if necessary.
 from __future__ import annotations
 
 import logging
+import hashlib
 import os
 import shutil
 import tempfile
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from filelock import FileLock
 
 import requests
 from pydantic import BaseModel, ConfigDict
@@ -23,6 +25,21 @@ from tqdm import tqdm
 logger = logging.getLogger(__name__)
 
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "skellytracker" / "models"
+
+
+class ModelIntegrityError(ValueError):
+    """Downloaded model bytes do not match their declared digest."""
+
+
+def _verify_download(path: str, expected_sha256: str | None) -> None:
+    if expected_sha256 is None:
+        return
+    with open(path, "rb") as model_file:
+        actual = hashlib.file_digest(model_file, "sha256").hexdigest()
+    if actual != expected_sha256.lower():
+        raise ModelIntegrityError(
+            f"Model SHA-256 mismatch: expected {expected_sha256}, received {actual}"
+        )
 
 
 class ModelSource(BaseModel):
@@ -39,6 +56,9 @@ class ModelSource(BaseModel):
 def resolve_model_path(
     source: ModelSource,
     cache_dir: Path | str | None = None,
+    *,
+    expected_filename: str | None = None,
+    expected_sha256: str | None = None,
 ) -> Path:
     """Return the local filesystem path to a model, downloading if necessary."""
     if source.local_path:
@@ -47,13 +67,19 @@ def resolve_model_path(
             path = Path.cwd() / path
         if not path.exists():
             raise FileNotFoundError(f"Local model not found: {path}")
+        _verify_download(str(path), expected_sha256)
         return path
 
     if source.hf_repo is not None:
         return _resolve_from_huggingface(source, cache_dir)
 
     if source.url is not None:
-        return _resolve_from_url(source.url, cache_dir)
+        return _resolve_from_url(
+            source.url,
+            cache_dir,
+            expected_filename=expected_filename,
+            expected_sha256=expected_sha256,
+        )
 
     raise ValueError("ModelSource must specify one of: local_path, hf_repo, url")
 
@@ -91,12 +117,78 @@ def _resolve_from_huggingface(
 def _resolve_from_url(
     url: str,
     cache_dir: Path | str | None = None,
+    *,
+    expected_filename: str | None = None,
+    expected_sha256: str | None = None,
 ) -> Path:
     cache = Path(cache_dir) if cache_dir else _default_cache()
+    cache.mkdir(parents=True, exist_ok=True)
+
     filename = url.rsplit("/", 1)[-1]
+    if expected_filename is not None and (
+        Path(expected_filename).name != expected_filename
+        or not expected_filename.endswith(".onnx")
+    ):
+        raise ValueError("expected_filename must be a plain ONNX filename")
 
     if filename.endswith(".onnx"):
-        cached_onnx = cache / filename
+        cached_onnx = cache / (expected_filename or filename)
+        if cached_onnx.exists():
+            logger.info(f"Using cached model: {cached_onnx}")
+            return cached_onnx
+
+        with FileLock(f"{cached_onnx}.lock", timeout=300):
+            if cached_onnx.exists():
+                logger.info(f"Using cached model: {cached_onnx}")
+                return cached_onnx
+
+            logger.info(f"Downloading model from {url} ...")
+            response = requests.get(url, stream=True, timeout=300)
+            response.raise_for_status()
+            total_size = int(response.headers.get("content-length", 0))
+
+            tmp = tempfile.NamedTemporaryFile(
+                delete=False,
+                suffix=".tmp",
+                dir=cache,
+            )
+
+            try:
+                with tqdm(
+                    total=total_size,
+                    unit="B",
+                    unit_scale=True,
+                    unit_divisor=1024,
+                    desc=filename,
+                    miniters=1,
+                ) as pbar:
+                    for chunk in response.iter_content(chunk_size=8192):
+                        tmp.write(chunk)
+                        pbar.update(len(chunk))
+
+                tmp.close()
+                _verify_download(tmp.name, expected_sha256)
+                os.replace(tmp.name, cached_onnx)
+
+            finally:
+                if not tmp.closed:
+                    tmp.close()
+
+                if os.path.exists(tmp.name):
+                    os.unlink(tmp.name)
+
+            logger.info(f"Model cached: {cached_onnx}")
+
+        return cached_onnx
+
+    onnx_name = expected_filename or filename.replace(".zip", ".onnx")
+    cached_onnx = cache / onnx_name
+
+    if cached_onnx.exists():
+        logger.info(f"Using cached model: {cached_onnx}")
+        return cached_onnx
+
+    with FileLock(f"{cached_onnx}.lock", timeout=300):
         if cached_onnx.exists():
             logger.info(f"Using cached model: {cached_onnx}")
             return cached_onnx
@@ -106,57 +198,60 @@ def _resolve_from_url(
         response.raise_for_status()
         total_size = int(response.headers.get("content-length", 0))
 
-        tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".tmp")
+        tmp_zip = tempfile.NamedTemporaryFile(
+            delete=False,
+            suffix=".zip",
+            dir=cache,
+        )
+        tmp_onnx = None
+
         try:
             with tqdm(
-                total=total_size, unit="B", unit_scale=True, unit_divisor=1024,
-                desc=filename, miniters=1,
+                total=total_size,
+                unit="B",
+                unit_scale=True,
+                unit_divisor=1024,
+                desc=filename,
+                miniters=1,
             ) as pbar:
                 for chunk in response.iter_content(chunk_size=8192):
-                    tmp.write(chunk)
+                    tmp_zip.write(chunk)
                     pbar.update(len(chunk))
-            tmp.close()
-            shutil.move(tmp.name, str(cached_onnx))
+
+            tmp_zip.close()
+            _verify_download(tmp_zip.name, expected_sha256)
+
+            with zipfile.ZipFile(tmp_zip.name, "r") as zf:
+                onnx_names = [n for n in zf.namelist() if n.endswith(".onnx")]
+                if not onnx_names:
+                    raise RuntimeError(f"No .onnx found in zip: {url}")
+
+                tmp_onnx = tempfile.NamedTemporaryFile(
+                    delete=False,
+                    suffix=".onnx.tmp",
+                    dir=cache,
+                )
+
+                with zf.open(onnx_names[0]) as src:
+                    shutil.copyfileobj(src, tmp_onnx)
+
+                tmp_onnx.close()
+                os.replace(tmp_onnx.name, cached_onnx)
+
         finally:
-            if os.path.exists(tmp.name):
-                os.unlink(tmp.name)
+            if not tmp_zip.closed:
+                tmp_zip.close()
+            if os.path.exists(tmp_zip.name):
+                os.unlink(tmp_zip.name)
+
+            if tmp_onnx is not None:
+                if not tmp_onnx.closed:
+                    tmp_onnx.close()
+                if os.path.exists(tmp_onnx.name):
+                    os.unlink(tmp_onnx.name)
 
         logger.info(f"Model cached: {cached_onnx}")
-        return cached_onnx
 
-    onnx_name = filename.replace(".zip", ".onnx")
-    cached_onnx = cache / onnx_name
-
-    if cached_onnx.exists():
-        logger.info(f"Using cached model: {cached_onnx}")
-        return cached_onnx
-
-    logger.info(f"Downloading model from {url} ...")
-    response = requests.get(url, stream=True, timeout=300)
-    response.raise_for_status()
-    total_size = int(response.headers.get("content-length", 0))
-
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
-    try:
-        with tqdm(
-            total=total_size, unit="B", unit_scale=True, unit_divisor=1024,
-            desc=filename, miniters=1,
-        ) as pbar:
-            for chunk in response.iter_content(chunk_size=8192):
-                tmp.write(chunk)
-                pbar.update(len(chunk))
-        tmp.close()
-
-        with zipfile.ZipFile(tmp.name, "r") as zf:
-            onnx_names = [n for n in zf.namelist() if n.endswith(".onnx")]
-            if not onnx_names:
-                raise RuntimeError(f"No .onnx found in zip: {url}")
-            with zf.open(onnx_names[0]) as src:
-                cached_onnx.write_bytes(src.read())
-    finally:
-        os.unlink(tmp.name)
-
-    logger.info(f"Model cached: {cached_onnx}")
     return cached_onnx
 
 

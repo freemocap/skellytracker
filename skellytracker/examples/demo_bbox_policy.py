@@ -29,16 +29,14 @@ from skellytracker.core.detectors.keypoint_detectors.rtmpose.rtmpose_keypoint_de
     RTMPoseKeypointDetector,
 )
 from skellytracker.core.detectors.object_detectors.yolox.yolox_person_detector import (
-    YoloxPersonDetector,
     YoloxPersonDetectorConfig,
 )
-from skellytracker.core.sessions.onnx_session import OnnxSession, OnnxSessionConfig
 from skellytracker.core.temporal_processing.temporal_processing_config import (
     BBoxPolicyConfig,
     BBoxSmoothingConfig,
     KeypointsWithinBBoxRatioConfig,
 )
-from skellytracker.core.tracker.tracker import Tracker
+from skellytracker.core.tracker.tracker_factory import build_tracker
 
 # Webcams in this demo run close enough to 30fps that a frame-count interval
 # approximates old's wall-clock ``min_detection_interval_seconds``. The core
@@ -52,14 +50,11 @@ def build_demo(
     redetect_seconds: float = 5.0,
     keypoint_bbox_expansion: float | None = 0.05,
     within_bbox_ratio_threshold: float = 0.5,
-    bbox_smoothing_alpha: float = 0.4,
+    bbox_min_cutoff: float = 3.0,
     min_shrink_ratio_per_frame: float | None = 0.999,
     min_detected_bbox_ratio: float | None = 0.5,
     min_bbox_size_px: float = 80.0,
 ) -> DemoManager:
-    models = [YoloxPersonDetector.model_spec("yolox-m"), RTMPoseKeypointDetector.model_spec(model_name)]
-    session = OnnxSession.create(OnnxSessionConfig(batch_size=1, models=models))
-
     redetect_interval = max(1, round(redetect_seconds * _ASSUMED_FPS))
 
     stage = DetectionStageConfig(
@@ -74,10 +69,10 @@ def build_demo(
             min_detected_bbox_ratio=min_detected_bbox_ratio,
             min_bbox_size_px=min_bbox_size_px,
         ),
-        bbox_smoothing=BBoxSmoothingConfig(alpha=bbox_smoothing_alpha),
+        bbox_smoothing=BBoxSmoothingConfig(min_cutoff=bbox_min_cutoff),
     )
 
-    tracker = Tracker.create(TrackerConfig(stages=[stage]), sessions={"onnx": session})
+    tracker = build_tracker(TrackerConfig(stages=[stage]))
 
     groups = RTMPoseKeypointDetector.connection_groups()
     annotator = KeypointAnnotator.create(
@@ -105,7 +100,7 @@ def main() -> None:
     parser.add_argument("--redetect-seconds", type=float, default=5.0)
     parser.add_argument("--keypoint-bbox-expansion", type=float, default=0.05)
     parser.add_argument("--within-bbox-ratio-threshold", type=float, default=0.5)
-    parser.add_argument("--bbox-smoothing-alpha", type=float, default=0.4)
+    parser.add_argument("--bbox-min-cutoff", type=float, default=3.0)
     parser.add_argument("--min-shrink-ratio-per-frame", type=float, default=0.999)
     parser.add_argument("--min-detected-bbox-ratio", type=float, default=0.5)
     parser.add_argument("--min-bbox-size-px", type=float, default=80.0)
@@ -115,7 +110,7 @@ def main() -> None:
         redetect_seconds=args.redetect_seconds,
         keypoint_bbox_expansion=args.keypoint_bbox_expansion,
         within_bbox_ratio_threshold=args.within_bbox_ratio_threshold,
-        bbox_smoothing_alpha=args.bbox_smoothing_alpha,
+        bbox_min_cutoff=args.bbox_min_cutoff,
         min_shrink_ratio_per_frame=args.min_shrink_ratio_per_frame,
         min_detected_bbox_ratio=args.min_detected_bbox_ratio,
         min_bbox_size_px=args.min_bbox_size_px,

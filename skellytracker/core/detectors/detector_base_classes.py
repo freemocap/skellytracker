@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from concurrent.futures import Executor
 from dataclasses import dataclass
 from typing import Any
 
@@ -91,6 +92,24 @@ class KeypointDetector(ABC):
     config: KeypointDetectorConfig
     session: Session
 
+    def detect_batch(
+        self,
+        images: dict[str, NDArray[np.uint8]],
+        context: DetectionContext | None = None,
+        *,
+        executor: Executor | None = None,
+    ) -> dict[str, Keypoints] | None:
+        """Optional dependent ONNX inference using the factory-owned session.
+
+        None selects the existing single-model preprocess/infer/postprocess path.
+        Overrides return exactly one independently owned, crop-local result per
+        input camera, including empty keypoints when detection fails. Stage owns
+        crop translation, temporal filtering, missingness and output assembly.
+        This hook must not create or close sessions, nor retain cross-camera state.
+        The supplied executor is borrowed from the stage and must not be closed.
+        """
+        return None
+
     @abstractmethod
     def detect(
         self,
@@ -178,6 +197,11 @@ def build_object_detector(
             f"Registered types: {list(OBJECT_DETECTOR_REGISTRY)}"
         )
     session = sessions.get(config.session_backend)
+    if session is None:
+        raise KeyError(
+            f"No session for backend {config.session_backend!r}, required by "
+            f"{config.detector_type!r} ObjectDetector. Available sessions: {list(sessions)}"
+        )
     return cls.create(config, session)
 
 
@@ -193,4 +217,9 @@ def build_keypoint_detector(
             f"Registered types: {list(KEYPOINT_DETECTOR_REGISTRY)}"
         )
     session = sessions.get(config.session_backend)
+    if session is None:
+        raise KeyError(
+            f"No session for backend {config.session_backend!r}, required by "
+            f"{config.detector_type!r} KeypointDetector. Available sessions: {list(sessions)}"
+        )
     return cls.create(config, session)

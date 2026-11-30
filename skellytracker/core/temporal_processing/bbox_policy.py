@@ -152,10 +152,12 @@ class BBoxPolicy:
 
     def should_redetect(self, frame_number: int, stage_state: StageState) -> bool:
         last = stage_state.bbox_state.last_detection_frame
-        if last is None:
+        if last is None or stage_state.bbox_state.retry_after_loss:
             return True
         if (frame_number - last) >= self.redetect_interval:
             return True
+        if stage_state.bbox_state.last_detected_bbox is None and self.keypoint_bbox_expansion is not None:
+            return False
         return any(check.fails(frame_number, stage_state) for check in self.fitness_checks)
 
     def predict_bbox(self, stage_state: StageState) -> BoundingBox | None:

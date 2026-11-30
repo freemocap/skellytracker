@@ -54,7 +54,9 @@ keywords = [
 dependencies = [
     "opencv-contrib-python",
     "pydantic==2.*",
-    "numpy==2.4.6",
+    # Allow Intel consumers to use NumPy 2.2 with older native dependencies.
+    "numpy>=2.2.6,<2.5; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "numpy==2.4.6; sys_platform != 'darwin' or platform_machine != 'x86_64'",
     "tqdm==4.*",
     "numpydantic>=1.6.7",
     "requests>=2.32.3",
@@ -62,6 +64,7 @@ dependencies = [
     "pyyaml>=6.0",
     "polars",
     "scipy",
+    "filelock>=4.0.8",
 ]
 requires-python = ">=3.11,<3.13"
 
@@ -74,7 +77,9 @@ dynamic = ["version", "description"]
 # Install the tracker libraries you want to use. These are independent of the
 # ONNX session backend — add one of the onnx-* extras below to run inference.
 
-mediapipe = ["mediapipe==0.10.33"]
+# The native Tasks wheel is unavailable for Intel macOS. The ONNX backends
+# remain usable there, including when uv resolves all optional dependencies.
+mediapipe = ["mediapipe==0.10.33; sys_platform != 'darwin' or platform_machine != 'x86_64'"]
 
 # RTMPose + YOLOX detectors (vendored, see skellytracker/core/detectors) need
 # the onnx package for graph surgery. Requires one of the onnx-* session extras.
@@ -85,7 +90,13 @@ onnx = ["onnx"]
 # used by the RTMPose + YOLOX detectors for inference.
 
 # CPU — any platform. Also enables CoreML EP on macOS with Apple Silicon.
-onnx-cpu = ["onnxruntime"]
+# 1.23.2 provides macOS 13+ Intel wheels; newer CPU releases are ARM-only
+# on macOS. Keep other platforms on their existing unconstrained runtime.
+# https://pypi.org/project/onnxruntime/1.23.2/#files
+onnx-cpu = [
+    "onnxruntime==1.23.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "onnxruntime; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+]
 
 # NVIDIA GPU via CUDA 12 (Linux / Windows).
 # Bundles the CUDA 12 + cuDNN 9 runtime DLLs as pip packages so users
@@ -113,13 +124,19 @@ onnx-cuda = [
 # float to TensorRT 11.x (released 2026 Q2) installs nvinfer_11.dll instead, so
 # the EP fails to load with "nvinfer_10.dll is missing" and silently falls back
 # to CUDA/CPU.
+# It must also be the *cu12* distribution, not the `tensorrt` meta-package: that
+# meta-package now resolves to the CUDA 13 build (tensorrt-cu13), whose
+# nvinfer_10.dll links cudart64_13/cublas64_13 while everything else in this
+# extra is CUDA 12. The version pin alone looks satisfied, then nvinfer_10.dll
+# fails to load for a *different* missing DLL and you get the same silent
+# fallback the pin above exists to prevent.
 onnx-trt = [
     "onnxruntime-gpu<1.27; sys_platform != 'darwin'",
     "nvidia-cuda-runtime-cu12; sys_platform != 'darwin'",
     "nvidia-cublas-cu12; sys_platform != 'darwin'",
     "nvidia-cufft-cu12; sys_platform != 'darwin'",
     "nvidia-cudnn-cu12; sys_platform != 'darwin'",
-    "tensorrt>=10,<11; sys_platform != 'darwin'",
+    "tensorrt-cu12>=10,<11; sys_platform != 'darwin'",
 ]
 
 # Any GPU on Windows via DirectML (AMD, Intel, NVIDIA, Qualcomm). No CUDA needed.
@@ -149,6 +166,7 @@ dev = [
     "poethepoet>=0.32.0",
     "pytest",
     "ruff",
+    "skellyforge",
 ]
 
 [tool.uv]
@@ -200,6 +218,8 @@ skellytracker_blendshapes = "skellytracker.scripts.blendshapes_to_csv:main"
 
 [tool.uv.sources]
 skellytracker-rust = { path = "skellytracker-rust" }
+skellyforge = { path = "../skellyforge", editable = true }
+skellylogs = { path = "../utils/skellylogs", editable = true }
 
 [[tool.uv.index]]
 name = "nvidia"
@@ -219,6 +239,9 @@ url = "https://pypi.nvidia.com"
 
 [tool.pytest.ini_options]
 testpaths = ["skellytracker/tests"]
+# Native MediaPipe on Windows can fail with 0xc0000008 when pytest swaps OS
+# stdout/stderr handles between tests. Keep native streams stable.
+addopts = "--capture=sys"
 markers = [
     "video: tests that run inference over real video frames (slow, requires test recording)",
 ]
@@ -229,3 +252,5 @@ lint      = { cmd = "ruff check skellytracker/", help = "Run all ruff lint rules
 lint-fix  = { cmd = "ruff check --fix skellytracker/", help = "Auto-fix all ruff lint violations" }
 test      = { cmd = "pytest", help = "Run full test suite" }
 test-fast = { cmd = "pytest -m 'not video'", help = "Run tests excluding slow video tests" }
+test-reference = { cmd = "pytest skellytracker/tests/test_rtmpose_video.py skellytracker/tests/test_yolox_video.py skellytracker/tests/test_mediapipe_video.py skellytracker/tests/test_mediapipe_detectors.py -v --fail-on-skip -p no:cacheprovider", env = { SKELLYTRACKER_TEST_PROVIDERS = "cpu,cuda" }, help = "Validate reference data on CPU and CUDA, plus MediaPipe" }
+benchmark-reference = { cmd = "python -m skellytracker.tests.benchmark_providers", help = "Benchmark CPU and CUDA on all reference cameras; save results under .test-artifacts" }

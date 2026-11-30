@@ -18,6 +18,7 @@ Usage::
     )
     session = OnnxSession.create(session_config)
 """
+
 from __future__ import annotations
 
 import ctypes
@@ -25,111 +26,37 @@ import gc
 import importlib.util
 import logging
 import os
-import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
-
-from beartype.typing import Callable
+from typing import ClassVar
 
 import numpy as np
-from numpy.typing import NDArray
 import onnxruntime as ort
-from pydantic import ConfigDict, field_validator
+from numpy.typing import NDArray
 
-from skellytracker.core.config.session_config import SessionConfig
-from skellytracker.core.sessions.session import Session
 from skellytracker.core.sessions.execution_provider_name import ExecutionProviderName
-from skellytracker.core.sessions.model_registry import ModelSource, resolve_model_path
-from skellytracker.core.sessions.session_errors import SessionCreationError
+from skellytracker.core.sessions.model_registry import resolve_model_path
 from skellytracker.core.sessions.ort_session_utils import (
     auto_detect_provider,
+    ensure_cuda_dlls_loaded,
     build_tuned_ort_session,
     cuda_device_total_bytes,
     require_provider,
     select_best_cuda_device,
 )
+from skellytracker.core.sessions.session import Session
+from skellytracker.core.sessions.session_errors import SessionCreationError
 
 logger = logging.getLogger(__name__)
 
 _ARENA_VRAM_FRACTION = 0.85
 
 
-@dataclass
-class OnnxModelSpec:
-    """Descriptor for one ONNX model to load into an OnnxSession.
-
-    Attributes
-    ----------
-    name:
-        Key used by detectors to look up this model via ``session.get_session(name)``.
-    source:
-        Where to obtain the model file (URL, HF Hub, or local path).
-    input_size:
-        Model spatial input size ``(H, W)``, used for warmup and provider hints.
-    prepare:
-        Optional callable applied to the downloaded model path before loading.
-        Receives the raw path and returns the path to use for the ORT session
-        (e.g. YOLOX dynamic-batch surgery). Applied identically for every
-        execution provider. ``None`` = load as-is.
-    coreml_options:
-        Provider options dict passed to ``CoreMLExecutionProvider`` when this
-        model is loaded. ``None`` = use default CoreML options (no
-        ``MLComputeUnits`` override, letting ORT/CoreML pick the best path).
-        Set to ``{"MLComputeUnits": "CPUAndGPU"}`` for models whose Neural
-        Engine compilation fails with error -5.
-    """
-
-    name: str
-    source: ModelSource
-    input_size: tuple[int, int]
-    prepare: Callable[[Path], Path] | None = None
-    coreml_options: dict | None = None
-
-
-class OnnxSessionConfig(SessionConfig):
-    """Config for OnnxSession.
-
-    Parameters
-    ----------
-    batch_size:
-        Number of frames to process per inference call. **Required** — the
-        session fails to construct if omitted. Single-camera setups use 1;
-        multi-camera setups pass the camera count. Should equal the number of
-        cameras passed to ``Tracker.process_batch()`` / ``DetectionStage.run_batch()``;
-        a mismatch triggers a runtime warning from ``run_batched``.
-    models:
-        List of models to load. Detectors reference them by name.
-    execution_provider:
-        Which ONNX Runtime execution provider to use. ``None`` = auto-select
-        (best available: trt → cuda → coreml on macOS → cpu). When explicitly
-        set, ``OnnxSession.create()`` raises ``SessionCreationError`` immediately
-        if that provider is unavailable — there is no silent fallback.
-    device_id:
-        Which GPU to use. ``None`` = auto-select the device with the most free VRAM.
-    fp16:
-        Enable FP16 mode for TRT EP.
-    gpu_mem_limit:
-        CUDA arena ceiling in bytes. ``None`` = auto-size from the selected
-        device's total VRAM.
-    """
-
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    backend: Literal["onnx"] = "onnx"
-    batch_size: int
-    models: list[OnnxModelSpec] = []
-    execution_provider: ExecutionProviderName | None = None
-    device_id: int | None = None
-    fp16: bool = True
-    gpu_mem_limit: int | None = None
-
-    @field_validator("batch_size")
-    @classmethod
-    def _batch_size_positive(cls, v: int) -> int:
-        if v < 1:
-            raise ValueError(f"batch_size must be >= 1, got {v}")
-        return v
+from skellytracker.core.sessions.onnx_model_spec import (
+    OnnxModelSpec,
+    OnnxSessionConfig,
+)
 
 
 @dataclass
@@ -141,25 +68,36 @@ class OnnxSession(Session):
     multiple detectors share the same GPU.
     """
 
+    kind: ClassVar[str] = "onnx"
+
     _sessions: dict[str, ort.InferenceSession] = field(default_factory=dict)
     execution_provider: ExecutionProviderName = "cpu"
     device_id: int = 0
     batch_size: int = 1
+    _creation_config: OnnxSessionConfig | None = field(default=None, repr=False)
+
+    _fixed_batch_models: frozenset[str] = field(default_factory=frozenset, repr=False)
+
+    @property
+    def creation_config(self) -> OnnxSessionConfig | None:
+        """Return a defensive copy of the configuration used to load these models."""
+        return self._creation_config.model_copy(deep=True) if self._creation_config is not None else None
 
     @classmethod
-    def create(cls, config: OnnxSessionConfig) -> OnnxSession:  # type: ignore[override]
+    def create(cls, config: OnnxSessionConfig, *,
+               progress: Callable[[str, str], None] | None = None) -> OnnxSession:  # type: ignore[override]
         _verify_ort_install()
 
         if config.execution_provider is None:
             active_provider = auto_detect_provider()
         else:
-            require_provider(config.execution_provider)  # raises SessionCreationError if unavailable
+            require_provider(
+                config.execution_provider
+            )  # raises SessionCreationError if unavailable
             active_provider = config.execution_provider
 
-        if active_provider in ("cuda", "trt") and sys.platform == "win32":
-            _load_nvidia_dlls_on_windows()
         if active_provider in ("cuda", "trt"):
-            ort.preload_dlls()
+            ensure_cuda_dlls_loaded()
 
         # CoreML does not support fp16 inputs.
         fp16 = config.fp16 and active_provider != "coreml"
@@ -181,7 +119,13 @@ class OnnxSession(Session):
 
         sessions: dict[str, ort.InferenceSession] = {}
         for spec in config.models:
-            model_path = resolve_model_path(spec.source)
+            if progress is not None:
+                progress("loading_models", spec.name)
+            model_path = resolve_model_path(
+                spec.source,
+                expected_filename=spec.expected_filename,
+                expected_sha256=spec.expected_sha256,
+            )
             if spec.prepare is not None:
                 model_path = spec.prepare(model_path)
 
@@ -192,24 +136,40 @@ class OnnxSession(Session):
                     fp16=fp16,
                     log_label=spec.name,
                     max_batch_size=config.batch_size,
+                    # Missing-person crops reduce batches during live tracking.
+                    # Prepare their full range before inference, not on arrival.
+                    # [@ortTensorRTProfiles]
+                    trt_set_batch_profile=active_provider == "trt",
                     gpu_mem_limit=gpu_mem_limit,
                     device_id=device_id,
                     coreml_options=spec.coreml_options,
+                    intra_op_num_threads=config.intra_op_num_threads,
+                    cuda_use_tf32=spec.cuda_use_tf32,
                 )
             except Exception as exc:
                 raise SessionCreationError(
                     f"Failed to load model {spec.name!r} with provider={active_provider!r}: {exc}"
                 ) from exc
             sessions[spec.name] = ort_session
-            logger.info("OnnxSession: loaded model %r (provider=%r, device=%d)", spec.name, active_provider, device_id)
+            logger.info(
+                "OnnxSession: loaded model %r (provider=%r, device=%d)",
+                spec.name,
+                active_provider,
+                device_id,
+            )
 
         onnx_session = cls(
             _sessions=sessions,
             execution_provider=active_provider,
             device_id=device_id,
             batch_size=config.batch_size,
+            _creation_config=config.model_copy(deep=True),
+            _fixed_batch_models=frozenset(spec.name for spec in config.models
+                                          if active_provider == "coreml" and spec.coreml_fixed_batch),
         )
-        _warmup(onnx_session, config.models, active_provider, batch_size=config.batch_size)
+        _warmup(
+            onnx_session, config.models, active_provider, batch_size=config.batch_size, progress=progress
+        )
         return onnx_session
 
     def get_session(self, model_name: str) -> ort.InferenceSession:
@@ -274,7 +234,6 @@ class OnnxSession(Session):
                 f"(provider={self.execution_provider!r}): {exc}"
             ) from exc
 
-
     def run_batched(
         self,
         model_name: str,
@@ -285,6 +244,11 @@ class OnnxSession(Session):
         Each value in ``tensors`` is a single-image tensor of shape (3, H, W).
         All images are stacked into a single (N, 3, H, W) batch, fed through
         the model in one ORT call, and the outputs are split back by camera key.
+        N may be smaller than the configured batch size when a detection stage
+        excludes unusable crops. CoreML models that require a fixed input shape
+        use the warmed batch size, returning only the real predictions. Other
+        model/provider combinations enforce their supported shapes;
+        failures propagate through ``run``. Callers skip inference when N is zero.
 
         Parameters
         ----------
@@ -299,18 +263,22 @@ class OnnxSession(Session):
         dict mapping each camera ID to a list of per-image raw output arrays —
         the same format as a single ``session.run()`` call for that image.
         """
-        if len(tensors) != self.batch_size:
-            logger.warning(
-                "run_batched called with %d cameras but OnnxSessionConfig.batch_size=%d; "
-                "consider recreating the session with batch_size=%d for optimal performance",
-                len(tensors), self.batch_size, len(tensors),
-            )
         ordered_keys = list(tensors.keys())
-        stacked = np.stack([tensors[k] for k in ordered_keys])  # (N, 3, H, W)
+        if not ordered_keys:
+            return {}
+        fixed = model_name in self._fixed_batch_models
+        batch_size = self.batch_size if fixed else len(ordered_keys)
         input_name = self.get_session(model_name).get_inputs()[0].name
-        raw_outputs = self.run(model_name, {input_name: stacked})
-        # raw_outputs is a list of arrays, each (N, ...) — split per camera.
-        return {k: [out[i:i+1] for out in raw_outputs] for i, k in enumerate(ordered_keys)}
+        results = {}
+        for start in range(0, len(ordered_keys), batch_size):
+            keys = ordered_keys[start:start + batch_size]
+            images = [tensors[key] for key in keys]
+            # Repeat the last real crop for unused slots in the warmed CoreML shape.
+            images.extend([images[-1]] * (batch_size - len(keys)))
+            raw_outputs = self.run(model_name, {input_name: np.stack(images)})
+            for i, key in enumerate(keys):
+                results[key] = [out[i:i+1] for out in raw_outputs]
+        return results
 
     def close(self) -> None:
         """Explicitly tear down ORT sessions rather than relying on GC.
@@ -326,12 +294,13 @@ class OnnxSession(Session):
         gc.collect()
 
 
-def _warmup(session: OnnxSession, specs: list[OnnxModelSpec], provider: str, *, batch_size: int = 1) -> None:
+def _warmup(session: OnnxSession, specs: list[OnnxModelSpec], provider: str, *, batch_size: int = 1,
+            progress: Callable[[str, str], None] | None = None) -> None:
     """Run a dummy inference through each model to trigger JIT compilation.
 
     CoreML (macOS) and TRT compile kernels lazily on the first session.run()
     call. Without warmup this happens on the first real frame, causing a silent
-    hang of 5–30 seconds in the middle of the demo loop. Warming up here lets
+    compilation stall in the middle of the demo loop. Warming up here lets
     compilation happen during session creation with a clear log message.
 
     The dummy batch is exactly the batch size the session will be run with, so
@@ -340,11 +309,14 @@ def _warmup(session: OnnxSession, specs: list[OnnxModelSpec], provider: str, *, 
     """
     import time
     logger.info(
-        "OnnxSession: warming up %d model(s) on provider=%r at batch_size=%d "
-        "(first run may take 5–30 s on CoreML/TRT) ...",
+        "OnnxSession: warming up %d model(s) on provider=%r at batch_size=%d ...",
         len(specs), provider, batch_size,
     )
+    if provider == "trt":
+        logger.info("TensorRT warmup can compile uncached engines and may take several minutes")
     for spec in specs:
+        if progress is not None:
+            progress("warming_models", spec.name)
         ort_session = session.get_session(spec.name)
         input_h, input_w = spec.input_size  # spec.input_size is always (H, W)
         dummy = np.zeros((batch_size, 3, input_h, input_w), dtype=np.float32)
@@ -392,6 +364,14 @@ def _load_nvidia_dlls_on_windows() -> None:
             f"Found `nvidia` package at {nvidia_root} but no `nvidia/*/bin` "
             f"subdirectories inside it."
         )
+
+    # The pip TensorRT wheels put their DLLs in a top-level `tensorrt_libs/`
+    # package, not under `nvidia/*/bin`, so the glob above misses them. Without
+    # this, onnxruntime_providers_tensorrt.dll fails to load on nvinfer_10.dll
+    # and ORT quietly runs the session on CUDA instead.
+    trt_spec = importlib.util.find_spec("tensorrt_libs")
+    if trt_spec is not None and trt_spec.submodule_search_locations:
+        bin_dirs.append(Path(trt_spec.submodule_search_locations[0]))
 
     bin_dir_strs = [str(d) for d in bin_dirs]
     os.environ["PATH"] = os.pathsep.join([*bin_dir_strs, os.environ.get("PATH", "")])

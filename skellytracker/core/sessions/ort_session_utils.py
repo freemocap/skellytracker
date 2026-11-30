@@ -271,21 +271,67 @@ _PROVIDER_EP_NAME: dict[str, str] = {
 }
 
 
+_session_probe_results: dict[str, bool] = {}
+
+
+def provider_loads(provider: ExecutionProviderName) -> bool:
+    """Return whether *provider* registers in a real ONNX Runtime session.
+
+    ``ort.get_available_providers()`` lists the EPs compiled into the installed
+    wheel, not the ones this machine can run: onnxruntime-gpu lists CUDA and
+    TensorRT without an NVIDIA GPU or driver. Building a one-node session and
+    reading ``get_providers()`` is the same evidence that explicit-provider
+    checks use after session creation. Session probes are cached per process,
+    so this is startup work only.
+    """
+    ep = _PROVIDER_EP_NAME[provider]
+    if ep not in ort.get_available_providers():
+        return False
+    if provider == "cpu":
+        return True
+    # TensorRT's EP runs on top of CUDA; skip its costlier probe when CUDA cannot load.
+    if provider == "trt" and not provider_loads("cuda"):
+        return False
+    if ep not in _session_probe_results:
+        _session_probe_results[ep] = _probe_session_provider(ep, cuda=provider in ("cuda", "trt"))
+        if not _session_probe_results[ep]:
+            logger.info("provider_loads: %r is installed but did not load on this machine", provider)
+    return _session_probe_results[ep]
+
+
+def _probe_session_provider(ep: str, *, cuda: bool) -> bool:
+    try:
+        if cuda:
+            ensure_cuda_dlls_loaded()
+        value = onnx.helper.make_tensor_value_info("x", onnx.TensorProto.FLOAT, [1])
+        result = onnx.helper.make_tensor_value_info("y", onnx.TensorProto.FLOAT, [1])
+        graph = onnx.helper.make_graph(
+            [onnx.helper.make_node("Identity", ["x"], ["y"])], "provider_probe", [value], [result])
+        model = onnx.helper.make_model(graph, opset_imports=[onnx.helper.make_opsetid("", 13)])
+        model.ir_version = 8
+        options = ort.SessionOptions()
+        options.log_severity_level = 3  # The expected failure is reported by the caller.
+        session = ort.InferenceSession(model.SerializeToString(), sess_options=options, providers=[ep])
+        return ep in session.get_providers()
+    except Exception as error:  # A failed EP load is a normal "no" answer here.
+        logger.debug("provider probe for %s failed: %s", ep, error)
+        return False
+
+
 def auto_detect_provider() -> ExecutionProviderName:
-    """Probe available ONNX Runtime providers and return the best one.
+    """Probe ONNX Runtime providers and return the best one that loads.
 
     Called when the caller did not specify an execution provider. Probes in
     preference order: trt → cuda → coreml (macOS only) → cpu. Never raises —
     cpu is always available.
     """
-    available = set(ort.get_available_providers())
     probe_order: list[ExecutionProviderName] = ["trt", "cuda", "coreml", "cpu"]
     for candidate in probe_order:
-        ep = _PROVIDER_EP_NAME[candidate]
         if candidate == "coreml" and sys.platform != "darwin":
             continue
-        if ep in available:
-            logger.info("auto_detect_provider: selected %r (available: %s)", candidate, sorted(available))
+        if provider_loads(candidate):
+            logger.info("auto_detect_provider: selected %r (installed: %s)",
+                        candidate, sorted(ort.get_available_providers()))
             return candidate
     return "cpu"
 
@@ -360,7 +406,8 @@ def resolve_provider(
 # =============================================================================
 
 
-def cuda_provider_options(*, gpu_mem_limit: int = 2 * 1024 * 1024 * 1024, device_id: int = 0) -> dict:
+def cuda_provider_options(*, gpu_mem_limit: int = 2 * 1024 * 1024 * 1024, device_id: int = 0,
+                          use_tf32: bool | None = None) -> dict:
     """CUDA EP options with exhaustive algorithm search and sensible defaults.
 
     gpu_mem_limit is a *ceiling* on the CUDA arena (ORT only allocates what an
@@ -370,13 +417,16 @@ def cuda_provider_options(*, gpu_mem_limit: int = 2 * 1024 * 1024 * 1024, device
     should pass a value sized to the device's free VRAM so a full batch fits.
     device_id selects which CUDA GPU to use (0 = first, 1 = second, ...).
     """
-    return {
+    options = {
         "device_id": device_id,
         "cudnn_conv_algo_search": "EXHAUSTIVE",
         "arena_extend_strategy": "kSameAsRequested",
         "do_copy_in_default_stream": True,
         "gpu_mem_limit": gpu_mem_limit,
     }
+    if use_tf32 is not None:
+        options["use_tf32"] = "1" if use_tf32 else "0"
+    return options
 
 
 # =============================================================================
@@ -440,6 +490,8 @@ def _trt_dynamic_batch_profile(
     inp = model.graph.input[0]
     name = inp.name
     dims = inp.type.tensor_type.shape.dim
+    if dims[0].HasField("dim_value") and dims[0].dim_value > 0:
+        return {}  # Static-batch models retain their declared shape contract.
     fixed_shape = []
     for i, d in enumerate(dims):
         if i == 0:
@@ -485,6 +537,8 @@ def build_tuned_ort_session(
     gpu_mem_limit: int = 2 * 1024 * 1024 * 1024,
     device_id: int = 0,
     coreml_options: dict | None = None,
+    intra_op_num_threads: int | None = None,
+    cuda_use_tf32: bool | None = None,
 ) -> ort.InferenceSession:
     """Construct an ORT session with explicit SessionOptions + provider options.
 
@@ -501,17 +555,27 @@ def build_tuned_ort_session(
         trt_set_batch_profile: If True, set TRT dynamic-batch optimization
                                profile. Requires max_batch_size to be set.
         gpu_mem_limit: GPU memory limit in bytes for CUDA EP arena.
+        intra_op_num_threads: Explicit thread budget (0 = ORT automatic).
+            None uses automatic CPU threading or one accelerator host thread.
     """
     if engine_cache_dir is None:
         engine_cache_dir = _default_engine_cache_dir()
 
     sess_options = ort.SessionOptions()
     sess_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-    sess_options.intra_op_num_threads = 1
+    if intra_op_num_threads is not None and intra_op_num_threads < 0:
+        raise ValueError("intra_op_num_threads must be nonnegative")
+    sess_options.intra_op_num_threads = (
+        intra_op_num_threads if intra_op_num_threads is not None else (0 if provider == "cpu" else 1)
+    )
     sess_options.inter_op_num_threads = 1
+    if provider == "cpu":
+        # Let ORT use the available cores, but release idle workers between
+        # detector and pose inference so their separate pools do not compete.
+        sess_options.add_session_config_entry("session.intra_op.allow_spinning", "0")
 
     if trt_set_batch_profile:
-        engine_cache_dir = engine_cache_dir / "dynbatch_v1"
+        engine_cache_dir = engine_cache_dir / "dynbatch_v1" / f"batch_{max_batch_size}"
 
     if provider == "trt":
         engine_cache_dir.mkdir(parents=True, exist_ok=True)
@@ -536,10 +600,10 @@ def build_tuned_ort_session(
                 )
             )
         providers.append(("TensorrtExecutionProvider", trt_options))
-        providers.append(("CUDAExecutionProvider", cuda_provider_options(gpu_mem_limit=gpu_mem_limit, device_id=device_id)))
+        providers.append(("CUDAExecutionProvider", cuda_provider_options(gpu_mem_limit=gpu_mem_limit, device_id=device_id, use_tf32=cuda_use_tf32)))
         providers.append("CPUExecutionProvider")
     elif provider == "cuda":
-        providers.append(("CUDAExecutionProvider", cuda_provider_options(gpu_mem_limit=gpu_mem_limit, device_id=device_id)))
+        providers.append(("CUDAExecutionProvider", cuda_provider_options(gpu_mem_limit=gpu_mem_limit, device_id=device_id, use_tf32=cuda_use_tf32)))
         providers.append("CPUExecutionProvider")
     elif provider == "coreml":
         # CoreML EP uses Metal on Apple Silicon. Dynamic batch dims crash CoreML
@@ -562,13 +626,13 @@ def build_tuned_ort_session(
 
     provider_names = [p if isinstance(p, str) else p[0] for p in providers]
     logger.info(
-        "Building ORT session: label=%r  provider=%r  device_id=%d  providers=%s",
+        "Building ORT session: label=%r  requested provider=%r  device_id=%d  providers=%s",
         log_label, provider, device_id, provider_names,
     )
 
     if provider == "trt":
         logger.info(
-            "  [%s] TRT session on device_id=%d (engine cache: %s) -- "
+            "  [%s] requesting TRT on device_id=%d (engine cache: %s) -- "
             "first-run compilation can take 1-5 minutes; subsequent runs load from cache instantly.",
             log_label, device_id, engine_cache_dir,
         )
@@ -586,7 +650,29 @@ def build_tuned_ort_session(
         "  [%s] session ready in %.1fs  device_id=%d  active providers: %s",
         log_label, elapsed_s, device_id, actual_string,
     )
-    if provider == "trt" and elapsed_s > 30:
+
+    # ORT silently drops an EP whose shared library fails to load: it keeps
+    # listing the EP in `get_available_providers()` (that list is baked in at
+    # build time, not probed), accepts it in the `providers=` argument, then
+    # constructs the session on the next provider in the list. Nothing above
+    # this point can detect that -- every log line so far reports what we
+    # *asked* for. Compare against what we actually got and say so loudly.
+    requested_ep = _PROVIDER_EP_NAME.get(provider)
+    if requested_ep is not None and requested_ep not in actual:
+        hint = ""
+        if provider == "trt":
+            hint = (
+                " TensorRT libraries are most likely missing from the DLL search path "
+                "(onnxruntime_providers_tensorrt.dll needs nvinfer_10.dll and "
+                "nvonnxparser_10.dll) -- install the `onnx-trt` extra."
+            )
+        logger.warning(
+            "  [%s] EXECUTION PROVIDER FELL BACK: requested %r (%s) but the session is "
+            "running on [%s]. Inference will still work, but every %r-specific option "
+            "passed here (fp16=%s, engine cache, batch profile) is being ignored.%s",
+            log_label, provider, requested_ep, actual_string, provider, fp16, hint,
+        )
+    elif provider == "trt" and elapsed_s > 30:
         logger.info(
             "  [%s] TRT engine compiled and cached to %s -- next run will load in seconds.",
             log_label, engine_cache_dir,
@@ -718,16 +804,14 @@ def _symbolize_batch_dim(value_info) -> None:
 
 
 def ensure_cuda_dlls_loaded() -> None:
-    """Ensure NVIDIA CUDA/cuDNN DLLs are discoverable on Windows.
+    """Make NVIDIA CUDA/cuDNN DLLs loadable, exactly as OnnxSession does.
 
-    Delegates to the existing helper in rtmpose_detector to avoid duplication.
+    On Windows, OnnxSession's helper first adds the pip-installed
+    ``nvidia/*/bin`` directories; every platform then runs ``ort.preload_dlls()``.
     """
-    if sys.platform != "win32":
-        ort.preload_dlls()
-        return
-    from skellytracker.trackers.rtmpose_tracker.rtmpose_detector import (
-        _make_nvidia_pip_dlls_discoverable_on_windows,
-    )
+    if sys.platform == "win32":
+        # Imported here because onnx_session imports this module at load time.
+        from skellytracker.core.sessions.onnx_session import _load_nvidia_dlls_on_windows
 
-    _make_nvidia_pip_dlls_discoverable_on_windows()
+        _load_nvidia_dlls_on_windows()
     ort.preload_dlls()

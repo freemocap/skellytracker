@@ -12,6 +12,7 @@ from skellytracker.core.tracker.detection_stage import DetectionStage
 from skellytracker.core.data_primitives.observation import Observation
 from skellytracker.core.sessions.session import Session
 from skellytracker.core.tracker.tracker_state import StageState, TrackerState
+from skellytracker.core.tracker.keypoint_assembly import PreparedKeypointAssembly
 
 
 @dataclass
@@ -20,11 +21,13 @@ class Tracker:
 
     Takes images, runs all DetectionStages in order, and returns a structured
     Observation plus updated TrackerState. Stateless between calls — all
-    temporal data lives in TrackerState.
+    explicit temporal data lives in TrackerState. Detector instances can also
+    retain backend tracking state and must not be shared across independent streams.
     """
 
     stages: list[DetectionStage]
     sessions: dict[str, Session] = field(default_factory=dict)
+    keypoint_assembly: PreparedKeypointAssembly | None = None
 
     def process_image(
         self,
@@ -39,9 +42,10 @@ class Tracker:
             image: BGR image array (H, W, 3).
             frame_number: Frame index; recorded in the Observation.
             state: Current TrackerState; returned updated.
-            timestamp_ms: Monotonically increasing wall-clock time in ms.
+            timestamp_ms: Monotonically increasing source time in ms.
                           Required by detectors in VIDEO mode. When None,
-                          detectors derive their own timestamp.
+                          detectors derive their own timestamp; temporal smoothing
+                          is bypassed until source timestamps are supplied.
 
         Returns:
             (Observation for this frame, updated TrackerState)
@@ -63,6 +67,8 @@ class Tracker:
             stages=stage_observations,
         )
         updated_state = TrackerState(stage_states=updated_stage_states)
+        if self.keypoint_assembly is not None:
+            self.keypoint_assembly.apply(observation)
         return observation, updated_state
 
     def process_batch(
@@ -91,7 +97,7 @@ class Tracker:
                 Mapping from camera ID to current TrackerState. Keys may be a
                 subset of images.keys() — missing cameras start with empty state.
             timestamp_ms:
-                Monotonically increasing wall-clock time in ms. Passed to all
+                Monotonically increasing source time in ms. Passed to all
                 detectors unchanged (used by MediaPipe VIDEO mode).
 
         Returns:
@@ -129,6 +135,9 @@ class Tracker:
             cam_id: TrackerState(stage_states=per_cam_stage_states[cam_id])
             for cam_id in cam_ids
         }
+        if self.keypoint_assembly is not None:
+            for observation in observations.values():
+                self.keypoint_assembly.apply(observation)
         return observations, updated_states
 
     def close(self) -> None:
@@ -152,5 +161,25 @@ class Tracker:
     @classmethod
     def create(cls, config: TrackerConfig, sessions: dict[str, Session]) -> Tracker:
         """Build a Tracker from config and pre-created sessions."""
-        stages = [DetectionStage.create(stage_cfg, sessions) for stage_cfg in config.stages]
-        return cls(stages=stages, sessions=sessions)
+        tracker = cls.create_with_shared_sessions(config=config, sessions=sessions)
+        tracker.sessions = sessions
+        return tracker
+
+    @classmethod
+    def create_with_shared_sessions(cls, *, config: TrackerConfig, sessions: dict[str, Session]) -> Tracker:
+        """Create independent detectors borrowing externally owned sessions.
+
+        The owner must keep the sessions alive until this tracker is closed.
+        Closing this tracker releases its detectors, never the borrowed sessions.
+        """
+        assembly = (PreparedKeypointAssembly.prepare(config.keypoint_assembly)
+                    if config.keypoint_assembly is not None else None)
+        stages: list[DetectionStage] = []
+        try:
+            for stage_config in config.stages:
+                stages.append(DetectionStage.create(config=stage_config, sessions=sessions))
+        except BaseException:
+            for stage in stages:
+                stage.close()
+            raise
+        return cls(stages=stages, keypoint_assembly=assembly)

@@ -40,6 +40,24 @@ def _keypoints(named_xy: dict[str, tuple[float, float] | None], visibility: floa
     return Keypoints(names=names, xyz=xyz, visibility=vis)
 
 
+def test_mediapipe_face_crop_uses_body_keypoints(image):
+    from skellytracker.core.tracker.tracker_presets import build_mediapipe_tracker_config
+    from skellytracker.core.io.tracker_profiles import tracker_profile
+
+    body, = build_mediapipe_tracker_config().stages
+    assert [child.name for child in body.children] == ["right_hand", "left_hand", "face"]
+    assert tracker_profile("mediapipe").crop_stage_paths == tuple(
+        ("body", child.name) for child in body.children
+    )
+    detector = KeypointBoundingBoxDetector(config=body.children[-1].object_detector)
+    parent = _keypoints({"nose": (110, 104), "left_eye": (105, 98), "right_eye": (115, 98),
+                         "left_ear": (90, 100), "right_ear": (130, 100)})
+    box, = detector.detect(image, parent_keypoints=parent)
+    assert box.center == pytest.approx((110, 100))
+    assert box.width == box.height == 100
+    assert detector.detect(image, parent_keypoints=Keypoints.empty(parent.names)) == []
+
+
 class TestKeypointBoundingBoxDetectorCreate:
     def test_create_via_factory(self, cpu_session):
         config = KeypointBoundingBoxDetectorConfig(center_keypoint_names=("wrist",))

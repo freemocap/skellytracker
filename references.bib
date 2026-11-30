@@ -1,0 +1,590 @@
+@misc{stiPose,
+  title = {Silhouette-based 6D Object Pose Estimation},
+  author = {Cui, Xiao and Li, Nan and Zhang, Chi and Zhang, Qian and Feng, Wei and Wan, Liang},
+  url = {https://iccvm.org/2024/papers/lncs/6.pdf},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {Rendering and search against silhouettes for model-based pose estimation.},
+  note = {Abstract and method excerpts inspected. Linked code repository returned 404; no execution.}
+}
+
+@misc{silhouetteHash,
+  title = {A fast monocular 6D pose estimation method for textureless objects based on perceptual hashing and template matching},
+  author = {Araya-Martinez, Jose Moises and Matthiesen, Vinicius Soares and Bøgh, Simon and Lambrecht, Jens and Pimentel de Figueiredo, Rui},
+  url = {https://pmc.ncbi.nlm.nih.gov/articles/PMC11750840/},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {CPU binary-template matching for monocular pose estimation and silhouette ambiguity.},
+  note = {Abstract, limitations and availability excerpts inspected; performance is author-reported, not replicated.}
+}
+
+@misc{cnos,
+  title = {CNOS: A Strong Baseline for CAD-based Novel Object Segmentation},
+  author = {Nguyen, Van Nguyen and Groueix, Thibault and Ponimatkin, Georgy and Lepetit, Vincent and Hodan, Tomas},
+  url = {https://github.com/nv-nguyen/cnos},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {Automatic RGB segmentation and object assignment by comparison with CAD-rendered templates.},
+  note = {README and paper abstract inspected; no runtime or distribution audit.}
+}
+
+@misc{m3tReadme,
+  title = {M3T model-based tracking documentation},
+  author = {{DLR-RM}},
+  url = {https://github.com/DLR-RM/3DObjectTracking/blob/master/M3T/readme.md},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {Modalities, initialization and native build dependencies.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{m3tLicense,
+  title = {3DObjectTracking license},
+  author = {{DLR-RM}},
+  url = {https://github.com/DLR-RM/3DObjectTracking/blob/master/LICENSE},
+  urldate = {2026-10-29},
+  review = {full-text},
+  claim = {MIT code license.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{m3tBody,
+  title = {M3T Body API},
+  author = {{DLR-RM}},
+  url = {https://github.com/DLR-RM/3DObjectTracking/blob/master/M3T/include/m3t/body.h},
+  urldate = {2026-10-29},
+  review = {source-code},
+  claim = {OBJ geometry, explicit units and geometry-to-body transform.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{pym3t,
+  title = {Python bindings for M3T},
+  author = {{Agimus Project}},
+  url = {https://github.com/agimus-project/pym3t},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {Python wrapper, examples and mesh preparation.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{pym3tExample,
+  title = {M3T Python webcam example},
+  author = {{Agimus Project}},
+  url = {https://github.com/agimus-project/pym3t/blob/master/examples/run_webcam_example.py},
+  urldate = {2026-10-29},
+  review = {source-code},
+  claim = {Explicit initial pose and body-to-world output.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{pym3tMetadata,
+  title = {M3T Python package metadata},
+  author = {{Agimus Project}},
+  url = {https://github.com/agimus-project/pym3t/blob/master/pyproject.toml},
+  urldate = {2026-10-29},
+  review = {source-code},
+  claim = {Build tooling and NumPy example extra constraints.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{megapose,
+  title = {MegaPose inference documentation},
+  author = {{MegaPose contributors}},
+  url = {https://github.com/megapose6d/megapose6d},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {Novel-object RGB pose estimation, input box, calibration, mesh formats.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{megaposeLicense,
+  title = {MegaPose license},
+  author = {{Inria and NVIDIA}},
+  url = {https://github.com/megapose6d/megapose6d/blob/master/LICENSE},
+  urldate = {2026-10-29},
+  review = {full-text},
+  claim = {Apache-2.0 code license.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{gigapose,
+  title = {GigaPose implementation},
+  author = {{Van Nguyen Nguyen and contributors}},
+  url = {https://github.com/nv-nguyen/gigapose},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {RGB template correspondence method and benchmark-oriented workflow; MIT repository license.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{foundationDemo,
+  title = {FoundationPose demo},
+  author = {{NVIDIA}},
+  url = {https://github.com/NVlabs/FoundationPose/blob/main/run_demo.py},
+  urldate = {2026-10-29},
+  review = {source-code},
+  claim = {RGB-D registration with initial mask and subsequent tracking.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{foundationLicense,
+  title = {FoundationPose research source license},
+  author = {{NVIDIA}},
+  url = {https://github.com/NVlabs/FoundationPose/blob/main/LICENSE},
+  urldate = {2026-10-29},
+  review = {full-text},
+  claim = {Research source restricts use to noncommercial research or evaluation.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{foundationRuntime,
+  title = {FoundationPose inference library},
+  author = {{NVIDIA}},
+  url = {https://github.com/nvidia-isaac/foundation-pose-inference-library},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {C ABI and Python RGB-D runtime, CUDA 13 container requirements, Apache-2.0 code and optional renderer terms.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{foundationWeights,
+  title = {FoundationPose model card},
+  author = {{NVIDIA}},
+  url = {https://huggingface.co/nvidia/foundationpose/blob/main/README.md},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {Weights identify NVIDIA Open Model License separately from code licenses.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{sam6d,
+  title = {SAM-6D implementation},
+  author = {{Jiehong Lin and Lihua Liu and Dekun Lu and Kui Jia}},
+  url = {https://github.com/JiehongLin/SAM-6D},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {RGB-D segmentation and pose estimation with custom-data demo.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{visp,
+  title = {ViSP model-based tracking API},
+  author = {{ViSP contributors}},
+  url = {https://github.com/lagadic/visp/blob/master/modules/tracker/mbt/include/visp3/mbt/vpMbGenericTracker.h},
+  urldate = {2026-10-29},
+  review = {source-code},
+  claim = {CAD-based edge, texture and depth tracking.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{vispLicense,
+  title = {ViSP license},
+  author = {{ViSP contributors}},
+  url = {https://github.com/lagadic/visp/blob/master/LICENSE.txt},
+  urldate = {2026-10-29},
+  review = {full-text},
+  claim = {GPL-2.0-or-later code license.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{rbot,
+  title = {RBOT implementation},
+  author = {{Henning Tjaden}},
+  url = {https://github.com/henningtjaden/RBOT},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {Historical monocular region-based tracking and native dependencies.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{stlFormat,
+  title = {STL file format family},
+  author = {{Library of Congress}},
+  url = {https://www.loc.gov/preservation/digital/formats/fdd/fdd000504.shtml},
+  urldate = {2026-10-29},
+  review = {excerpt},
+  claim = {Triangular surface geometry and lack of standard texture representation.},
+  note = {Primary-source audit; selected documentation or code inspected, not executed. Moving upstream URLs; no revision pin or benchmark verification.}
+}
+
+@misc{dlcFoundationExample302,
+  title = {Pinned Open-field demonstration project},
+  author = {{DeepLabCut contributors}},
+  url = {https://github.com/DeepLabCut/DeepLabCut/tree/4dcb9a7d5a701427ef78ecc8103d38eeef70601a/examples/openfield-Pranav-2018-10-30},
+  urldate = {2026-11-01},
+  review = {source-code},
+  claim = {Official labeled images and configuration provide the four-keypoint ResNet-50 training fixture.},
+  note = {Downloaded 120 files and verified Git blob hashes; this is input verification, not model accuracy evidence.}
+}
+
+@misc{dlcFoundationApis302,
+  title = {DeepLabCut PyTorch training and image-analysis APIs},
+  author = {{DeepLabCut contributors}},
+  url = {https://github.com/DeepLabCut/DeepLabCut/tree/v3.0.2/deeplabcut/pose_estimation_pytorch/apis},
+  urldate = {2026-11-01},
+  review = {source-code},
+  claim = {Training accepts explicit epochs, device and nested configuration updates; image analysis reloads a selected snapshot and returns per-image predictions.},
+  note = {Inspected installed 3.0.2 signatures and relevant training and analyze_images implementation sections.}
+}
+
+@misc{dlc302Dependencies,
+  title = {DeepLabCut 3.0.2 package metadata},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/pyproject.toml},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Python, NumPy, filelock, OpenCV and PyTorch dependency declarations; TensorFlow extras have separate constraints.},
+  note = {Version-tagged metadata inspected; no dependency resolution or installation performed.}
+}
+
+@misc{dlc302Utils,
+  title = {DeepLabCut 3.0.2 inference API utilities},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/apis/utils.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Pose and detector runner construction helpers and snapshot selection.},
+  note = {Selected functions reviewed; not executed.}
+}
+
+@misc{dlc302Videos,
+  title = {DeepLabCut 3.0.2 PyTorch video inference API},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/apis/videos.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Persistent runner construction and detector-first top-down frame inference.},
+  note = {Selected inference paths reviewed; not executed.}
+}
+
+@misc{dlc302Runner,
+  title = {DeepLabCut 3.0.2 PyTorch inference runners},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/runners/inference.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Persistent model loading, ndarray iterable inference, batching, mutable runner state and internal preprocessing threading.},
+  note = {Selected implementation sections inspected; no concurrency, accuracy or performance measurements.}
+}
+
+@misc{dlc302Export,
+  title = {DeepLabCut 3.0.2 PyTorch model export},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/apis/export.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Live export saves a PyTorch bundle containing configuration and weights, with optional detector weights; this API does not export ONNX.},
+  note = {Version-tagged source inspected; no artifact exported.}
+}
+
+@misc{dlcLiveApi20261030,
+  title = {DeepLabCut-live per-image inference interface},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut-live/main/dlclive/dlclive.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Exported-model input, PyTorch and TensorFlow model-type distinction, point/confidence output shapes and per-stream crop state.},
+  note = {Moving main branch inspected; behavior was not verified against an installed release or benchmark.}
+}
+
+@misc{dlcLiveDependencies20261030,
+  title = {DeepLabCut-live package metadata},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut-live/main/pyproject.toml},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Inspected main declares version 1.1.1rc1, Python below 3.13 and NumPy below 2, with optional PyTorch dependencies.},
+  note = {Moving main metadata inspected; not a claim about every released package. No installation performed.}
+}
+
+@misc{pytorchOnnx215,
+  title = {PyTorch 2.15 ONNX exporter documentation},
+  author = {{PyTorch contributors}},
+  url = {https://docs.pytorch.org/docs/2.15/onnx.html},
+  urldate = {2026-10-30},
+  review = {excerpt},
+  claim = {PyTorch supports ONNX export; this does not establish compatibility of a particular DLC model.},
+  note = {Exporter documentation reviewed; no DLC export or runtime equivalence test performed.}
+}
+
+@misc{dlcHistoricalSpeed,
+  title = {DLC Inference Speed Benchmark},
+  author = {{DeepLabCut contributors}},
+  url = {https://deeplabcut.github.io/DLC-inferencespeed-benchmark/},
+  urldate = {2026-10-30},
+  review = {excerpt},
+  claim = {Dog-video benchmark reports model- and resolution-dependent inference speed on Windows GTX 1080.},
+  note = {Selected table rows inspected; historical author-reported results, not replicated or transferable directly to current PyTorch FreeMoCap performance.}
+}
+
+@misc{dlc302PoseModel,
+  title = {DeepLabCut 3.0.2 pose model composition},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/models/model.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Inference composition is backbone, optional neck and heads; the upstream builder also constructs training losses and targets.},
+  note = {Selected version-tagged source inspected; not executed. Exact compatibility with SkellyClicker's pinned 3.0.0rc13 has not been established.}
+}
+
+@misc{dlc302Snapshot,
+  title = {DeepLabCut 3.0.2 checkpoint reader},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/runners/base.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Loads snapshot model state dictionaries; legacy metadata may contain NumPy scalar objects.},
+  note = {Selected version-tagged source inspected; not executed. Exact compatibility with SkellyClicker's pinned 3.0.0rc13 has not been established.}
+}
+
+@misc{dlc302ResnetConfig,
+  title = {DeepLabCut 3.0.2 ResNet-50 configuration},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/config/backbones/resnet_50.yaml},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Default configuration uses resnet50_gn, output stride 16 and 2048 backbone output channels.},
+  note = {Selected version-tagged source inspected; not executed. Exact compatibility with SkellyClicker's pinned 3.0.0rc13 has not been established.}
+}
+
+@misc{dlc302ResnetBackbone,
+  title = {DeepLabCut 3.0.2 ResNet backbone},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/models/backbones/resnet.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Backbone uses timm model construction with configured output stride and forward_features.},
+  note = {Selected version-tagged source inspected; not executed. Exact compatibility with SkellyClicker's pinned 3.0.0rc13 has not been established.}
+}
+
+@misc{dlc302BodypartHeadConfig,
+  title = {DeepLabCut 3.0.2 bodypart head defaults},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/config/base/head_bodyparts.yaml},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Heatmap and location-refinement branches; default score activation, clipping and refinement factor.},
+  note = {Selected version-tagged source inspected; not executed. Exact compatibility with SkellyClicker's pinned 3.0.0rc13 has not been established.}
+}
+
+@misc{dlc302SimpleHead,
+  title = {DeepLabCut 3.0.2 heatmap head implementation},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/models/heads/simple_head.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Separate transposed-convolution heatmap and location-refinement branches and layer geometry.},
+  note = {Selected version-tagged source inspected; not executed. Exact compatibility with SkellyClicker's pinned 3.0.0rc13 has not been established.}
+}
+
+@misc{dlc302SinglePredictor,
+  title = {DeepLabCut 3.0.2 single-subject heatmap decoder},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/models/predictors/single_predictor.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Spatial argmax, paired refinement offsets, half-stride coordinate shift and configured score processing.},
+  note = {Selected version-tagged source inspected; not executed. Exact compatibility with SkellyClicker's pinned 3.0.0rc13 has not been established.}
+}
+
+@misc{dlc302Transforms,
+  title = {DeepLabCut 3.0.2 image transforms},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/data/transforms.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Configured image geometry, padding and ImageNet normalization.},
+  note = {Selected version-tagged source inspected; not executed. Exact compatibility with SkellyClicker's pinned 3.0.0rc13 has not been established.}
+}
+
+@misc{dlc302Preprocessor,
+  title = {DeepLabCut 3.0.2 image preprocessing},
+  author = {{DeepLabCut contributors}},
+  url = {https://raw.githubusercontent.com/DeepLabCut/DeepLabCut/v3.0.2/deeplabcut/pose_estimation_pytorch/data/preprocessor.py},
+  urldate = {2026-10-30},
+  review = {source-code},
+  claim = {Image tensors and coordinate context; already-loaded arrays bypass file-loading color conversion.},
+  note = {Selected version-tagged source inspected; not executed. Exact compatibility with SkellyClicker's pinned 3.0.0rc13 has not been established.}
+}
+
+@misc{pytorchSerialization215,
+  title = {PyTorch 2.15 serialization semantics},
+  author = {{PyTorch contributors}},
+  url = {https://docs.pytorch.org/docs/2.15/notes/serialization.html},
+  urldate = {2026-10-30},
+  review = {excerpt},
+  claim = {State dictionaries contain model parameters and buffers; checkpoint loading and weights-only restrictions.},
+  note = {State-dictionary and serialization sections inspected; no user checkpoint loaded.}
+}
+
+@misc{skellytrackerSidecarImplementation,
+  title = {{SkellyTracker} sidecar implementation},
+  author = {{philipqueen}},
+  url = {https://github.com/freemocap/skellytracker/tree/069ef01ffcf754ea05596c002071cd7858f2f8e7},
+  urldate = {2026-10-31},
+  review = {source-code},
+  claim = {Implements model sidecars, artifact descriptors and generic image preparation and output decoding.},
+  note = {Foundation selectively ported while retaining current confidence, public point ordering, lazy imports and cache locking. Additional standalone detector schema migrations are excluded; see SIDECAR_CONTRACT.md.}
+}
+
+@misc{skellytrackerSidecarExtensions,
+  title = {{SkellyTracker} expanded sidecar specification},
+  author = {{Dom Scott}},
+  url = {https://github.com/freemocap/skellytracker/tree/6560685cfe9411a27f5a7ca6192f91cc4ac506c3},
+  urldate = {2026-10-31},
+  review = {source-code},
+  claim = {Proposes selection, padding and rounding extensions beyond the implemented parser and runtime.},
+  note = {Unsupported extensions are explicitly excluded from the adopted sfn26 dialect.}
+}
+
+@misc{skellytrackerFactoryIntegration,
+  title = {{SkellyTracker} registry-based tracker factory},
+  author = {{philipqueen}},
+  url = {https://github.com/freemocap/skellytracker/tree/46d3454fd17d504f7d406d04f87497a2af1bbd2a},
+  urldate = {2026-10-31},
+  review = {source-code},
+  claim = {Recursively discovers required models through detector registries to construct inference sessions from tracker configuration.},
+  note = {Adaptation targets existing sfn26 shared-session ownership and failure cleanup.}
+}
+
+@misc{opencvZooMediaPipeHandOnnx,
+  title = {Hand pose estimation from MediaPipe Handpose},
+  author = {{OpenCV contributors}},
+  url = {https://github.com/opencv/opencv_zoo/blob/main/models/handpose_estimation_mediapipe/README.md},
+  urldate = {2026-11-01},
+  review = {full-text},
+  claim = {Publishes a TFLite-to-ONNX hand model conversion and warns that the int8 model can lose substantial accuracy.},
+  note = {Documentation reviewed; model bytes, CUDA execution and parity with the currently installed MediaPipe task were not tested.}
+}
+
+@misc{opencvZooMediaPipeHandTransforms,
+  title = {OpenCV Zoo MediaPipe hand preprocessing and output conversion},
+  author = {{OpenCV contributors}},
+  url = {https://raw.githubusercontent.com/opencv/opencv_zoo/main/models/handpose_estimation_mediapipe/mp_handpose.py},
+  urldate = {2026-11-01},
+  review = {source-code},
+  claim = {The reference adapter rotates and crops using palm keypoints, supplies NHWC image tensors, and restores predicted coordinates through scale and rotation transforms.},
+  note = {Reviewed preprocessing and postprocessing source excerpts; not executed locally.}
+}
+
+@misc{opencvZooMediaPipePoseOnnx,
+  title = {Pose estimation from MediaPipe Pose},
+  author = {{OpenCV contributors}},
+  url = {https://github.com/opencv/opencv_zoo/blob/main/models/pose_estimation_mediapipe/README.md},
+  urldate = {2026-11-01},
+  review = {full-text},
+  claim = {Publishes a TFLite-to-ONNX body pose model conversion with pose keypoints and a segmentation output.},
+  note = {Does not establish equivalence to this application's lite, full or heavy task weights. No model execution was performed.}
+}
+
+@misc{mediaPipePythonDelegateOptions,
+  title = {MediaPipe Python task base options},
+  author = {{The MediaPipe Authors}},
+  url = {https://raw.githubusercontent.com/google-ai-edge/mediapipe/master/mediapipe/tasks/python/core/base_options.py},
+  urldate = {2026-11-01},
+  review = {source-code},
+  claim = {Defines CPU and GPU delegates, defaults an unspecified delegate to CPU in the C options conversion, and documents limited platform support for GPU.},
+  note = {Also inspected the corresponding installed file in Core's existing environment; no native GPU delegate experiment was run.}
+}
+
+@misc{mediaPipeHandTaskTracking,
+  title = {Hand landmarks detection guide for Python},
+  author = {{Google}},
+  url = {https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker/python},
+  urldate = {2026-11-01},
+  review = {excerpt},
+  claim = {The hand task combines detection and tracking, with confidence and tracking settings affecting when detection is repeated.},
+  note = {Reviewed task construction and video-mode behavior; external landmark terminology refers to detector keypoints in this repository.}
+}
+
+@misc{ortTensorRTProfiles,
+  title = {{ONNX Runtime} TensorRT Execution Provider},
+  author = {{ONNX Runtime contributors}},
+  url = {https://onnxruntime.ai/docs/execution-providers/TensorRT-ExecutionProvider.html},
+  urldate = {2026-11-01},
+  review = {excerpt},
+  claim = {Explicit min, opt and max input shapes define a TensorRT optimization profile; shapes outside a cached profile cause engine rebuilding.},
+  note = {Reviewed engine caching and explicit shape profile sections while reproducing partial-batch inference stalls.}
+}
+
+
+@misc{dlcSyntheticLabelLoader302,
+  title = {DeepLabCut 3.0.2 PyTorch label loading},
+  author = {{DeepLabCut contributors}},
+  url = {https://github.com/DeepLabCut/DeepLabCut/blob/v3.0.2/deeplabcut/pose_estimation_pytorch/data/dlcloader.py},
+  urldate = {2026-11-01},
+  review = {source-code},
+  claim = {The installed loader uses supplied xy coordinates and strict image bounds to mark available labels; physical synthetic visibility must remain separate from this label mask},
+  note = {Inspected installed version 3.0.2 dlcloader.py and transforms.py and executed persisted split loading; upstream web retrieval was unavailable during this review}
+}
+
+@misc{albumentationsRasterCoordinates143,
+  title = {Albumentations 1.4.3 geometric keypoint transforms},
+  author = {{Albumentations contributors}},
+  url = {https://github.com/albumentations-team/albumentations/blob/1.4.3/albumentations/augmentations/geometric/functional.py},
+  urldate = {2026-11-01},
+  review = {source-code},
+  claim = {Horizontal keypoint flips use width minus one minus x and rotations use integer raster centre conventions, requiring an explicit half-pixel conversion from the synthetic renderer edge-origin coordinates},
+  note = {Inspected the installed version 1.4.3 geometric functions used by DLC and tested a known-point flip; upstream web retrieval was unavailable during this review}
+}
+
+@misc{dlcSnapshotRetention302,
+  title = {DeepLabCut 3.0.2 PyTorch snapshot retention},
+  author = {{DeepLabCut contributors}},
+  url = {https://github.com/DeepLabCut/DeepLabCut/blob/v3.0.2/deeplabcut/pose_estimation_pytorch/runners/snapshots.py},
+  urldate = {2026-11-02},
+  review = {source-code},
+  claim = {The snapshot manager retains a bounded number of regular snapshots separately from the best snapshot and renames an earlier best snapshot to a regular snapshot when it belongs to the save interval},
+  note = {Reviewed installed version 3.0.2 source and exercised its actual CPU snapshot manager with ten save epochs and changing best metrics}
+}
+@misc{dlcPytorchConfiguration,
+  title = {DeepLabCut PyTorch configuration file reference},
+  author = {{DeepLabCut contributors}},
+  url = {https://deeplabcut.github.io/DeepLabCut/docs/pytorch/pytorch_config.html},
+  urldate = {2026-11-02},
+  review = {excerpt},
+  claim = {The data configuration owns training augmentation and inference preprocessing; horizontal flips require declared symmetry correspondences for symmetric keypoints},
+  note = {Reviewed augmentation and batch image-size sections alongside installed 3.0.2 aug_default.yaml; no claim that defaults establish convergence or real-image accuracy}
+}
+
+@misc{dlcTrainingSettings302,
+  title = {DeepLabCut 3.0.2 training settings configuration},
+  author = {{DeepLabCut contributors}},
+  url = {https://deeplabcut.github.io/DeepLabCut/dev/3.0.2/reference/deeplabcut/pose_estimation_pytorch/config/training/},
+  urldate = {2026-11-02},
+  review = {source-code},
+  claim = {TrainSettingsConfig declares a default batch size of eight and a default duration of two hundred epochs},
+  note = {Verified rendered source and installed 3.0.2 training.py; these are configurable baseline settings, not a convergence guarantee}
+}
+
+
+@misc{opencvZooHand2023,
+  title = {OpenCV Zoo MediaPipe hand pose model and adapter},
+  author = {{OpenCV contributors}},
+  url = {https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/handpose_estimation_mediapipe},
+  urldate = {2026-11-01},
+  review = {source-code},
+  claim = {The February 2023 hand model uses a palm-aligned RGB crop, predicts image and metric keypoints plus presence and handedness, and is distributed with an Apache-2.0 license and an int8 accuracy warning.},
+  note = {Inspected the pinned README, license, adapter and LFS artifact identity; verified ONNX metadata and CPU zero-input execution. Equivalence to the installed MediaPipe task and tracking quality remain unverified.}
+}
+
+@misc{opencvZooPalm2023,
+  title = {OpenCV Zoo MediaPipe palm detector and adapter},
+  author = {{OpenCV contributors}},
+  url = {https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/palm_detection_mediapipe},
+  urldate = {2026-11-01},
+  review = {source-code},
+  claim = {The companion palm model consumes normalized RGB input and decodes SSD-anchor offsets, logits and seven palm keypoints for subsequent hand alignment.},
+  note = {Inspected pinned source and ONNX metadata and executed the graph with zero input on CPU; no detection quality or GPU performance claim.}
+}
+@misc{dlcConfigYamlIO302,
+  title = {DeepLabCut 3.0.2 configuration YAML utilities},
+  author = {{DeepLabCut contributors}},
+  url = {https://github.com/DeepLabCut/DeepLabCut/blob/v3.0.2/deeplabcut/core/config/utils.py},
+  urldate = {2026-11-02},
+  review = {source-code},
+  claim = {The owning read_config_as_dict and write_config helpers preserve numeric scientific-notation configuration values through the DLC YAML loader and dumper},
+  note = {Inspected installed 3.0.2 source; verified the prepared learning-rate schedule through two hundred CPU scalar optimizer updates. The upstream URL was not retrieved during this local source review}
+}
+

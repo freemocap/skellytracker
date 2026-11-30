@@ -17,12 +17,26 @@ Add extras to enable additional tracker backends. Pick the bundle that matches y
 
 | Extra | Hardware | What's included |
 |---|---|---|
-| `recommended-cpu` | Any platform (CPU / Apple Silicon) | MediaPipe + RTMPose + YOLOX on CPU; enables CoreML EP on macOS |
+| `recommended-cpu` | Windows/Linux CPU or Apple Silicon | MediaPipe + RTMPose + YOLOX on CPU; enables CoreML EP on macOS |
 | `recommended-cuda` | NVIDIA GPU (Linux / Windows) | MediaPipe + RTMPose + YOLOX with TensorRT (best performance) |
 | `all-cpu` | Same as `recommended-cpu` | — |
 | `all-cuda` | NVIDIA GPU, CUDA 12 only | MediaPipe + RTMPose + YOLOX via CUDA EP (no TensorRT) |
 | `all-trt` | NVIDIA GPU, CUDA 12 + TensorRT | Same as `recommended-cuda` |
 | `all-directml` | Any GPU on Windows | MediaPipe + RTMPose + YOLOX via DirectML |
+
+The execution providers in this table apply to ONNX models such as RTMPose and
+YOLOX. The current MediaPipe Tasks integration explicitly uses CPU, including
+when installed with a GPU bundle. Its session reports CPU; requesting native
+MediaPipe GPU execution with `disable_gpu=False` raises an unsupported-execution
+error rather than silently using CPU.
+
+TensorRT sessions prepare a batch profile from one image through the configured
+`batch_size` during startup. When a person leaves some camera views, inference
+can process the remaining crops without compiling another engine. Empty crops
+are skipped. The initial engine build can take several minutes; subsequent
+sessions reuse engines cached separately for each configured batch maximum.
+Explicit profiles prevent the engine rebuilds that otherwise occur when inputs
+leave the cached shape range. [@ortTensorRTProfiles]
 
 ```bash
 # CPU / Mac
@@ -55,6 +69,23 @@ Available granular extras: `mediapipe`, `onnx`, `onnx-cpu`, `onnx-cuda`, `onnx-t
 > **Note:** `onnx-*` backend extras are mutually exclusive — install exactly one.
 
 ## Quick start
+
+### RTMPose on Intel macOS
+
+For YOLOX and RTMPose on an Intel Mac, install the ONNX-only extras with
+`pip install ".[onnx,onnx-cpu]"` from the checkout. The Intel macOS CPU
+extra selects ONNX Runtime 1.23.2. MediaPipe Tasks wheels are unavailable
+on Intel macOS, so the MediaPipe extra supplies no backend there. Select the
+CPU provider explicitly:
+
+```bash
+python -m skellytracker.core.detectors.keypoint_detectors.rtmpose.run_demo --provider cpu --camera 0
+```
+
+The demo checks for a person every 100 processed frames and once immediately
+after losing a tracked pose. If the search finds an empty view, the periodic
+checks continue. Set `--redetect-frames` to another positive interval or use
+`--no-detector` for full-frame pose inference.
 
 ### MediaPipe (pose, hands, face)
 

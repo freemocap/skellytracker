@@ -11,7 +11,10 @@ Integration tests (require onnxruntime + model download; auto-skip otherwise)
     TestRunBatchedRTMPose   — run_batched N=2 keypoint shapes
     TestDetectionStageBatch — full stage.run_batch() with YOLOX + RTMPose, 2 cameras
 """
+
 from __future__ import annotations
+
+import sys
 
 import numpy as np
 import pytest
@@ -39,6 +42,7 @@ import skellytracker.core.detectors.keypoint_detectors.rtmpose  # noqa: F401, E4
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _two_cam(image: np.ndarray) -> dict[str, np.ndarray]:
     return {"cam0": image, "cam1": image.copy()}
 
@@ -47,15 +51,23 @@ def _two_cam(image: np.ndarray) -> dict[str, np.ndarray]:
 # Model-free: YoloxPersonDetector.preprocess
 # ---------------------------------------------------------------------------
 
+
 class TestYoloxPreprocess:
     @pytest.fixture(scope="class")
     @classmethod
     def detector(cls):
-        from skellytracker.core.sessions.onnx_session import OnnxSession, OnnxSessionConfig
-        session = OnnxSession.create(OnnxSessionConfig(
-            batch_size=1,
-            models=[YoloxPersonDetector.model_spec("yolox-m")],
-        ))
+        from skellytracker.core.sessions.onnx_session import (
+            OnnxSession,
+            OnnxSessionConfig,
+        )
+
+        session = OnnxSession.create(
+            OnnxSessionConfig(
+                execution_provider="cpu",
+                batch_size=1,
+                models=[YoloxPersonDetector.model_spec("yolox-m")],
+            )
+        )
         det = YoloxPersonDetector.create(YoloxPersonDetectorConfig(), session)
         yield det
         session.close()
@@ -95,15 +107,23 @@ class TestYoloxPreprocess:
 # Model-free: RTMPoseKeypointDetector.preprocess
 # ---------------------------------------------------------------------------
 
+
 class TestRTMPosePreprocess:
     @pytest.fixture(scope="class")
     @classmethod
     def detector(cls):
-        from skellytracker.core.sessions.onnx_session import OnnxSession, OnnxSessionConfig
-        session = OnnxSession.create(OnnxSessionConfig(
-            batch_size=1,
-            models=[RTMPoseKeypointDetector.model_spec("rtmw-x-l_256x192")],
-        ))
+        from skellytracker.core.sessions.onnx_session import (
+            OnnxSession,
+            OnnxSessionConfig,
+        )
+
+        session = OnnxSession.create(
+            OnnxSessionConfig(
+                execution_provider="cpu",
+                batch_size=1,
+                models=[RTMPoseKeypointDetector.model_spec("rtmw-x-l_256x192")],
+            )
+        )
         det = RTMPoseKeypointDetector.create(RTMPoseDetectorConfig(), session)
         yield det
         session.close()
@@ -138,10 +158,13 @@ class TestRTMPosePreprocess:
 # Integration fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture(scope="module")
 def yolox_session_n1():
     from skellytracker.core.sessions.onnx_session import OnnxSession, OnnxSessionConfig
+
     cfg = OnnxSessionConfig(
+        execution_provider="cpu",
         batch_size=1,
         models=[YoloxPersonDetector.model_spec("yolox-m")],
     )
@@ -153,7 +176,9 @@ def yolox_session_n1():
 @pytest.fixture(scope="module")
 def yolox_session_n2():
     from skellytracker.core.sessions.onnx_session import OnnxSession, OnnxSessionConfig
+
     cfg = OnnxSessionConfig(
+        execution_provider="cpu",
         batch_size=2,
         models=[YoloxPersonDetector.model_spec("yolox-m")],
     )
@@ -165,7 +190,9 @@ def yolox_session_n2():
 @pytest.fixture(scope="module")
 def rtmpose_session_n2():
     from skellytracker.core.sessions.onnx_session import OnnxSession, OnnxSessionConfig
+
     cfg = OnnxSessionConfig(
+        execution_provider="cpu",
         batch_size=2,
         models=[RTMPoseKeypointDetector.model_spec("rtmw-x-l_256x192")],
     )
@@ -178,7 +205,9 @@ def rtmpose_session_n2():
 def combined_session_n2():
     """Single session holding both YOLOX and RTMPose at batch_size=2."""
     from skellytracker.core.sessions.onnx_session import OnnxSession, OnnxSessionConfig
+
     cfg = OnnxSessionConfig(
+        execution_provider="cpu",
         batch_size=2,
         models=[
             YoloxPersonDetector.model_spec("yolox-m"),
@@ -193,6 +222,7 @@ def combined_session_n2():
 # ---------------------------------------------------------------------------
 # TestRunBatchedYolox
 # ---------------------------------------------------------------------------
+
 
 class TestRunBatchedYolox:
     def test_single_camera_keys_preserved(self, test_image, yolox_session_n1):
@@ -265,7 +295,29 @@ class TestRunBatchedYolox:
 # TestRunBatchedRTMPose
 # ---------------------------------------------------------------------------
 
+
 class TestRunBatchedRTMPose:
+    @pytest.mark.skipif(sys.platform != "darwin", reason="Requires macOS CoreML")
+    def test_coreml_partial_batches_match_full_batch(self, test_image):
+        from skellytracker.core.sessions.onnx_session import OnnxSession, OnnxSessionConfig
+
+        spec = RTMPoseKeypointDetector.model_spec("rtmw-x-l_256x192")
+        session = OnnxSession.create(OnnxSessionConfig(
+            models=[spec], execution_provider="coreml", batch_size=4))
+        try:
+            detector = RTMPoseKeypointDetector.create(RTMPoseDetectorConfig(), session)
+            tensors = {key: detector.preprocess(np.rot90(test_image, k))[0]
+                       for k, key in enumerate("abcd")}
+            expected = session.run_batched(spec.name, tensors)
+            for keys in ("c", "adcb", "bd", "dca", "abcd"):
+                outputs = session.run_batched(spec.name, {key: tensors[key] for key in keys})
+                assert list(outputs) == list(keys)
+                for key in keys:
+                    for actual, baseline in zip(outputs[key], expected[key], strict=True):
+                        np.testing.assert_allclose(actual, baseline, rtol=1e-5, atol=1e-5)
+        finally:
+            session.close()
+
     def test_two_cameras_keys_preserved(self, test_image, rtmpose_session_n2):
         detector = RTMPoseKeypointDetector.create(RTMPoseDetectorConfig(), rtmpose_session_n2)
         tensors = {k: detector.preprocess(img)[0] for k, img in _two_cam(test_image).items()}
@@ -315,6 +367,7 @@ class TestRunBatchedRTMPose:
 # ---------------------------------------------------------------------------
 # TestDetectionStageBatch — full YOLOX + RTMPose pipeline
 # ---------------------------------------------------------------------------
+
 
 class TestDetectionStageBatch:
     @pytest.fixture(scope="class")

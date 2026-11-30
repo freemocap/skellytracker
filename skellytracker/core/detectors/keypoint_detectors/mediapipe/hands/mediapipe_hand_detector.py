@@ -5,12 +5,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-import mediapipe as mp
 import numpy as np
 from numpy.typing import NDArray
+from pydantic import Field
 
 from skellytracker.core.config.detector_configs import KeypointDetectorConfig
 from skellytracker.core.data_primitives import Keypoints
+from skellytracker.core.data_primitives.tracked_hand import HandCount
+from skellytracker.core.io.mapping_paths import MEDIAPIPE_HAND_MAPPING
 from skellytracker.core.detectors.detection_context import DetectionContext
 from skellytracker.core.detectors.detector_base_classes import (
     KEYPOINT_DETECTOR_REGISTRY,
@@ -21,19 +23,22 @@ from skellytracker.core.sessions.session import Session
 from skellytracker.core.detectors.keypoint_detectors._schema_loader import load_point_names
 from skellytracker.core.detectors.keypoint_detectors.mediapipe.mediapipe_model_manager import get_hand_model_path
 from skellytracker.core.sessions.mediapipe_session import MediaPipeSession
+from skellytracker.core.detectors.keypoint_detectors.mediapipe.mediapipe_task import MediaPipeTask
 
 _HAND_POINT_NAMES: tuple[str, ...] = load_point_names(Path(__file__).parent / "mediapipe_hand.yaml")
-_NUM_HAND_LANDMARKS = len(_HAND_POINT_NAMES)
+_NUM_HAND_KEYPOINTS = len(_HAND_POINT_NAMES)
 
 _RIGHT_NAMES: tuple[str, ...] = tuple(f"right_hand_{n}" for n in _HAND_POINT_NAMES)
 _LEFT_NAMES: tuple[str, ...] = tuple(f"left_hand_{n}" for n in _HAND_POINT_NAMES)
 _BOTH_HAND_NAMES: tuple[str, ...] = _RIGHT_NAMES + _LEFT_NAMES
 
 
+
 class MediapipeHandDetectorConfig(KeypointDetectorConfig):
     detector_type: Literal["mediapipe_hand"] = "mediapipe_hand"
     session_backend: Literal["mediapipe"] = "mediapipe"
-    num_hands: int = 2
+    num_hands: int = Field(default=2, gt=0)
+    independent_hand_count: HandCount | None = None
     min_hand_detection_confidence: float = 0.5
     min_hand_presence_confidence: float = 0.5
     min_hand_tracking_confidence: float = 0.5
@@ -50,7 +55,7 @@ class MediapipeHandDetectorConfig(KeypointDetectorConfig):
 
 @dataclass
 class MediapipeHandKeypointDetector(KeypointDetector):
-    """Detects hand landmarks using MediaPipe HandLandmarker.
+    """Detects hand keypoints using MediaPipe HandLandmarker.
 
     With `config.assumed_handedness` unset (the default, full-frame/both-hands
     use), returns 42 named keypoints: 21 right-hand points (prefixed
@@ -78,7 +83,7 @@ class MediapipeHandKeypointDetector(KeypointDetector):
         return rgb, EmptyMetadata()
 
     def postprocess(self, raw: Any, metadata: EmptyMetadata) -> Keypoints:
-        """Extract hand landmarks from a MediaPipe HandLandmarkerResult.
+        """Extract hand keypoints from a MediaPipe HandLandmarkerResult.
 
         raw should be a (result, h, w) tuple when called from the split-path.
         """
@@ -96,7 +101,11 @@ class MediapipeHandKeypointDetector(KeypointDetector):
         context: DetectionContext | None = None,
     ) -> Keypoints:
         h, w = image.shape[:2]
+        return self.postprocess((self._run_task(image, context), h, w), EmptyMetadata())
+
+    def _run_task(self, image, context):
         rgb = _to_rgb(image)
+        import mediapipe as mp  # noqa: PLC0415 — heavy; deferred to the per-frame path
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
 
         if self.session.running_mode == "video":
@@ -105,12 +114,25 @@ class MediapipeHandKeypointDetector(KeypointDetector):
                 if (context is not None and context.timestamp_ms is not None)
                 else int(time.monotonic() * 1000)
             )
-            result = self.landmarker.detect_for_video(mp_image, ts)
-        else:
-            result = self.landmarker.detect(mp_image)
+            return self.landmarker.detect_for_video(mp_image, ts)
+        return self.landmarker.detect(mp_image)
 
-        xyz, visibility = self._assign_hands(result.hand_landmarks, result.handedness, h, w)
-        return Keypoints(names=self._point_names, xyz=xyz, visibility=visibility)
+    def detect_hands(self, image, context):
+        result = self._run_task(image, context)
+        # MediaPipe requires a finite capacity. Grow only on saturation and
+        # rerun this frame in a fresh task so discoveries are never truncated.
+        while (self.config.independent_hand_count == "unknown"
+               and len(result.hand_landmarks) == self.landmarker.options.num_hands):
+            self.landmarker.close()
+            self.landmarker.options.num_hands *= 2
+            result = self._run_task(image, context)
+        h, w = image.shape[:2]
+        detections = []
+        for landmarks, labels in zip(result.hand_landmarks, result.handedness, strict=True):
+            side = labels[0].category_name.lower()
+            xyz, visibility = _hand_xyz_vis(landmarks, h, w)
+            detections.append((side, Keypoints(_HAND_POINT_NAMES, xyz, visibility)))
+        return detections
 
     def _assign_hands(
         self,
@@ -133,8 +155,8 @@ class MediapipeHandKeypointDetector(KeypointDetector):
         if self.config.assumed_handedness is not None:
             if not hand_landmarks_list:
                 return (
-                    np.full((_NUM_HAND_LANDMARKS, 3), np.nan, dtype=np.float64),
-                    np.zeros(_NUM_HAND_LANDMARKS, dtype=np.float64),
+                    np.full((_NUM_HAND_KEYPOINTS, 3), np.nan, dtype=np.float64),
+                    np.zeros(_NUM_HAND_KEYPOINTS, dtype=np.float64),
                 )
             best = max(
                 hand_landmarks_list,
@@ -144,10 +166,10 @@ class MediapipeHandKeypointDetector(KeypointDetector):
             )
             return _hand_xyz_vis(best, h, w)
 
-        right_xyz = np.full((_NUM_HAND_LANDMARKS, 3), np.nan, dtype=np.float64)
-        left_xyz = np.full((_NUM_HAND_LANDMARKS, 3), np.nan, dtype=np.float64)
-        right_vis = np.zeros(_NUM_HAND_LANDMARKS, dtype=np.float64)
-        left_vis = np.zeros(_NUM_HAND_LANDMARKS, dtype=np.float64)
+        right_xyz = np.full((_NUM_HAND_KEYPOINTS, 3), np.nan, dtype=np.float64)
+        left_xyz = np.full((_NUM_HAND_KEYPOINTS, 3), np.nan, dtype=np.float64)
+        right_vis = np.zeros(_NUM_HAND_KEYPOINTS, dtype=np.float64)
+        left_vis = np.zeros(_NUM_HAND_KEYPOINTS, dtype=np.float64)
 
         for i, hand_landmarks in enumerate(hand_landmarks_list):
             label = handedness_list[i][0].category_name  # "Left" or "Right"
@@ -166,7 +188,6 @@ class MediapipeHandKeypointDetector(KeypointDetector):
 
     def reset_temporal_state(self) -> None:
         self.landmarker.close()
-        self.landmarker = type(self).create(self.config, self.session).landmarker
 
     @classmethod
     def connections(cls) -> tuple[tuple[str, str], ...]:
@@ -177,8 +198,8 @@ class MediapipeHandKeypointDetector(KeypointDetector):
         return right + left
 
     @classmethod
-    def canonical_mapping_path(cls) -> Path:
-        return Path(__file__).parent / "mediapipe_hand_to_canonical_mapping.yaml"
+    def standard_human_mapping_path(cls) -> Path:
+        return MEDIAPIPE_HAND_MAPPING
 
     @classmethod
     def create(
@@ -197,14 +218,14 @@ class MediapipeHandKeypointDetector(KeypointDetector):
         mp_running_mode = RunningMode.VIDEO if session.running_mode == "video" else RunningMode.IMAGE
         hand_path = get_hand_model_path()
         opts = HandLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(hand_path)),
+            base_options=BaseOptions(model_asset_path=str(hand_path), delegate=BaseOptions.Delegate.CPU),
             running_mode=mp_running_mode,
             num_hands=config.num_hands,
             min_hand_detection_confidence=config.min_hand_detection_confidence,
             min_hand_presence_confidence=config.min_hand_presence_confidence,
             min_tracking_confidence=config.min_hand_tracking_confidence,
         )
-        landmarker = HandLandmarker.create_from_options(opts)
+        landmarker = MediaPipeTask(HandLandmarker.create_from_options, opts)
         detector = cls(config=config, session=session, landmarker=landmarker)
         if config.assumed_handedness == "right":
             detector._point_names = _RIGHT_NAMES
