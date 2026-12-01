@@ -588,3 +588,49 @@
   note = {Inspected installed 3.0.2 source; verified the prepared learning-rate schedule through two hundred CPU scalar optimizer updates. The upstream URL was not retrieved during this local source review}
 }
 
+@misc{zhou2019Rotation,
+ title = {On the Continuity of Rotation Representations in Neural Networks},
+ author = {Zhou, Yi and Barnes, Connelly and Lu, Jingwan and Yang, Jimei and Li, Hao},
+ url = {https://arxiv.org/abs/1812.07035},
+ urldate = {2026-11-04},
+ review = {abstract},
+ claim = {Continuous six-dimensional rotation representations are proposed for neural-network learning},
+ note = {Abstract reviewed; our implementation and gradients are tested locally, without claiming this representation guarantees better Benchy results}
+}
+@misc{torchvisionResnet18,
+ title = {Torchvision ResNet18 model documentation},
+ author = {{PyTorch contributors}},
+ url = {https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html},
+ urldate = {2026-11-04},
+ review = {full-text},
+ claim = {Torchvision provides ImageNet1K pretrained ResNet18 weights and documents RGB normalization constants}
+}
+
+@misc{ultralyticsPose2026,
+ title = {Pose Estimation with Ultralytics YOLO},
+ author = {{Ultralytics contributors}},
+ url = {https://docs.ultralytics.com/tasks/pose/},
+ urldate = {2026-11-04},
+ review = {excerpt},
+ claim = {The official trainer supports YOLO26 pose models and custom keypoint datasets},
+ note = {Reviewed official pose task excerpts and installed ultralytics 8.4.202 trainer callback and named-loss implementation; performance claims come from local experiments}
+}
+
+@misc{ultralyticsPoseDataset2026,
+ title = {Pose Estimation Datasets},
+ author = {{Ultralytics contributors}},
+ url = {https://docs.ultralytics.com/datasets/pose/},
+ urldate = {2026-11-04},
+ review = {excerpt},
+ claim = {Custom pose datasets define keypoint shape and visibility; optional per-keypoint OKS sigmas override the default non-COCO uniform one-over-keypoint-count values},
+ note = {Reviewed dataset configuration and custom OKS sigma documentation; no sigma-tuning experiment performed}
+}
+@misc{ultralyticsExport2026,
+ title = {Model Export with Ultralytics YOLO},
+ author = {{Ultralytics contributors}},
+ url = {https://docs.ultralytics.com/modes/export/},
+ urldate = {2026-11-04},
+ review = {excerpt},
+ claim = {The documented export workflow includes ONNX and TensorRT formats},
+ note = {Reviewed supported format table; this experiment measures PyTorch inference and does not claim exported-runtime performance}
+}

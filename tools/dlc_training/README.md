@@ -12,8 +12,18 @@ these packages into Core's environment. The lock selects the CUDA 12.6 PyTorch
 index; installed CUDA packages alone do not establish GPU availability or speed.
 
 Run imports with `DLClight=True` and `MPLBACKEND=Agg` for headless use. Keep downloaded
-datasets, checkpoints, predictions and reports in an ignored `.test-artifacts/`
-directory. Training requires an allocated GPU slot when sharing this workstation.
+datasets, labels, review decisions, checkpoints, predictions and reports in an
+explicit persistent directory outside Git checkouts and managed worktrees, such
+as `~/freemocap_data/training_projects/benchy`. Do not put durable training data
+in `.test-artifacts/`, browser storage, or a disposable environment directory.
+Training requires an allocated GPU slot when sharing this workstation.
+
+`project_store.py` publishes immutable, checksum-verified artifact versions and
+backs up/restores projects independently of their code checkout. The browser is
+only a review client: saving a decision must persist it through the local service
+before acknowledging success. Manual keypoint annotation is not required.
+Keep a separate backup; two directories on one disk do not protect against disk
+failure. Run `python -B -m unittest test_project_store` from this directory.
 
 The initial reference fixture is the official
 `examples/openfield-Pranav-2018-10-30` example at DLC v3.0.2, commit
@@ -193,3 +203,84 @@ The `final_evaluation` images are excluded from the DLC training project and
 automatic diagnostic evaluation. Canonical reference images are outside all
 learning splits. Source image indices remain explicit when images are copied
 into DLC's flat labeled-image directory, avoiding duplicate filename collisions.
+
+## Durable recording rebuild
+
+`project_store.py` owns versioned assets, datasets, runs, checksums and verified
+backup/restore. Choose a project directory outside all Git checkouts and managed
+worktrees. The store rejects checkout locations. Keep the training environment
+outside the checkout too. A same-disk backup protects against checkout deletion,
+not physical disk failure.
+
+The recording workflow consumes Forge-generated geometry arrays through files;
+Tracker does not import Forge. `publish_geometry_dataset.py` validates the dense
+camera/frame/keypoint axes, validity masks and source hashes before publishing an
+immutable dataset. The geometry file defines exact feature identities and their
+millimetre positions. Automatic projections are estimates, not empirical truth.
+Do not equate a new feature schema with an older model's similarly sized output.
+
+`review_server.py --project PROJECT_DIRECTORY` serves optional accept/reject
+review on localhost. It prints its URL. Each acknowledged decision is saved to
+`reviews/DATASET_VERSION/decisions.json` using a flushed atomic replacement under
+the project lock. Reopening the server or any browser reloads that file. Stale
+revisions fail instead of overwriting newer decisions. The page requires no
+browser storage, point annotation, or continuously open browser. Finishing a
+review is optional; automatic eligibility remains the default and explicit
+rejections are excluded when preparing the next training run.
+
+`prepare_recording_inputs.py --project PROJECT_DIRECTORY --output INPUT_DIRECTORY`
+uses Tracker's public runtime `fit_preprocess` for images and applies the same
+affine transform to dense keypoint arrays. Run this preparation with an environment
+containing Tracker. The resulting files can be consumed by the isolated DLC
+environment without installing or importing the whole application.
+
+`train_recording.py prepare --inputs INPUT_DIRECTORY --run RUN_DIRECTORY` creates
+a fixed 120-epoch baseline plan with an epoch-60 restart, explicit grouped splits,
+DLC's default augmentation with mirroring disabled, and optimizer checkpoints.
+Run `train_recording.py train --run RUN_DIRECTORY --terminal-epoch 60`, preserve
+that checkpoint and CSV, then use `--terminal-epoch 120 --resume CHECKPOINT` for
+the second phase. The tool checks restored model, optimizer and scheduler values
+exactly before training continues. DLC's resume argument counts additional epochs;
+the wrapper converts the fixed terminal epoch correctly. This is checkpoint
+continuation, not a claim of bitwise-identical interrupted augmentation randomness.
+
+`prepare_challenge_video.py` and `evaluate_recording.py` produce matched fixed-
+footage comparisons, native-camera-pixel errors and confidence-filtered counts.
+Development labels were reserved before training but selected after exploratory
+fitting; report this limitation. Footage without qualified geometry labels remains
+a visual challenge, not a fabricated accuracy score. No manually placed keypoints
+are required anywhere in this workflow.
+
+Verification: `python -B -m unittest test_project_store test_review_server
+test_recording_metrics`; `verify_review_recovery.py` additionally exercises actual
+browser closure, server termination, an interrupted atomic write, backup restore
+and reopening from an independent source copy using a disposable project.
+
+## Matched per-camera label refinement
+
+Forge's `tools/stl_training/refine_recording_labels.py` starts from the saved shared
+3D poses, then refines each eligible training image independently. Corrections
+are bounded and retained only when silhouette overlap improves and the existing
+labeled points remain supported. Camera-specific poses are stored separately;
+they must not be interpreted as one consistent world trajectory.
+
+`prepare_matched_refinement.py` copies the original prepared images byte for byte
+and changes only eligible training coordinates. It verifies unchanged keypoint
+identities, validity masks, image transforms, sample membership and development
+targets before publishing a separate dataset. No additional training images or
+points are introduced in this controlled experiment.
+
+Use `train_recording.py train --initial-checkpoint ORIGINAL_EPOCH_ZERO ...` for a
+fresh matched run. The input checkpoint must be untrained: epoch zero with empty
+optimizer state. The new run loads those exact model weights while retaining a
+fresh optimizer, and records the verification. Continue at epoch 60 through the
+existing `--resume` path. Compare full pose configurations except the two fields
+that identify the new output directory.
+
+`compare_label_methods.py` compares the fixed epoch-60 and epoch-120 checkpoints
+against the same development references and identical footage. It reports all
+reference points, confidence-filtered counts, and the intersection of confident
+points between models. The unchanged automatic shared-fit references can favor
+that geometric convention; they are not independent ground truth. The same
+augmentation policy can yield different crops because DLC crop sampling uses
+the labels. One seed provides an initial comparison, not a generalization claim.
