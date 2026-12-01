@@ -192,11 +192,6 @@ YOLOX_MODEL_SPECS: dict[str, OnnxModelSpec] = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Internal inference helpers
-# ---------------------------------------------------------------------------
-
-
 def _detect_yolox(
     image: NDArray[np.uint8],
     session: Session,

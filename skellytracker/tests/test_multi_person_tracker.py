@@ -19,10 +19,6 @@ from skellytracker.core.tracker.multi_person_tracker import MultiPersonTracker
 from skellytracker.core.tracker.person_track import PersonTrackState
 
 
-# ---------------------------------------------------------------------------
-# Test doubles — no ONNX/mediapipe required, fully scripted per frame_number.
-# ---------------------------------------------------------------------------
-
 class _FakeObjectDetectorConfig(ObjectDetectorConfig):
     detector_type: str = "fake_object"
     session_backend: str = "fake"
@@ -113,10 +109,6 @@ def _make_tracker(script: dict[int, list[BoundingBox]], **config_kwargs) -> Mult
 
 _IMAGE = np.zeros((480, 640, 3), dtype=np.uint8)
 
-
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
 
 class TestMultiPersonTracker:
     def test_two_people_get_stable_distinct_track_ids_across_frames(self):

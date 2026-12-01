@@ -19,11 +19,6 @@ from skellytracker.core.detectors.processing.affine_crop import (
 )
 from skellytracker.core.sidecar.model import InputSpec
 
-# ---------------------------------------------------------------------------
-# letterbox_preprocess
-# ---------------------------------------------------------------------------
-
-
 class TestLetterboxPreprocess:
     def test_output_shape_matches_target(self):
         img = np.zeros((480, 640, 3), dtype=np.uint8)
@@ -83,11 +78,6 @@ class TestFitPreprocess:
         assert padded[170, 45, 0] == 255
 
 
-# ---------------------------------------------------------------------------
-# normalization
-# ---------------------------------------------------------------------------
-
-
 def _input_spec(**overrides) -> InputSpec:
     fields = {
         "name": "images",
@@ -140,11 +130,6 @@ class TestNormalizationDispatch:
         )
         assert resolve_normalization_mode(spec, "int8") == "none"
         assert resolve_normalization_mode(spec, "fp32") == "imagenet_bgr"
-
-
-# ---------------------------------------------------------------------------
-# preprocess_image — affine_person_crop
-# ---------------------------------------------------------------------------
 
 
 def _affine_input_spec() -> InputSpec:

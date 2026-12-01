@@ -17,10 +17,6 @@ from skellytracker.core.temporal_processing.bbox_smoothing import apply_bbox_ema
 from skellytracker.core.tracker.tracker_state import BBoxSmoothingState, StageState
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
 def _stage(
     *,
     smooth_bbox: BoundingBox | None = None,
@@ -48,10 +44,6 @@ def _kpts_grid(vis: float = 1.0) -> Keypoints:
     visibility = np.full(4, vis)
     return Keypoints(names=names, xyz=xyz, visibility=visibility)
 
-
-# ---------------------------------------------------------------------------
-# predict_bbox_from_keypoints
-# ---------------------------------------------------------------------------
 
 class TestPredictBboxFromKeypoints:
     def test_basic_bbox(self):
@@ -90,10 +82,6 @@ class TestPredictBboxFromKeypoints:
         assert predict_bbox_from_keypoints(kpts, expansion_ratio=0.0) is None
 
 
-# ---------------------------------------------------------------------------
-# MinKeypointVisibilityCheck
-# ---------------------------------------------------------------------------
-
 class TestMinKeypointVisibilityCheck:
     def test_fails_when_below_threshold(self):
         kpts = _kpts_grid(vis=0.1)
@@ -118,10 +106,6 @@ class TestMinKeypointVisibilityCheck:
         check = MinKeypointVisibilityCheck(threshold=0.5)
         assert not check.fails(0, state)
 
-
-# ---------------------------------------------------------------------------
-# KeypointsWithinBBoxRatioCheck
-# ---------------------------------------------------------------------------
 
 class TestKeypointsWithinBBoxRatioCheck:
     def test_all_inside_passes(self):
@@ -150,10 +134,6 @@ class TestKeypointsWithinBBoxRatioCheck:
         assert not check.fails(0, state)
 
 
-# ---------------------------------------------------------------------------
-# MaxFramesWithoutRedetectCheck
-# ---------------------------------------------------------------------------
-
 class TestMaxFramesWithoutRedetectCheck:
     def test_fails_when_no_detection(self):
         state = _stage(last_detection_frame=None)
@@ -176,10 +156,6 @@ class TestMaxFramesWithoutRedetectCheck:
         assert check.fails(10, state)
         assert not check.fails(9, state)
 
-
-# ---------------------------------------------------------------------------
-# BBoxAreaCollapseCheck
-# ---------------------------------------------------------------------------
 
 class TestBBoxAreaCollapseCheck:
     def test_passes_when_no_state(self):
@@ -206,10 +182,6 @@ class TestBBoxAreaCollapseCheck:
         check = BBoxAreaCollapseCheck(min_area_ratio=0.25, expansion_ratio=0.05, min_visibility=0.0)
         assert not check.fails(0, state)
 
-
-# ---------------------------------------------------------------------------
-# BBoxPolicy
-# ---------------------------------------------------------------------------
 
 class TestBBoxPolicy:
     def test_redetects_on_first_frame(self):
@@ -260,10 +232,6 @@ class TestBBoxPolicy:
         policy = BBoxPolicy()
         assert policy.predict_bbox(state) is None
 
-
-# ---------------------------------------------------------------------------
-# apply_bbox_ema
-# ---------------------------------------------------------------------------
 
 class TestApplyBboxEma:
     def test_first_frame_passes_through(self):

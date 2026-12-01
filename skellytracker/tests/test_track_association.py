@@ -27,10 +27,6 @@ def _kpts(x: float, y: float, vis: float = 1.0) -> Keypoints:
     )
 
 
-# ---------------------------------------------------------------------------
-# iou
-# ---------------------------------------------------------------------------
-
 class TestIou:
     def test_identical_boxes(self):
         a = _box(0, 0, 100, 100)
@@ -76,10 +72,6 @@ class TestCostMatrices:
         cost = combined_cost_matrix(tracks_bbox, tracks_kpts, dets_bbox, dets_kpts, config)
         assert cost[0, 0] == pytest.approx(0.0)
 
-
-# ---------------------------------------------------------------------------
-# associate
-# ---------------------------------------------------------------------------
 
 class TestAssociate:
     def test_matches_two_tracks_to_two_of_three_detections(self):

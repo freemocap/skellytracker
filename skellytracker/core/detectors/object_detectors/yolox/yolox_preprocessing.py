@@ -12,11 +12,6 @@ import numpy as np
 from numpy.typing import NDArray
 
 
-# ==========================================================================
-# YOLOX detection preprocessing
-# ==========================================================================
-
-
 def yolox_letterbox_preprocess(
     img: NDArray[np.uint8],
     model_input_size: tuple[int, int],
@@ -35,11 +30,6 @@ def yolox_letterbox_preprocess(
     padded_img[:nh, :nw] = resized
 
     return padded_img, ratio
-
-
-# ==========================================================================
-# NMS utilities
-# ==========================================================================
 
 
 def nms(

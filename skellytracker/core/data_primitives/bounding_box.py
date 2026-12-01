@@ -28,10 +28,6 @@ class BoundingBox:
                 f"(x2={self.x2}, y2={self.y2})"
             )
 
-    # ------------------------------------------------------------------
-    # Geometry
-    # ------------------------------------------------------------------
-
     @property
     def width(self) -> float:
         return self.x2 - self.x1
@@ -55,10 +51,6 @@ class BoundingBox:
     @property
     def diagonal(self) -> float:
         return float(np.sqrt(self.width**2 + self.height**2))
-
-    # ------------------------------------------------------------------
-    # Modification
-    # ------------------------------------------------------------------
 
     def scaled(self, factor: float) -> BoundingBox:
         """Expand (or contract) the box around its center by a scale factor."""
@@ -99,10 +91,6 @@ class BoundingBox:
             confidence=self.confidence,
         )
 
-    # ------------------------------------------------------------------
-    # Cropping
-    # ------------------------------------------------------------------
-
     def to_crop(self, image: NDArray) -> NDArray:
         """Return the image region bounded by this box."""
         y1 = max(0, int(self.y1))
@@ -115,10 +103,6 @@ class BoundingBox:
         """Exact integer boundaries used by the NumPy image slice."""
         box = self.clipped(image_height, image_width)
         return BoundingBox(int(box.x1), int(box.y1), int(box.x2), int(box.y2), box.confidence)
-
-    # ------------------------------------------------------------------
-    # Construction helpers
-    # ------------------------------------------------------------------
 
     @staticmethod
     def full_image(image_height: int, image_width: int) -> BoundingBox:

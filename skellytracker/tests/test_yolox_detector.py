@@ -29,11 +29,6 @@ from skellytracker.core.sidecar.model import DetectionDecodeSpec
 _DEFAULT_DECODE_SPEC = DetectionDecodeSpec()
 
 
-# ---------------------------------------------------------------------------
-# _decode_yolox_raw_anchor_grid — raw undecoded anchor grid (last dim == 4)
-# ---------------------------------------------------------------------------
-
-
 class TestDecodeYoloxRawAnchorGrid:
     def _make_raw_output(
         self, model_input_size: tuple[int, int], target_xyxy: np.ndarray
@@ -109,11 +104,6 @@ class TestDecodeYoloxRawAnchorGrid:
             )
 
 
-# ---------------------------------------------------------------------------
-# yolox_detection_decode — top-level YOLOX dispatch
-# ---------------------------------------------------------------------------
-
-
 class TestYoloxDetectionDecodeDispatch:
     def test_raises_on_unexpected_output_shape(self):
         bad = np.zeros((1, 10, 4), dtype=np.float32)
@@ -158,11 +148,6 @@ class TestYoloxDetectionDecodeDispatch:
         assert len(result_boxes) == 1
 
 
-# ---------------------------------------------------------------------------
-# YoloxPersonDetectorConfig
-# ---------------------------------------------------------------------------
-
-
 class TestYoloxPersonDetectorConfig:
     def test_input_size_for_yolox_m(self):
         config = YoloxPersonDetectorConfig(model_name="yolox-m")
@@ -182,11 +167,6 @@ class TestYoloxPersonDetectorConfig:
         assert config.max_detections is None
 
 
-# ---------------------------------------------------------------------------
-# YoloxPersonDetector.model_spec
-# ---------------------------------------------------------------------------
-
-
 class TestYoloxPersonDetectorModelSpec:
     def test_returns_onnx_model_spec_for_known_model(self):
         spec = YoloxPersonDetector.model_spec("yolox-m")
@@ -202,11 +182,6 @@ class TestYoloxPersonDetectorModelSpec:
     def test_unknown_model_raises_value_error(self):
         with pytest.raises(ValueError, match="Unknown YOLOX model"):
             YoloxPersonDetector.model_spec("yolox-xl")
-
-
-# ---------------------------------------------------------------------------
-# YoloxPersonDetector.create — type-guard checks (no model needed)
-# ---------------------------------------------------------------------------
 
 
 class TestYoloxPersonDetectorCreate:
@@ -241,10 +216,8 @@ class TestYoloxPersonDetectorCreate:
             session.close()
 
 
-# ---------------------------------------------------------------------------
 # Integration — model download + real inference
 # (requires onnxruntime and network; skipped automatically otherwise)
-# ---------------------------------------------------------------------------
 
 @pytest.fixture(scope="module", params=requested_providers(), ids=lambda p: p or "auto")
 def yolox_onnx_session(request):

@@ -41,11 +41,6 @@ _IMAGENET_MEAN: tuple[float, float, float] = (123.675, 116.28, 103.53)
 _IMAGENET_STD: tuple[float, float, float] = (58.395, 57.12, 57.375)
 
 
-# ==========================================================================
-# Normalization
-# ==========================================================================
-
-
 def resolve_normalization_mode(
     input_spec: InputSpec, precision: Precision
 ) -> str | CustomNormalization:
@@ -97,11 +92,6 @@ def build_normalization_fn(
         return lambda img: (img.astype(np.float32) * scale - mean) / std
 
     raise ValueError(f"Unsupported normalization mode: {mode!r}")
-
-
-# ==========================================================================
-# Resize
-# ==========================================================================
 
 
 def letterbox_preprocess(

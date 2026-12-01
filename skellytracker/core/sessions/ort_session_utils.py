@@ -258,10 +258,6 @@ def cuda_device_total_bytes(device_id: int) -> int | None:
 from skellytracker.core.sessions.execution_provider_name import ExecutionProviderName  # noqa: E402
 
 
-# =============================================================================
-# Provider resolution
-# =============================================================================
-
 _PROVIDER_EP_NAME: dict[str, str] = {
     "trt": "TensorrtExecutionProvider",
     "cuda": "CUDAExecutionProvider",
@@ -401,11 +397,6 @@ def resolve_provider(
     raise RuntimeError(f"No supported ONNX Runtime providers found: {sorted(available)}")
 
 
-# =============================================================================
-# Provider options
-# =============================================================================
-
-
 def cuda_provider_options(*, gpu_mem_limit: int = 2 * 1024 * 1024 * 1024, device_id: int = 0,
                           use_tf32: bool | None = None) -> dict:
     """CUDA EP options with exhaustive algorithm search and sensible defaults.
@@ -427,11 +418,6 @@ def cuda_provider_options(*, gpu_mem_limit: int = 2 * 1024 * 1024 * 1024, device
     if use_tf32 is not None:
         options["use_tf32"] = "1" if use_tf32 else "0"
     return options
-
-
-# =============================================================================
-# TRT engine cache management (wired in, activated later)
-# =============================================================================
 
 
 def _default_engine_cache_dir() -> Path:
@@ -518,11 +504,6 @@ def _trt_dynamic_batch_profile(
         "trt_profile_opt_shapes": opt_str,
         "trt_profile_max_shapes": max_str,
     }
-
-
-# =============================================================================
-# Session construction
-# =============================================================================
 
 
 def build_tuned_ort_session(
@@ -680,11 +661,6 @@ def build_tuned_ort_session(
     return session
 
 
-# =============================================================================
-# Batch inference helpers
-# =============================================================================
-
-
 def probe_supports_batch(session: ort.InferenceSession, label: str = "") -> bool:
     """Return True if the session's first input has a dynamic (or > 1) batch dim."""
     try:
@@ -723,10 +699,6 @@ def session_run_batched(
         output_names = [o.name for o in session.get_outputs()]
     return session.run(output_names, {input_name: batch})
 
-
-# =============================================================================
-# Dynamic-batch ONNX rewriting
-# =============================================================================
 
 _DYNBATCH_PARAM = "N"
 _DYNBATCH_SUFFIX = ".dynbatch.onnx"
@@ -796,11 +768,6 @@ def _symbolize_batch_dim(value_info) -> None:
         leading.dim_param = _DYNBATCH_PARAM
     elif not leading.HasField("dim_param"):
         leading.dim_param = _DYNBATCH_PARAM
-
-
-# =============================================================================
-# Windows GPU DLL helpers
-# =============================================================================
 
 
 def ensure_cuda_dlls_loaded() -> None:

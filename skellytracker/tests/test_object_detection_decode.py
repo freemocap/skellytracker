@@ -18,11 +18,6 @@ from skellytracker.core.sidecar.model import DetectionDecodeSpec
 
 _DEFAULT_DECODE_SPEC = DetectionDecodeSpec()
 
-# ---------------------------------------------------------------------------
-# nms
-# ---------------------------------------------------------------------------
-
-
 class TestNms:
     def test_keeps_single_box(self):
         boxes = np.array([[0.0, 0.0, 10.0, 10.0]])
@@ -86,11 +81,6 @@ class TestNms:
         assert keep == [1]
 
 
-# ---------------------------------------------------------------------------
-# multiclass_nms
-# ---------------------------------------------------------------------------
-
-
 class TestMulticlassNms:
     def test_returns_none_when_no_valid_scores(self):
         boxes = np.array([[0.0, 0.0, 10.0, 10.0]])
@@ -122,11 +112,6 @@ class TestMulticlassNms:
         assert dets[0, 5] == pytest.approx(1.0)
 
 
-# ---------------------------------------------------------------------------
-# boxes_to_xyxy
-# ---------------------------------------------------------------------------
-
-
 class TestBoxesToXyxy:
     def test_xyxy_is_passthrough(self):
         boxes = np.array([[10.0, 20.0, 50.0, 60.0]])
@@ -152,11 +137,6 @@ class TestBoxesToXyxy:
         boxes = np.array([[10.0, 20.0, 40.0, 30.0]])
         with pytest.raises(NotImplementedError):
             boxes_to_xyxy(boxes, "unsupported_format")
-
-
-# ---------------------------------------------------------------------------
-# decode_nms_baked_in
-# ---------------------------------------------------------------------------
 
 
 class TestDecodeNmsBakedIn:
@@ -221,11 +201,6 @@ class TestDecodeNmsBakedIn:
         # paths) — this just documents that decode_nms_baked_in actually
         # respects decode.box_format rather than assuming xyxy.
         assert len(result_boxes) == 1
-
-
-# ---------------------------------------------------------------------------
-# decode_prenms
-# ---------------------------------------------------------------------------
 
 
 class TestDecodePrenms:

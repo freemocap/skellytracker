@@ -36,11 +36,6 @@ class _StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-# ---------------------------------------------------------------------------
-# Normalization
-# ---------------------------------------------------------------------------
-
-
 class CustomNormalization(_StrictModel):
     mode: Literal["custom"]
     color_format: Literal["rgb", "bgr"] = "rgb"
@@ -67,11 +62,6 @@ NormalizationMode = Annotated[
     Union[NamedNormalizationMode, CustomNormalization],
     Field(union_mode="left_to_right"),
 ]
-
-
-# ---------------------------------------------------------------------------
-# Resize
-# ---------------------------------------------------------------------------
 
 
 class CropPolicySpec(_StrictModel):
@@ -136,11 +126,6 @@ class ResizeSpec(_StrictModel):
         return self
 
 
-# ---------------------------------------------------------------------------
-# Input
-# ---------------------------------------------------------------------------
-
-
 class InputSpec(_StrictModel):
     name: str
     dtype: dict[Precision, OnnxDtype]
@@ -197,11 +182,6 @@ class SizedInputSpec(InputSpec):
         return self
 
 
-# ---------------------------------------------------------------------------
-# Batching
-# ---------------------------------------------------------------------------
-
-
 class BatchingSpec(_StrictModel):
     batch_axis: int = 0
 
@@ -212,11 +192,6 @@ class BatchingSpec(_StrictModel):
                 f"batching.batch_axis must be 0 (non-zero batch axes are out of scope), got {self.batch_axis}"
             )
         return self
-
-
-# ---------------------------------------------------------------------------
-# Outputs
-# ---------------------------------------------------------------------------
 
 
 class OutputSpec(_StrictModel):
@@ -258,11 +233,6 @@ class OutputSpec(_StrictModel):
         return self
 
 
-# ---------------------------------------------------------------------------
-# Detection decode
-# ---------------------------------------------------------------------------
-
-
 class DetectionDecodeSpec(_StrictModel):
     box_format: Literal["xyxy", "xywh", "cxcywh"] | None = None
     score_field: str | None = None
@@ -298,10 +268,6 @@ class DetectionDecodeSpec(_StrictModel):
             )
         return self
 
-
-# ---------------------------------------------------------------------------
-# Pose
-# ---------------------------------------------------------------------------
 
 MappingEntry = Union[str, list[str], dict[str, float]]
 
@@ -422,11 +388,6 @@ def _entry_sources(entry: MappingEntry) -> list[str]:
     return list(entry.keys())
 
 
-# ---------------------------------------------------------------------------
-# Overlay
-# ---------------------------------------------------------------------------
-
-
 class OverlayGroupSpec(_StrictModel):
     connections: list[tuple[str, str]] | None = None
     prefix: str | None = None
@@ -465,11 +426,6 @@ class OverlaySpec(_StrictModel):
                     f"overlay.groups has more than one default group (neither connections nor prefix): {defaults}"
                 )
         return self
-
-
-# ---------------------------------------------------------------------------
-# ONNX artifacts / sizes
-# ---------------------------------------------------------------------------
 
 
 class PrecisionArtifact(_StrictModel):
@@ -548,11 +504,6 @@ class SizeSpec(_StrictModel):
                     f"batch key is present"
                 )
         return self
-
-
-# ---------------------------------------------------------------------------
-# Top-level SidecarModel
-# ---------------------------------------------------------------------------
 
 
 class SidecarModel(_StrictModel):
@@ -772,10 +723,6 @@ class SidecarModel(_StrictModel):
                                 f"overlay.groups[{group_name!r}] connection {edge} is not part of the selected skeleton's edges"
                             )
         return self
-
-    # ------------------------------------------------------------------
-    # Per-size resolution
-    # ------------------------------------------------------------------
 
     def resolved_size(self, size_name: str) -> SizeSpec:
         """Deep-merge `sizes[size_name]` over the shared top level and validate.

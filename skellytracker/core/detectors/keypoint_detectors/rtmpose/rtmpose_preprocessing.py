@@ -12,11 +12,6 @@ import numpy as np
 from numpy.typing import NDArray
 
 
-# ==========================================================================
-# SIMCC decoding
-# ==========================================================================
-
-
 def get_simcc_maximum(
     simcc_x: NDArray,
     simcc_y: NDArray,
@@ -71,11 +66,6 @@ def get_simcc_maximum(
     vals = vals.reshape(N, K)
 
     return locs, vals
-
-
-# ==========================================================================
-# Affine preprocessing helpers (from rtmlib's pre_processings.py)
-# ==========================================================================
 
 
 def _rotate_point(pt: NDArray, angle_rad: float) -> NDArray:
@@ -167,11 +157,6 @@ def top_down_affine(
     img_out = cv2.warpAffine(img, warp_mat, warp_size, flags=cv2.INTER_LINEAR)
 
     return img_out, bbox_scale
-
-
-# ==========================================================================
-# RTMPose top-down preprocessing / postprocessing
-# ==========================================================================
 
 
 def rtmpose_letterbox_preprocess(

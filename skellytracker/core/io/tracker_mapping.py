@@ -64,10 +64,6 @@ import yaml
 
 from skellytracker.core.io.canonical_mapping_expansion import expand_prefixed_mapping
 
-# ---------------------------------------------------------------------------
-# Mapping forms
-# ---------------------------------------------------------------------------
-
 MappingEntry = str | list[str] | dict[str, float] | dict[str, Any]
 
 
@@ -112,11 +108,6 @@ name" once, and is the reusable answer for any simple tracked object.
 """
 
 
-# ---------------------------------------------------------------------------
-# anatomical_offset internal types
-# ---------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class _FrameAxisDef:
     """Definition of one axis in an anatomical frame."""
@@ -137,11 +128,6 @@ class _AnatomicalOffsetDef:
     offset_ratios: dict[str, float]  # axis_name → ratio
     reference_length_from: list[str]
     reference_length_to: list[str]
-
-
-# ---------------------------------------------------------------------------
-# TrackerMapping
-# ---------------------------------------------------------------------------
 
 
 class TrackerMapping:
@@ -305,10 +291,6 @@ class TrackerMapping:
             )
         return names
 
-    # ------------------------------------------------------------------
-    # Factory
-    # ------------------------------------------------------------------
-
     @classmethod
     def from_yaml(
         cls,
@@ -333,10 +315,6 @@ class TrackerMapping:
             known_tracker_keypoints=known_tracker_keypoints,
             passthrough_keypoints_as_landmarks=passthrough,
         )
-
-    # ------------------------------------------------------------------
-    # Apply
-    # ------------------------------------------------------------------
 
     def apply(
         self,
@@ -465,10 +443,6 @@ class TrackerMapping:
             quality[name] = min(combined_quality[self._prefix + source] for source in sources)
         return MappedLandmarkEvidence(positions=positions, quality=quality)
 
-    # ------------------------------------------------------------------
-    # Introspection
-    # ------------------------------------------------------------------
-
     @property
     def landmark_names(self) -> list[str]:
         """The standard-human landmark names this mapping produces, in order."""
@@ -504,11 +478,6 @@ class TrackerMapping:
         if self._prefix:
             parts.append(f"prefix='{self._prefix}'")
         return f"TrackerMapping({', '.join(parts)})"
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# anatomical_offset: parsing
-# ═══════════════════════════════════════════════════════════════════════
 
 
 def _parse_anatomical_offset(
@@ -600,11 +569,6 @@ def _mapping_error(landmark_name: str, detail: str) -> ValueError:
     return ValueError(
         f"anatomical_offset '{landmark_name}': {detail}"
     )
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# anatomical_offset: application
-# ═══════════════════════════════════════════════════════════════════════
 
 
 def _apply_anatomical_offset(
@@ -712,11 +676,6 @@ def _apply_anatomical_offset(
         offset_vec = offset_vec + ratio * ref_length * direction
 
     return origin + offset_vec
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# Helpers
-# ═══════════════════════════════════════════════════════════════════════
 
 
 def _mean_position(
