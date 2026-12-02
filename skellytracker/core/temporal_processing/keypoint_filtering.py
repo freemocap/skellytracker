@@ -67,17 +67,14 @@ def apply_one_euro_filter(
     )
     prev_valid: NDArray[np.bool_] = ~np.isnan(x_prev)
 
-    # 1. Anomaly rejection
     detected = raw_valid.copy()
     if max_velocity is not None:
         dist = np.sqrt((x - x_prev) ** 2 + (y - y_prev) ** 2)
         anomalous = raw_valid & prev_valid & (dist > max_velocity)
         detected = raw_valid & ~anomalous
 
-    # 2. Per-point gap counter
     new_frames_since: NDArray[np.int32] = np.where(detected, 0, frames_since + 1).astype(np.int32)
 
-    # 3. Gap filling
     if max_gap_frames is not None:
         gap_fill: NDArray[np.bool_] = (
             ~detected & (new_frames_since <= max_gap_frames) & prev_valid
@@ -85,7 +82,6 @@ def apply_one_euro_filter(
     else:
         gap_fill = np.zeros(n, dtype=bool)
 
-    # 4. One-euro filter
     filter_valid = detected & prev_valid
     init_valid = detected & ~prev_valid
 
@@ -96,7 +92,6 @@ def apply_one_euro_filter(
     dx = np.where(filter_valid, derivative_x, dx_prev)
     dy = np.where(filter_valid, derivative_y, dy_prev)
 
-    # 5. Output:  filtered | initialized | gap-held | NaN
     x_hat = np.where(filter_valid, filtered_x,
              np.where(init_valid, x,
              np.where(gap_fill, x_prev, np.nan)))
@@ -109,7 +104,7 @@ def apply_one_euro_filter(
     xyz_out[:, 1] = y_hat
     filtered = Keypoints(names=raw_keypoints.names, xyz=xyz_out, visibility=raw_keypoints.visibility.copy())
 
-    # 6. State update — freeze during gap; reset to NaN when track is lost
+    # Freeze state during a gap; reset to NaN when track is lost.
     new_x_prev = np.where(detected, x_hat, np.where(gap_fill, x_prev, np.nan))
     new_y_prev = np.where(detected, y_hat, np.where(gap_fill, y_prev, np.nan))
     new_dx = np.where(detected, dx, dx_prev)

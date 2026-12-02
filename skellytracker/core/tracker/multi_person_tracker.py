@@ -72,12 +72,9 @@ class MultiPersonTracker:
         context = DetectionContext(frame_number=frame_number, timestamp_ms=timestamp_ms)
         root = self.stages[0]
 
-        # 1. Propose candidate person boxes for the whole frame.
         candidate_bboxes = root.object_detector.detect(image, context)
 
-        # 2. Run keypoint detection per candidate, independent of identity —
-        # every downstream stage (root + children) computes raw detections,
-        # keyed by stage name, so association can use any stage's keypoints.
+        # Run every stage before association so association can use any stage's keypoints.
         candidate_raw: list[dict[str, RawStageDetection]] = [
             self._detect_raw_tree(bbox, image, context) for bbox in candidate_bboxes
         ]
@@ -86,7 +83,6 @@ class MultiPersonTracker:
             for raw in candidate_raw
         ]
 
-        # 3. Associate this frame's candidates against existing tracks.
         track_ids = list(tracks.keys())
         track_bboxes: list[BoundingBox | None] = [tracks[tid].last_bbox for tid in track_ids]
         track_keypoints: list[Keypoints | None] = [tracks[tid].last_keypoints for tid in track_ids]
@@ -94,13 +90,11 @@ class MultiPersonTracker:
             track_bboxes, track_keypoints, candidate_bboxes, candidate_keypoints, self.multi_person_config
         )
 
-        # 4. Matched: finalize using the track's own accumulated temporal state.
         for track_idx, det_idx in result.matches:
             track_id = track_ids[track_idx]
             track = tracks[track_id]
             self._finalize_match(track, candidate_raw[det_idx], context)
 
-        # 5. Unmatched detections: spawn new tracks.
         for det_idx in result.unmatched_detections:
             track_id = self._next_track_id
             self._next_track_id += 1
@@ -108,7 +102,6 @@ class MultiPersonTracker:
             self._finalize_match(track, candidate_raw[det_idx], context)
             tracks[track_id] = track
 
-        # 6. Unmatched tracks: age out.
         for track_idx in result.unmatched_tracks:
             track_id = track_ids[track_idx]
             track = tracks[track_id]
@@ -118,7 +111,6 @@ class MultiPersonTracker:
         for track_id in [tid for tid, t in tracks.items() if t.time_since_update > self.multi_person_config.max_age]:
             del tracks[track_id]
 
-        # 7. Emit confirmed tracks that matched this frame.
         people = {}
         for track_id, track in tracks.items():
             if track.time_since_update == 0 and track.confirmed(self.multi_person_config.min_hits):
