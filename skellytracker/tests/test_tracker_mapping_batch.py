@@ -9,10 +9,11 @@ from skellytracker.core.io.composite_tracker_mapping import CompositeTrackerMapp
 from skellytracker.core.io.tracker_mapping import TrackerMapping
 from skellytracker.core.io.tracker_mapping_batch import map_tracker_batch
 
+_KEYPOINT_DETECTORS_DIR = (
+    Path(__file__).resolve().parents[1] / "core" / "detectors" / "keypoint_detectors"
+)
 MAPPINGS = sorted(
-    Path("skellytracker/core/detectors/keypoint_detectors").rglob(
-        "*_to_standard_human_mapping.yaml"
-    )
+    _KEYPOINT_DETECTORS_DIR.rglob("*_to_standard_human_mapping.yaml")
 )
 
 
@@ -152,7 +153,7 @@ def test_wholebody_schema_and_composed_mapping(detector):
         load_point_names,
     )
 
-    root = Path("skellytracker/core/detectors/keypoint_detectors")
+    root = _KEYPOINT_DETECTORS_DIR
     hand_folder = "hand" if detector == "rtmpose" else "hands"
     mapping = CompositeTrackerMapping(
         (

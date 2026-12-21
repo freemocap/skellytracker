@@ -18,7 +18,17 @@ def cached_model_spec(spec: OnnxModelSpec) -> OnnxModelSpec:
     for root in roots:
         path = root / spec.expected_filename
         if path.is_file():
-            return replace(spec, source=ModelSource(local_path=str(path)))
+            # Archive-sourced specs hash the downloaded .zip, not the extracted .onnx cache file.
+            expected_sha256 = (
+                None
+                if spec.source.url is not None and not spec.source.url.endswith(".onnx")
+                else spec.expected_sha256
+            )
+            return replace(
+                spec,
+                source=ModelSource(local_path=str(path)),
+                expected_sha256=expected_sha256,
+            )
     pytest.skip(f"Optional model weights are not cached: {spec.name}")
 
 
@@ -30,9 +40,10 @@ def assert_original_pose_processing(detector, image, native_names):
     while keeping inference configuration and the raw-score contract explicit.
     """
     import numpy as np
+
     from skellytracker.core.detectors.keypoint_detectors.rtmpose.rtmpose_preprocessing import (
-        rtmpose_letterbox_preprocess,
         rtmpose_letterbox_postprocess,
+        rtmpose_letterbox_preprocess,
     )
 
     height, width = image.shape[:2]
