@@ -18,10 +18,7 @@ required-markers = [
 ]
 
 [manifest]
-overrides = [
-    { name = "beartype", specifier = "==0.23.1" },
-    { name = "onnxruntime", marker = "sys_platform != 'win32'", specifier = "==1.30.0" },
-]
+overrides = [{ name = "onnxruntime", marker = "sys_platform != 'win32'", specifier = "==1.30.0" }]
 excludes = ["opencv-python"]
 
 [[package]]
@@ -1039,51 +1036,6 @@ wheels = [
 ]
 
 [[package]]
-name = "skellyforge"
-source = { editable = "../skellyforge" }
-dependencies = [
-    { name = "beartype" },
-    { name = "numpy" },
-    { name = "pyyaml" },
-    { name = "skellylogs" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "beartype", specifier = ">=0.22.9" },
-    { name = "numpy" },
-    { name = "pyarrow", marker = "extra == 'recording-viewer'", specifier = ">=18" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "skellylogs", editable = "../utils/skellylogs" },
-]
-provides-extras = ["recording-viewer"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "black" },
-    { name = "bumpver" },
-    { name = "coverage" },
-    { name = "isort" },
-    { name = "pip-tools" },
-    { name = "poethepoet" },
-    { name = "pytest", specifier = ">=9.1.1" },
-]
-
-[[package]]
-name = "skellylogs"
-version = "0.1.0"
-source = { editable = "../utils/skellylogs" }
-dependencies = [
-    { name = "tqdm" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "tqdm", specifier = ">=4.66" }]
-
-[package.metadata.requires-dev]
-test = [{ name = "pytest" }]
-
-[[package]]
 name = "skellytracker"
 source = { editable = "." }
 dependencies = [
@@ -1122,7 +1074,6 @@ dev = [
     { name = "poethepoet" },
     { name = "pytest" },
     { name = "ruff" },
-    { name = "skellyforge" },
 ]
 ep-cuda = [
     { name = "nvidia-cublas", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
@@ -1192,7 +1143,6 @@ dev = [
     { name = "poethepoet", specifier = ">=0.32.0" },
     { name = "pytest" },
     { name = "ruff" },
-    { name = "skellyforge", editable = "../skellyforge" },
 ]
 ep-cuda = [
     { name = "nvidia-cublas", marker = "sys_platform != 'darwin'", specifier = "==13.8.0.4" },

@@ -97,7 +97,6 @@ dev = [
     "poethepoet>=0.32.0",
     "pytest",
     "ruff",
-    "skellyforge",
 ]
 # The EP wheels. This is the one place to edit a version of an EP wheel (ADR-J6N5).
 # Before a change, load the skill `change-ep-versions`. After a change, run `uv lock` and
@@ -165,8 +164,7 @@ explicit = true
 
 [tool.uv]
 # The lock must hold one ONNX Runtime version. The MIGraphX EP wheel declares `onnxruntime~=1.29`.
-# skellyforge, only a dev dependency here, declares older ranges of beartype.
-override-dependencies = ["onnxruntime==1.30.0 ; sys_platform != 'win32'", "beartype==0.23.1"]
+override-dependencies = ["onnxruntime==1.30.0 ; sys_platform != 'win32'"]
 package = true
 default-groups = ["dev"]
 # Intel Mac is not supported. A required environment fails the lock when a wheel is missing.
@@ -213,8 +211,6 @@ skellytracker-eps = "skellytracker.core.eps.cli:main"
 
 [tool.uv.sources]
 skellytracker-rust = { path = "skellytracker-rust" }
-skellyforge = { path = "../skellyforge", editable = true }
-skellylogs = { path = "../utils/skellylogs", editable = true }
 onnxruntime-ep-cuda13 = { index = "ort-cuda-13" }
 onnxruntime-ep-migraphx = { index = "amd-ort" }
 migraphx-libs = { index = "amd-migraphx" }

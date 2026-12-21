@@ -1,8 +1,7 @@
 """Enforce the runtime boundary: skellytracker must never import skellyforge or freemocap.
 
-The packaging makes skellyforge an OPTIONAL dev dependency (available for boundary
-tests), but that only makes it importable - it does not stop runtime code from importing
-it. This test greps the package source (excluding tests) for the forbidden imports, so
+A workspace environment can hold all of them, and then nothing stops runtime code from importing
+them. This test greps the package source (excluding tests) for the forbidden imports, so
 CI blocks the boundary from being crossed rather than leaving it to convention.
 """
 
