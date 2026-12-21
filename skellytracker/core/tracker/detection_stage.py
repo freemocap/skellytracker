@@ -397,6 +397,72 @@ class DetectionStage:
         )
         return obs, updated_state
 
+    def _detect_single_camera_non_onnx(
+        self,
+        cam_id: str,
+        detector: KeypointDetector,
+        i: int,
+        crop: NDArray[np.uint8],
+        crop_bbox: BoundingBox | None,
+        context: DetectionContext | None,
+    ) -> tuple[Keypoints, KeypointDetector]:
+        """Run one camera's non-ONNX detector on its crop.
+
+        Defined as a method rather than a nested closure inside ``run_batch``:
+        ``beartype_this_package()`` bytecode-wraps nested functions once per call,
+        and the per-call wrapper retained the closure's crops (and therefore every
+        full-resolution source frame) on each frame.
+        """
+        cam_detectors = self._cam_kp_detectors[i]
+        if cam_id not in cam_detectors:
+            cam_detectors[cam_id] = type(detector).create(detector.config, detector.session)
+        cam_detector = cam_detectors[cam_id]
+        if crop.size == 0:
+            kpts = Keypoints.empty(cam_detector.point_names)
+        else:
+            kpts = cam_detector.detect(crop, context)
+        if crop_bbox is not None:
+            kpts = kpts.translated(crop_bbox.x1, crop_bbox.y1)
+        return kpts, cam_detector
+
+    def _record_detector_misses(
+        self,
+        *,
+        cam_id: str,
+        detector: KeypointDetector,
+        kpts: Keypoints,
+        i: int,
+        prior_state: StageState,
+        pose_measured: dict[str, bool],
+        misses_per_cam: dict[str, list[int]],
+        resets_per_cam: dict[str, list[int]],
+    ) -> None:
+        """Update consecutive-miss/-reset bookkeeping for one detector result."""
+        if self.bbox_policy.keypoint_bbox_expansion is not None and self._has_pose_extent(kpts):
+            pose_measured[cam_id] = True
+        prev_misses = (
+            prior_state.consecutive_misses[i]
+            if i < len(prior_state.consecutive_misses)
+            else 0
+        )
+        prev_resets = (
+            prior_state.consecutive_resets[i]
+            if i < len(prior_state.consecutive_resets)
+            else 0
+        )
+        if kpts.n_valid == 0:
+            misses = prev_misses + 1
+            resets = prev_resets
+        else:
+            misses = 0
+            resets = 0
+        if self.keypoint_reset_policy.should_reset(misses, resets):
+            detector.reset_temporal_state()
+            misses = 0
+            resets = resets + 1
+        misses_per_cam[cam_id].append(misses)
+        resets_per_cam[cam_id].append(resets)
+
     def run_batch(
         self,
         images: dict[str, NDArray[np.uint8]],
@@ -569,33 +635,6 @@ class DetectionStage:
         resets_per_cam: dict[str, list[int]] = {cam_id: [] for cam_id in cam_ids}
         pose_measured = dict.fromkeys(cam_ids, False)
 
-        def _update_misses(cam_id: str, detector: KeypointDetector, kpts: Keypoints, i: int) -> None:
-            if self.bbox_policy.keypoint_bbox_expansion is not None and self._has_pose_extent(kpts):
-                pose_measured[cam_id] = True
-            prior_state = states.get(cam_id, StageState())
-            prev_misses = (
-                prior_state.consecutive_misses[i]
-                if i < len(prior_state.consecutive_misses)
-                else 0
-            )
-            prev_resets = (
-                prior_state.consecutive_resets[i]
-                if i < len(prior_state.consecutive_resets)
-                else 0
-            )
-            if kpts.n_valid == 0:
-                misses = prev_misses + 1
-                resets = prev_resets
-            else:
-                misses = 0
-                resets = 0
-            if self.keypoint_reset_policy.should_reset(misses, resets):
-                detector.reset_temporal_state()
-                misses = 0
-                resets = resets + 1
-            misses_per_cam[cam_id].append(misses)
-            resets_per_cam[cam_id].append(resets)
-
         for i, detector in enumerate(self.keypoint_detectors):
             detector_results: dict[str, tuple[Keypoints, KeypointSmoothingState]] = {}
 
@@ -642,7 +681,12 @@ class DetectionStage:
                     cb = crop_bboxes[cam_id]
                     if cb is not None:
                         kpts = kpts.translated(cb.x1, cb.y1)
-                    _update_misses(cam_id, detector, kpts, i)
+                    self._record_detector_misses(
+                        cam_id=cam_id, detector=detector, kpts=kpts, i=i,
+                        prior_state=states.get(cam_id, StageState()),
+                        pose_measured=pose_measured, misses_per_cam=misses_per_cam,
+                        resets_per_cam=resets_per_cam,
+                    )
                     state = states.get(cam_id, StageState())
                     kp_state = (
                         state.keypoint_states[i]
@@ -658,19 +702,26 @@ class DetectionStage:
                 # Non-ONNX path — per-camera detector instances + thread pool.
                 # Each camera needs its own detector so stateful backends (e.g.
                 # MediaPipe VIDEO mode) can maintain independent timestamp streams.
-                def _detect_one(cam_id: str, detector: KeypointDetector = detector, i: int = i) -> tuple[str, Keypoints, KeypointSmoothingState]:
-                    cam_detectors = self._cam_kp_detectors[i]
-                    if cam_id not in cam_detectors:
-                        cam_detectors[cam_id] = type(detector).create(detector.config, detector.session)
-                    cam_detector = cam_detectors[cam_id]
-                    if crops[cam_id].size == 0:
-                        kpts = Keypoints.empty(cam_detector.point_names)
-                    else:
-                        kpts = cam_detector.detect(crops[cam_id], context)
-                    cb = crop_bboxes[cam_id]
-                    if cb is not None:
-                        kpts = kpts.translated(cb.x1, cb.y1)
-                    _update_misses(cam_id, cam_detector, kpts, i)
+                # The worker is a bound method (not a nested closure) so beartype
+                # wraps it once at import rather than once per frame.
+                executor = self._get_executor(len(cam_ids))
+                future_to_cam = {
+                    executor.submit(
+                        self._detect_single_camera_non_onnx,
+                        cam_id, detector, i,
+                        crops[cam_id], crop_bboxes[cam_id], context,
+                    ): cam_id
+                    for cam_id in cam_ids
+                }
+                for fut in concurrent.futures.as_completed(future_to_cam):
+                    cam_id = future_to_cam[fut]
+                    kpts, cam_detector = fut.result()
+                    self._record_detector_misses(
+                        cam_id=cam_id, detector=cam_detector, kpts=kpts, i=i,
+                        prior_state=states.get(cam_id, StageState()),
+                        pose_measured=pose_measured, misses_per_cam=misses_per_cam,
+                        resets_per_cam=resets_per_cam,
+                    )
                     state = states.get(cam_id, StageState())
                     kp_state = (
                         state.keypoint_states[i]
@@ -681,12 +732,6 @@ class DetectionStage:
                         kp_state = KeypointSmoothingState()
                     elif self.keypoint_filter is not None:
                         kpts, kp_state = self.keypoint_filter.smooth(kpts, kp_state, dt_per_camera[cam_id])
-                    return cam_id, kpts, kp_state
-
-                executor = self._get_executor(len(cam_ids))
-                futures = [executor.submit(_detect_one, cam_id) for cam_id in cam_ids]
-                for fut in concurrent.futures.as_completed(futures):
-                    cam_id, kpts, kp_state = fut.result()
                     detector_results[cam_id] = (kpts, kp_state)
 
             all_detector_results.append(detector_results)

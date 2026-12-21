@@ -127,16 +127,22 @@ class MultiPersonTracker:
     ) -> dict[str, RawStageDetection]:
         """Run detect_raw_at_bbox recursively over the stage tree, rooted at `bbox`."""
         raw_by_stage: dict[str, RawStageDetection] = {}
-
-        def _recurse(stage: DetectionStage, crop_bbox: BoundingBox, source_image: NDArray[np.uint8]) -> None:
-            raw = stage.detect_raw_at_bbox(source_image, crop_bbox, context)
-            raw_by_stage[stage.name] = raw
-            for child in stage.children:
-                h, w = raw.crop.shape[:2]
-                _recurse(child, BoundingBox.full_image(h, w), raw.crop)
-
-        _recurse(self.stages[0], bbox, image)
+        self._detect_raw_subtree(self.stages[0], bbox, image, context, raw_by_stage)
         return raw_by_stage
+
+    def _detect_raw_subtree(
+        self,
+        stage: DetectionStage,
+        crop_bbox: BoundingBox,
+        source_image: NDArray[np.uint8],
+        context: DetectionContext,
+        raw_by_stage: dict[str, RawStageDetection],
+    ) -> None:
+        raw = stage.detect_raw_at_bbox(source_image, crop_bbox, context)
+        raw_by_stage[stage.name] = raw
+        for child in stage.children:
+            h, w = raw.crop.shape[:2]
+            self._detect_raw_subtree(child, BoundingBox.full_image(h, w), raw.crop, context, raw_by_stage)
 
     def _finalize_match(
         self,
@@ -145,22 +151,27 @@ class MultiPersonTracker:
         context: DetectionContext,
     ) -> None:
         """Apply per-track temporal smoothing across the whole stage tree in place."""
-
-        def _recurse(stage: DetectionStage) -> None:
-            state = track.stage_states.get(stage.name, StageState())
-            raw = raw_by_stage[stage.name]
-            obs, updated_state = stage.finalize_track(raw, state, context)
-            track.stage_states[stage.name] = updated_state
-            if stage.name == self.stages[0].name:
-                track.last_bbox = obs.bounding_boxes[0] if obs.bounding_boxes else raw.bbox
-                track.last_keypoints = obs.keypoints
-            for child in stage.children:
-                _recurse(child)
-
-        _recurse(self.stages[0])
+        self._finalize_subtree(self.stages[0], track, raw_by_stage, context)
         track.hits += 1
         track.time_since_update = 0
         track.age += 1
+
+    def _finalize_subtree(
+        self,
+        stage: DetectionStage,
+        track: PersonTrackState,
+        raw_by_stage: dict[str, RawStageDetection],
+        context: DetectionContext,
+    ) -> None:
+        state = track.stage_states.get(stage.name, StageState())
+        raw = raw_by_stage[stage.name]
+        obs, updated_state = stage.finalize_track(raw, state, context)
+        track.stage_states[stage.name] = updated_state
+        if stage.name == self.stages[0].name:
+            track.last_bbox = obs.bounding_boxes[0] if obs.bounding_boxes else raw.bbox
+            track.last_keypoints = obs.keypoints
+        for child in stage.children:
+            self._finalize_subtree(child, track, raw_by_stage, context)
 
     def _observation_from_track(
         self,
@@ -168,20 +179,27 @@ class MultiPersonTracker:
         frame_number: int,
         image_size: tuple[int, int],
     ) -> Observation:
-        def _build(stage: DetectionStage) -> StageObservation:
-            state = track.stage_states.get(stage.name, StageState())
-            children = {child.name: _build(child) for child in stage.children}
-            bbox = state.bbox_state.smooth_bbox
-            return StageObservation(
-                name=stage.name,
-                bounding_boxes=[bbox] if bbox is not None else [],
-                keypoints=state.last_keypoints,
-                children=children,
-                detector_ran=True,
-            )
-
-        stages = {self.stages[0].name: _build(self.stages[0])}
+        stages = {self.stages[0].name: self._stage_observation_from_track(self.stages[0], track)}
         return Observation(frame_number=frame_number, image_size=image_size, stages=stages)
+
+    def _stage_observation_from_track(
+        self,
+        stage: DetectionStage,
+        track: PersonTrackState,
+    ) -> StageObservation:
+        state = track.stage_states.get(stage.name, StageState())
+        children = {
+            child.name: self._stage_observation_from_track(child, track)
+            for child in stage.children
+        }
+        bbox = state.bbox_state.smooth_bbox
+        return StageObservation(
+            name=stage.name,
+            bounding_boxes=[bbox] if bbox is not None else [],
+            keypoints=state.last_keypoints,
+            children=children,
+            detector_ran=True,
+        )
 
     def close(self) -> None:
         for stage in self.stages:
