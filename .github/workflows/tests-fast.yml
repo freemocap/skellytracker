@@ -17,6 +17,8 @@ jobs:
           python-version: "3.13.18"
           enable-caching: true
       - run: uv sync --all-extras
+      # MediaPipe loads these libraries.
+      - run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libgles2
       - uses: actions/cache@v4
         with:
           path: |
