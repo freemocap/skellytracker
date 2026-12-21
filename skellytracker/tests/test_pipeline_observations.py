@@ -37,7 +37,7 @@ def test_each_legacy_point_has_its_own_pipeline_point(pipeline, preset):
     assert points.names == tracker_profile(preset).keypoint_names
     rows = points.xyz[:, 0].astype(int)
     assert len(set(rows)) == len(rows)
-    source = dict(zip(points.names, (names[row] for row in rows)))
+    source = dict(zip(points.names, (names[row] for row in rows), strict=True))
     expected = {"left_wrist": "body/left_wrist", "face_0007": "face/face-7", "right_hand_forefinger2": "right_hand/index_finger_pip",
                 "left_hand_pinky_finger4": "left_hand/pinky_tip", "left_hand_root": "left_hand/wrist"} if preset == "rtmpose" else {
                 "left_wrist": "body/left_wrist", "face_0007": "face/face_0007", "right_hand_index_finger_pip": "right_hand/index_finger_pip"}
