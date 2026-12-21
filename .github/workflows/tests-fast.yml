@@ -14,9 +14,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13.18"
           enable-caching: true
-      - run: uv sync --extra recommended
+      - run: uv sync --all-extras
       - uses: actions/cache@v4
         with:
           path: |
