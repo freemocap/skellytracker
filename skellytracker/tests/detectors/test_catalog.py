@@ -27,7 +27,12 @@ from skellytracker.core.detectors.catalog import (
     scan_sidecar_roots,
 )
 from skellytracker.core.model_spec import artifacts, sections
-from skellytracker.tests.model_spec.sidecars import BASES, changed, write_yaml
+from skellytracker.tests.model_spec.sidecars import (
+    BASES,
+    MISSING,
+    changed,
+    write_yaml,
+)
 
 DEMO = "detectors/object_detectors/demo/demo.yaml"
 KEY = "demo@demo-exporter"
@@ -157,12 +162,12 @@ def test_a_sidecar_with_its_files_is_available(root: Path, all_sections: None) -
 
 
 def test_a_sidecar_that_uses_a_section_that_the_package_does_not_run_is_unavailable(root: Path) -> None:
-    put(root, BASES["top_k"]())
+    put(root, changed(BASES["nms"](), {"object.decode.selection": "none", "object.decode.nms": MISSING}))
     (entry,) = onnx_entries(root)
     assert not entry.available and not entry.artifact("n", "fp32").available
-    assert "post.object.selection.top_k" in entry.unavailable_reason and "pre.resize.stretch" not in entry.unavailable_reason
+    assert "post.object.selection.none" in entry.unavailable_reason and "pre.resize.letterbox" not in entry.unavailable_reason
     assert "common.identity" not in entry.unavailable_reason
-    with pytest.raises(DetectorUnavailableError, match="post.object.selection.top_k"):
+    with pytest.raises(DetectorUnavailableError, match="post.object.selection.none"):
         load_detector_sidecar(PIN, root)
 
 

@@ -28,7 +28,7 @@ from skellytracker.core.pipelines.loading import (
     load_pipeline_file,
 )
 from skellytracker.core.pipelines.values import PortInfo
-from skellytracker.tests.model_spec.sidecars import BASES
+from skellytracker.tests.model_spec.sidecars import BASES, MISSING, changed
 from skellytracker.tests.pipelines.pipeline_models import (
     KEYPOINT_KEY,
     OBJECT_KEY,
@@ -317,6 +317,15 @@ def test_v_node_onnx_model_5_max_instances_must_not_be_more_than_the_limit_of_th
         resolve(config_of(detector_pipeline(max_instances=2, object_decode={"nms": {"post_nms_top_k": 1}})), root)
 
 
+def test_v_node_onnx_model_5_the_limit_of_a_top_k_model_is_its_top_k(root: Path) -> None:
+    sidecar = BASES["top_k"]()
+    sidecar["object"]["decode"]["top_k"] = 5
+    write_sidecar(root, sidecar)
+    resolve(config_of(detector_pipeline(max_instances=5)), root)
+    with pytest.raises(ValueError, match="^V-node.onnx_model-5: person: max_instances 6 .*limit 5"):
+        resolve(config_of(detector_pipeline(max_instances=6)), root)
+
+
 def test_a_key_that_the_catalog_does_not_have_is_an_error_that_names_the_node_and_the_key(root: Path) -> None:
     with pytest.raises(ValueError, match="^person: key 'other@demo-exporter': the catalog has no entry"):
         resolve(config_of(detector_pipeline(key="other@demo-exporter")), root)
@@ -327,8 +336,8 @@ def test_a_key_that_the_catalog_does_not_have_is_an_error_that_names_the_node_an
 
 def test_a_model_that_the_generic_detectors_do_not_run_is_an_error_that_names_the_node(tmp_path: Path) -> None:
     root = write_models(tmp_path / "user")
-    write_sidecar(root, BASES["top_k"]())  # the key of the object detector, with `selection: top_k`
-    with pytest.raises(ValueError, match="^person: this release does not run .*post.object.selection.top_k"):
+    write_sidecar(root, changed(BASES["nms"](), {"object.decode.selection": "none", "object.decode.nms": MISSING}))
+    with pytest.raises(ValueError, match="^person: this release does not run .*post.object.selection.none"):
         resolve(config_of(detector_pipeline()), root)
     write_sidecar(root, object_sidecar())
     bottom_up = keypoint_sidecar()

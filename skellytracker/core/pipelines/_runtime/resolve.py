@@ -328,10 +328,10 @@ class _Resolver:
         decode = self.decode(node, found, sidecar)
         if "object_detector" in sidecar.role:
             kind = "object"
-            if decode.selection != "nms":  # as the generic object detector
-                raise ValueError(f"{node.id}: this release has no decode for object.decode.selection: {decode.selection}")
-            # shortcut: only the two `nms` limits, the release runs no other selection mode; add `top_k` and `none` with their decode
-            limit = decode.nms.post_nms_top_k
+            if decode.selection == "none":  # as the generic object detector
+                raise ValueError(f"{node.id}: this release has no decode for object.decode.selection: none")
+            # shortcut: no limit of `none`, the release does not run it; add it with its decode
+            limit = decode.top_k if decode.selection == "top_k" else decode.nms.post_nms_top_k
             if limit is None:
                 primary = next(
                     index for index, spec in enumerate(sidecar.outputs)

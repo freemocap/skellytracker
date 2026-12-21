@@ -29,9 +29,21 @@ from skellytracker.core.detectors.generic.inference import session_batch  # noqa
 from skellytracker.core.errors import VRAMExhaustionError  # noqa: E402
 from skellytracker.core.model_spec import artifacts  # noqa: E402
 from skellytracker.core.model_spec.model import BatchingSpec, ResizeSpec  # noqa: E402
-from skellytracker.tests.detectors.onnx_models import keypoint_model, object_model  # noqa: E402
+from skellytracker.tests.detectors.onnx_models import (  # noqa: E402
+    BOXES,
+    keypoint_model,
+    object_model,
+    tiny_model,
+)
 from skellytracker.tests.detectors.test_generic_download import fake_fetch, zipped  # noqa: E402
-from skellytracker.tests.model_spec.sidecars import BASES, SCORE_MAP, _size, write_yaml  # noqa: E402
+from skellytracker.tests.model_spec.sidecars import (  # noqa: E402
+    BASES,
+    MISSING,
+    SCORE_MAP,
+    _size,
+    changed,
+    write_yaml,
+)
 
 OBJECT_KEY = "demo@demo-exporter==0.1.0"
 KEYPOINT_KEY = "demo-body@demo-exporter==0.1.0"
@@ -115,8 +127,27 @@ def test_the_decode_fields_of_the_sidecar_and_the_caller_control_the_decode(root
     np.testing.assert_allclose(loose.scores, [0.9, 0.8, 0.75], rtol=1e-6)
     with pytest.raises(ValueError, match="no size 'xl'"):
         GenericObjectDetector(sidecar, "xl", "fp32", session)
-    with pytest.raises(ValueError, match="selection: top_k"):
-        GenericObjectDetector(sidecar, "n", "fp32", session, sidecar.object.decode.model_copy(update={"selection": "top_k"}))
+    with pytest.raises(ValueError, match="selection: none"):
+        GenericObjectDetector(sidecar, "n", "fp32", session, sidecar.object.decode.model_copy(update={"selection": "none"}))
+
+
+@pytest.mark.parametrize("class_axis", [-1, 1])
+def test_a_top_k_sidecar_runs_from_the_catalog_with_each_class_axis(root: Path, class_axis: int) -> None:
+    logits = np.array([[[2, -3], [-3, 1], [-3, -3]]], np.float32)  # row 0 is a person, row 1 is a car
+    if class_axis == 1:
+        logits = logits.swapaxes(1, 2)
+    shape = [3, *logits.shape[1:]]
+    sidecar = BASES["top_k"]()
+    sidecar["outputs"][0]["shape"], sidecar["outputs"][1]["shape"] = [-1, 3, 4], [-1, *shape[1:]]
+    sidecar["outputs"][1]["class_axis"] = class_axis
+    sidecar["object"]["decode"].update(score_activation="sigmoid", min_score=0.5)
+    sidecar["sizes"] = {"n": _size("demo", "n", 32, 32, [[3, 3, 4], shape])}
+    put(root, sidecar, tiny_model([3, 3, 32, 32], {"dets": BOXES, "labels": logits}))
+    detector = create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+    (found,) = detector.detect([frame(1, 64, 64)])
+    np.testing.assert_allclose(found.boxes, [[4, 4, 20, 20], [6, 6, 22, 22]])
+    np.testing.assert_allclose(found.scores, 1 / (1 + np.exp([-2.0, -1])), rtol=1e-6)
+    assert found.class_indices.tolist() == [0, 1]
 
 
 @pytest.mark.parametrize("batch", [1, 2, 5])
@@ -223,8 +254,8 @@ def test_the_overlay_groups_come_from_the_parts_and_the_skeleton(root: Path) -> 
 
 
 def test_a_sidecar_with_a_section_that_the_package_does_not_run_gives_no_detector(root: Path) -> None:
-    put(root, BASES["top_k"](), b"no graph")
-    with pytest.raises(DetectorUnavailableError, match="post.object.selection.top_k"):
+    put(root, changed(BASES["nms"](), {"object.decode.selection": "none", "object.decode.nms": MISSING}), b"no graph")
+    with pytest.raises(DetectorUnavailableError, match="post.object.selection.none"):
         create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
 
 

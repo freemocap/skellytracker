@@ -24,6 +24,9 @@ from skellytracker.core.detectors.processing.post.object_decode import (
     unproject_and_filter,
 )
 from skellytracker.core.detectors.processing.post.object_selection_nms import decode_nms
+from skellytracker.core.detectors.processing.post.object_selection_top_k import (
+    decode_top_k,
+)
 from skellytracker.core.detectors.processing.post.unprojection import (
     resize_inverse,
     unproject_boxes,
@@ -119,6 +122,29 @@ def test_decode_nms_gives_source_boxes_in_score_order() -> None:
     assert found["boxes"].tolist() == [pytest.approx([80.0, 156.0, 120.0, 244.0])]
     no_source = decode_nms(boxes, scores, None, decode.model_copy(update={"keep_classes": None}), ["person"], (100, 100), None)
     assert no_source["rows"].tolist() == [2, 1] and no_source["class_indices"].tolist() == [0, 0]
+
+
+def test_decode_top_k_gives_source_boxes_of_the_best_pairs() -> None:
+    decode = ObjectDecodeSpec(
+        selection="top_k", box_format="cxcywh", box_space="normalized_01", min_score=0.5, score_activation="sigmoid", top_k=4,
+    )
+    geometry = resize_geometry(ResizeSpec(method="stretch"), [100, 100], 200, 400)
+    boxes = np.array([[0.5, 0.5, 0.2, 0.22], [0.2, 0.2, 0.1, 0.1], [0.05, 0.5, 0.2, 0.2]], np.float32)
+    # The pairs in order: (1, 1) 3, (2, 0) 2, then the tie at 1 of (0, 1) and (2, 2): the lower flat index is first.
+    logits = np.array([[-200, 1, 0.9], [-1, 3, 0], [2, -1, 1]], np.float32)
+    names = [None, "person", "car"]
+    found = decode_top_k(boxes, logits, decode, names, (100, 100), geometry)
+    assert found["rows"].tolist() == [1, 0, 2] and found["class_indices"].tolist() == [1, 1, 2]  # slot 0 is a gap
+    np.testing.assert_allclose(found["scores"], 1 / (1 + np.exp([-3.0, -1, -1])), rtol=1e-6)
+    np.testing.assert_allclose(found["boxes"], [[30, 60, 50, 100], [80, 156, 120, 244], [0, 160, 30, 240]], atol=1e-4)
+    # The class filter comes after the top-k limit: the car pair (0, 2) does not take the place of a dropped pair.
+    cars = decode_top_k(boxes, logits, decode.model_copy(update={"keep_classes": ["car"]}), names, (100, 100), geometry)
+    assert cars["rows"].tolist() == [2] and cars["class_indices"].tolist() == [2]
+    # sigmoid(0) is not more than 0.5, and one row can stay with two classes.
+    every = decode_top_k(boxes, logits, decode.model_copy(update={"top_k": 300}), names, (100, 100), None)
+    assert list(zip(every["rows"].tolist(), every["class_indices"].tolist(), strict=True)) == [(1, 1), (0, 1), (2, 2), (0, 2)]
+    with pytest.raises(ValueError, match="class_logits must have the shape"):
+        decode_top_k(boxes, logits[:2], decode, names, (100, 100), geometry)
 
 
 # ---------------------------------------------------------------------------

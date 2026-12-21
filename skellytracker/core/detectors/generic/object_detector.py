@@ -11,6 +11,9 @@ import numpy as np
 
 from skellytracker.core.detectors.generic.inference import run_batches
 from skellytracker.core.detectors.processing.post.object_selection_nms import decode_nms
+from skellytracker.core.detectors.processing.post.object_selection_top_k import (
+    decode_top_k,
+)
 from skellytracker.core.detectors.processing.pre.preprocess import (
     BatchPreprocessor,
     ResizeGeometry,
@@ -74,19 +77,28 @@ def decode_objects(
     Implements: post.object.decode
 
     `geometries` holds the resize geometry of each image. `min_score` is the value of the caller
-    for the last filter. With None, it is `decode.min_score`. Only `selection: nms` has a decode.
+    for the last filter. With None, it is `decode.min_score`. `selection: none` has no decode.
     """
-    if decode.selection != "nms":
-        raise ValueError(f"this release has no decode for object.decode.selection: {decode.selection}")
+    if decode.selection == "none":
+        raise ValueError("this release has no decode for object.decode.selection: none")
     boxes, scores, classes = read_object_outputs(outputs, sidecar, decode)
-    if scores is None:
+    logits = None
+    if decode.selection == "top_k":
+        spec = next(spec for spec in sidecar.outputs if spec.name == decode.class_logits_output)
+        logits = np.moveaxis(outputs[spec.name], spec.class_axis, -1)
+    elif scores is None:
         raise ValueError("selection: nms needs a score source: score_field or scores_output")
     results = []
     for index, geometry in enumerate(geometries):
-        found = decode_nms(
-            boxes[index], scores[index], None if classes is None else classes[index],
-            decode, sidecar.object.classes, geometry.input_size, geometry, min_score,
-        )
+        if logits is not None:
+            found = decode_top_k(
+                boxes[index], logits[index], decode, sidecar.object.classes, geometry.input_size, geometry, min_score,
+            )
+        else:
+            found = decode_nms(
+                boxes[index], scores[index], None if classes is None else classes[index],
+                decode, sidecar.object.classes, geometry.input_size, geometry, min_score,
+            )
         results.append(ObjectDetections(found["boxes"], found["scores"], found["class_indices"]))
     return results
 
@@ -118,8 +130,8 @@ class GenericObjectDetector:
         self.sidecar.artifact(self.size, self.precision)  # an unknown size or precision is an error
         if self.decode is None:
             self.decode = self.sidecar.object.decode
-        if self.decode.selection != "nms":
-            raise ValueError(f"this release has no decode for object.decode.selection: {self.decode.selection}")
+        if self.decode.selection == "none":
+            raise ValueError("this release has no decode for object.decode.selection: none")
 
     @property
     def classes(self) -> list[str | None]:

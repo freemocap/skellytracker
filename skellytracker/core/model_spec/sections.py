@@ -57,7 +57,6 @@ SECTIONS: tuple[Section, ...] = (
 
 UNIMPLEMENTED_SECTIONS: frozenset[str] = frozenset({
     "post.object.selection.none",
-    "post.object.selection.top_k",
     "post.keypoint.decode.coordinate",
     "post.keypoint.bottom_up",
 })
