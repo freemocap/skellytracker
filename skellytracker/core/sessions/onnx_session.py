@@ -347,9 +347,9 @@ def _verify_ort_install() -> None:
         raise RuntimeError(
             "ONNX Runtime install appears broken — "
             "`onnxruntime.get_available_providers()` is missing. "
-            "This usually means CPU `onnxruntime` and GPU `onnxruntime-gpu` "
-            "collided on disk. Reinstall a single build, e.g. "
-            "`pip install --force-reinstall onnxruntime-gpu`."
+            "This usually means that two ONNX Runtime builds "
+            "collided on disk. Install the environment again, e.g. "
+            "`uv sync --reinstall`."
         ) from e
     if not providers:
         raise RuntimeError("ONNX Runtime reports no execution providers. The install is broken.")
@@ -360,8 +360,8 @@ def _load_nvidia_dlls_on_windows() -> None:
     if spec is None or not spec.submodule_search_locations:
         raise RuntimeError(
             "Could not find `nvidia` pip namespace package. "
-            "Install skellytracker with the `all-cuda` or `all-trt` extra: "
-            "`uv sync --extra all-cuda`."
+            "Install the `cuda` provider pack: "
+            "`skellytracker-eps install cuda`."
         )
     nvidia_root = Path(spec.submodule_search_locations[0])
     bin_dirs = sorted(nvidia_root.glob("*/bin"))

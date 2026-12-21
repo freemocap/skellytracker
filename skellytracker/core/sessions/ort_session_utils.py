@@ -405,8 +405,8 @@ def resolve_provider(
     if on_missing == "raise":
         raise RuntimeError(
             f"Requested execution_provider={requested!r} but ONNX Runtime "
-            f"only sees providers={sorted(available)}. Install onnxruntime-gpu "
-            f"(and a TensorRT-enabled build for trt) to enable GPU execution."
+            f"only sees providers={sorted(available)}. For NVIDIA GPUs, "
+            f"install the `cuda` provider pack: `skellytracker-eps install cuda`."
         )
     fallback_order: list[ExecutionProviderName] = ["trt", "cuda", "coreml", "cpu"]
     start = fallback_order.index(requested)
