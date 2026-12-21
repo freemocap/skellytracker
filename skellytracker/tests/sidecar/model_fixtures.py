@@ -18,7 +18,8 @@ def cached_model_spec(spec: OnnxModelSpec) -> OnnxModelSpec:
     for root in roots:
         path = root / spec.expected_filename
         if path.is_file():
-            return replace(spec, source=ModelSource(local_path=str(path)))
+            # The hash of the spec is the hash of the downloaded zip, not of the unpacked file.
+            return replace(spec, source=ModelSource(local_path=str(path)), expected_sha256=None)
     pytest.skip(f"Optional model weights are not cached: {spec.name}")
 
 
