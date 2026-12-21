@@ -41,6 +41,7 @@ from skellytracker.core.sessions.ort_session_utils import (
     auto_detect_provider,
     ensure_cuda_dlls_loaded,
     build_tuned_ort_session,
+    cuda_is_a_pack,
     cuda_device_total_bytes,
     require_provider,
     select_best_cuda_device,
@@ -96,7 +97,12 @@ class OnnxSession(Session):
             )  # raises SessionCreationError if unavailable
             active_provider = config.execution_provider
 
-        if active_provider in ("cuda", "trt"):
+        # The CUDA pack loads its own libraries, selects the GPU with the most VRAM and sizes its own arena.
+        cuda_pack = active_provider == "cuda" and cuda_is_a_pack()
+        if cuda_pack and config.device_id:
+            raise SessionCreationError("The CUDA pack selects the GPU itself: it takes no device_id.")
+        cuda_built_in = active_provider in ("cuda", "trt") and not cuda_pack
+        if cuda_built_in:
             ensure_cuda_dlls_loaded()
 
         # CoreML does not support fp16 inputs.
@@ -104,18 +110,18 @@ class OnnxSession(Session):
 
         device_id = config.device_id
         total_vram_bytes: int | None = None
-        if device_id is None and active_provider in ("cuda", "trt"):
+        if device_id is None and cuda_built_in:
             device_id, _free, total_vram_bytes = select_best_cuda_device()
         device_id = device_id if device_id is not None else 0
 
         gpu_mem_limit = config.gpu_mem_limit
-        if gpu_mem_limit is None and active_provider in ("cuda", "trt"):
+        if gpu_mem_limit is None and cuda_built_in:
             if total_vram_bytes is None:
                 total_vram_bytes = cuda_device_total_bytes(device_id)
             if total_vram_bytes and total_vram_bytes > 0:
                 gpu_mem_limit = int(total_vram_bytes * _ARENA_VRAM_FRACTION)
         if gpu_mem_limit is None:
-            gpu_mem_limit = 2 * 1024 * 1024 * 1024
+            gpu_mem_limit = 0 if cuda_pack else 2 * 1024 * 1024 * 1024
 
         sessions: dict[str, ort.InferenceSession] = {}
         for spec in config.models:

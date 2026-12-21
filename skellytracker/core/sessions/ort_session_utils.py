@@ -270,6 +270,27 @@ _PROVIDER_EP_NAME: dict[str, str] = {
 _session_probe_results: dict[str, bool] = {}
 
 
+def cuda_is_a_pack() -> bool:
+    """True when ONNX Runtime has no built-in CUDA EP: `cuda` then runs on the EP pack that `skellytracker-eps install cuda` installs."""
+    from skellytracker.core.eps import registration
+
+    # A registered pack is also in `get_available_providers()`, so that list alone does not show a built-in EP.
+    return (any(ep.ep_key == "cuda" for ep in registration.registered())
+            or _PROVIDER_EP_NAME["cuda"] not in ort.get_available_providers())
+
+
+def cuda_pack_problem() -> str | None:
+    """Why the CUDA pack cannot run on this system, or None when it can."""
+    from skellytracker.core.eps import check_start
+    from skellytracker.core.errors import EpUnavailableError
+
+    try:
+        check_start("cuda")
+    except EpUnavailableError as error:
+        return str(error)
+    return None
+
+
 def provider_loads(provider: ExecutionProviderName) -> bool:
     """Return whether *provider* registers in a real ONNX Runtime session.
 
@@ -280,6 +301,8 @@ def provider_loads(provider: ExecutionProviderName) -> bool:
     checks use after session creation. Session probes are cached per process,
     so this is startup work only.
     """
+    if provider == "cuda" and cuda_is_a_pack():
+        return cuda_pack_problem() is None
     ep = _PROVIDER_EP_NAME[provider]
     if ep not in ort.get_available_providers():
         return False
@@ -349,13 +372,17 @@ def require_provider(requested: ExecutionProviderName) -> None:
 
     available = set(ort.get_available_providers())
     ep_name = _PROVIDER_EP_NAME.get(requested)
+    if requested == "cuda" and cuda_is_a_pack():
+        problem = cuda_pack_problem()
+        if problem is not None:
+            raise SessionCreationError(problem)
+        return
     if ep_name and ep_name in available:
         return
     raise SessionCreationError(
         f"Requested execution_provider={requested!r} is not available in this "
         f"ONNX Runtime install (available: {sorted(available)}). "
-        f"Install the matching onnxruntime build (e.g. onnxruntime-gpu for cuda/trt) "
-        f"or choose a different provider. No fallback will be used."
+        f"Choose a different provider. No fallback will be used."
     )
 
 
@@ -535,10 +562,18 @@ def build_tuned_ort_session(
                         TRT optimization profile for this batch range.
         trt_set_batch_profile: If True, set TRT dynamic-batch optimization
                                profile. Requires max_batch_size to be set.
-        gpu_mem_limit: GPU memory limit in bytes for CUDA EP arena.
+        gpu_mem_limit: GPU memory limit in bytes for CUDA EP arena (0 = no limit, for the CUDA pack only).
         intra_op_num_threads: Explicit thread budget (0 = ORT automatic).
             None uses automatic CPU threading or one accelerator host thread.
     """
+    if provider == "cuda" and cuda_is_a_pack():
+        from skellytracker.core.eps import build_session
+
+        options = {} if cuda_use_tf32 is None else {"use_tf32": "1" if cuda_use_tf32 else "0"}
+        if gpu_mem_limit:
+            options["arena.max_mem"] = str(gpu_mem_limit)
+        return build_session(onnx_path, execution_provider="cuda", ep_options=options)[0]
+
     if engine_cache_dir is None:
         engine_cache_dir = _default_engine_cache_dir()
 
