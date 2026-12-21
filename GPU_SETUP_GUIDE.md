@@ -1,250 +1,161 @@
-# SkellyTracker GPU Setup Guide
+# GPU setup
 
-This guide walks you through getting GPU-accelerated pose estimation working with SkellyTracker. GPU acceleration makes tracking significantly faster — but getting it set up requires picking the right install extra for your hardware.
+The base dependency `onnxruntime` gives the CPU EP, the CoreML EP on macOS and the DirectML EP on
+Windows. The DirectML EP is in a field test (see [Field test](#field-test)). A GPU EP for an
+NVIDIA GPU comes as a plugin EP pack. The command `skellytracker-eps install` puts a pack in the EP
+store of the user. A pack is not a dependency of the package
+([ADR-N6E8](decisions/entries/N6E8-onnxruntime-1-30-on-each-os.md) items 2 and 3). The AMD GPU EPs
+are in a field test too: a pack on Linux, and a package of the Windows ML catalog on Windows
+([ADR-XSE7](decisions/entries/XSE7-amd-eps-in-the-field-test.md)).
 
-## Which GPU do you have?
+The pipelines (`skellytracker.core.pipelines`) can use each EP of the table. The older `Tracker` takes `cpu`,
+`cuda`, `coreml` and `directml`. Its `cuda` uses the `cuda` pack.
 
-| Your GPU | Your OS | Install extra | Execution provider | Setup difficulty |
-|---|---|---|---|---|
-| NVIDIA | Windows or Linux | `skellytracker[all-cuda]` | `cuda` (auto-detected) | Easy (no system CUDA install needed) |
-| NVIDIA (fastest) | Windows or Linux | `skellytracker[all-trt]` | `trt` (auto-detected) | Medium (first run compiles engines) |
-| Apple Silicon (M1/M2/M3/M4) | macOS | `skellytracker[all-cpu]` | `coreml` (auto-detected) | Easy (automatic) |
-| AMD / Intel / any GPU | Windows | `skellytracker[all-directml]` | `directml` (explicit) | Easy (no system install needed) |
-| No dedicated GPU | Any | `skellytracker[all-cpu]` | `cpu` (auto-detected) | None |
+## EP keys
 
-> **Note on DirectML:** DirectML is not included in auto-detection — you must set `execution_provider="directml"` explicitly. See the DirectML section for details.
-
----
-
-## Provider auto-detection
-
-When you create a tracker without specifying an execution provider, SkellyTracker probes ONNX Runtime in this order and picks the best available option:
-
-```
-TensorRT → CUDA → CoreML (macOS only) → CPU
-```
-
-So on a machine with `all-trt` installed, inference runs on TensorRT automatically. On `all-cuda`, it runs on CUDA. On macOS with `all-cpu`, it uses CoreML on Apple Silicon. On any other machine, it falls back to CPU.
-
-You can also specify the provider explicitly:
-
-```python
-from skellytracker.core.sessions.onnx_session import OnnxSessionConfig
-
-config = OnnxSessionConfig(execution_provider="cuda", ...)
-```
-
----
-
-## Option 1: NVIDIA GPU (CUDA)
-
-The `all-cuda` extra bundles the CUDA 12 and cuDNN 9 runtime libraries as pip packages. **You do not need to install the CUDA Toolkit or cuDNN manually.** SkellyTracker locates and loads the pip-installed DLLs automatically at session creation time.
-
-### Prerequisites
-
-- An NVIDIA GPU with CUDA support
-- A recent NVIDIA driver (supporting CUDA 12.x) — check with `nvidia-smi`
-
-That's it. No CUDA Toolkit download, no cuDNN download, no PATH changes.
-
-### Install
-
-```bash
-pip install skellytracker[all-cuda]
-```
-
-Or with uv:
-
-```bash
-uv sync --extra all-cuda
-```
-
-### Verify
-
-```python
-import onnxruntime as ort
-providers = ort.get_available_providers()
-print(providers)
-assert 'CUDAExecutionProvider' in providers, "CUDA not available!"
-print("NVIDIA GPU (CUDA) is ready!")
-```
-
----
-
-## Option 2: NVIDIA GPU with TensorRT (fastest)
-
-TensorRT is 2–5× faster than CUDA EP alone on NVIDIA hardware. The first run compiles and caches TRT engines (1–5 minutes depending on model and GPU). Subsequent runs load the cached engines instantly.
-
-### Install
-
-```bash
-pip install skellytracker[all-trt]
-```
-
-Or with uv:
-
-```bash
-uv sync --extra all-trt
-```
-
-No system CUDA or cuDNN install needed — same as `all-cuda`.
-
-### First run
-
-The first time you run inference, expect a delay while TRT compiles engine files. You'll see log messages like:
-
-```
-Building ORT session: provider='trt' ...
-[model] TRT session on device_id=0 (engine cache: ...) -- first-run compilation can take 1-5 minutes; subsequent runs load from cache instantly.
-```
-
-Engines are cached in `~/.cache/skellytracker/trt_engines/`. After the first run, startup is fast.
-
-### Verify
-
-```python
-import onnxruntime as ort
-providers = ort.get_available_providers()
-print(providers)
-assert 'TensorrtExecutionProvider' in providers, "TensorRT not available!"
-print("NVIDIA GPU (TensorRT) is ready!")
-```
-
----
-
-## Option 3: Apple Silicon Mac (CoreML)
-
-The base `onnxruntime` package (installed by `all-cpu`) includes CoreML support on macOS. When SkellyTracker detects `CoreMLExecutionProvider` is available, it uses it automatically — no extra configuration needed.
-
-### Install
-
-```bash
-pip install skellytracker[all-cpu]
-```
-
-Or with uv:
-
-```bash
-uv sync --extra all-cpu
-```
-
-### Verify
-
-```python
-import onnxruntime as ort
-providers = ort.get_available_providers()
-print(providers)
-# On Apple Silicon you should see 'CoreMLExecutionProvider' in the list
-```
-
-> **Note:** CoreML does not support batch sizes greater than 1 or FP16 inputs. SkellyTracker handles this automatically — batch size is forced to 1 when CoreML is active.
-
----
-
-## Option 4: AMD / Intel GPU on Windows (DirectML) ⚠️ Experimental
-
-> **Experimental:** DirectML support has not been tested on real hardware. It may work, but there are no guarantees around model compatibility, performance, or edge cases. Feedback welcome.
-
-DirectML is Microsoft's hardware-agnostic GPU acceleration library. It works with any DirectX 12 GPU — AMD Radeon, Intel Arc, NVIDIA, Qualcomm — and requires **no system-level setup**. No CUDA Toolkit, no driver installs beyond what Windows already has. Just pip install and go.
-
-### Install
-
-```bash
-pip install skellytracker[all-directml]
-```
-
-### Usage
-
-DirectML is not included in auto-detection (which probes TRT → CUDA → CoreML → CPU). You must request it explicitly when creating a session:
-
-```python
-from skellytracker.core.sessions.onnx_session import OnnxSessionConfig
-
-config = OnnxSessionConfig(execution_provider="directml", ...)
-```
-
-### Verify
-
-```python
-import onnxruntime as ort
-providers = ort.get_available_providers()
-print(providers)
-assert 'DmlExecutionProvider' in providers, "DirectML not available!"
-print("DirectML GPU is ready!")
-```
-
-### Limitations
-
-- **Windows only** — DirectML is a DirectX 12 feature
-- Must be specified explicitly; not auto-detected
-- May be slightly slower than CUDA on equivalent NVIDIA hardware
-
----
-
-## CPU fallback (any platform)
-
-```bash
-pip install skellytracker[all-cpu]
-```
-
-Works on Windows, Linux, and macOS. On Apple Silicon Macs, CoreML is used automatically (see Option 3).
-
----
-
-## Troubleshooting
-
-### `nvidia-smi` is not recognized (Windows) or not found (Linux)
-
-Install NVIDIA drivers:
-- **Windows**: Download from [nvidia.com/drivers](https://www.nvidia.com/download/index.aspx)
-- **Linux (Ubuntu)**: `sudo apt install nvidia-driver-560` (or latest available), then `sudo reboot`
-
-### `CUDAExecutionProvider` doesn't show up
-
-Check that your NVIDIA driver supports CUDA 12.x — run `nvidia-smi` and look at the CUDA version in the top-right corner. If it shows 11.x, update your driver. No toolkit install is needed since SkellyTracker bundles the runtime via pip.
-
-### `TensorrtExecutionProvider` doesn't show up
-
-Requires `all-trt` or `onnx-trt` to be installed. The `all-cuda` extra does not include TensorRT.
-
-### `onnxruntime` packages conflict with each other
-
-The CPU (`onnxruntime`), CUDA (`onnxruntime-gpu`), and DirectML (`onnxruntime-directml`) packages all share the same import name and cannot coexist. If you switch extras, uninstall the old one first:
-
-```bash
-pip uninstall onnxruntime onnxruntime-gpu onnxruntime-directml
-pip install skellytracker[all-cuda]  # or whichever extra you want
-```
-
-### `AttributeError: module 'onnxruntime' has no attribute 'get_available_providers'`
-
-Two conflicting `onnxruntime` builds are installed. See above — uninstall all, then reinstall one.
-
-### CUDA out-of-memory errors
-
-Your GPU doesn't have enough VRAM. Options: close other GPU-consuming apps, reduce input resolution, or fall back to CPU.
-
-### Inference is slow (not using GPU)
-
-Your code might be defaulting to CPU. Check the log output at startup — SkellyTracker logs which provider was selected:
-
-```
-auto_detect_provider: selected 'cuda' (available: ['CUDAExecutionProvider', 'CPUExecutionProvider'])
-```
-
-If it says `cpu` and you expected GPU, verify that the right `onnxruntime` build is installed and that your GPU drivers are up to date.
-
-### TRT engine compilation is slow
-
-This is expected on first run. Cache is stored in `~/.cache/skellytracker/trt_engines/`. If you want to force a recompile (e.g. after a hardware change), delete that directory.
-
----
-
-## Quick reference
-
-| What you want | Install command | Provider |
+| Key | EP | Needs |
 |---|---|---|
-| NVIDIA GPU (CUDA) | `pip install skellytracker[all-cuda]` | `cuda` (auto) |
-| NVIDIA GPU (TensorRT, fastest) | `pip install skellytracker[all-trt]` | `trt` (auto) |
-| Apple Silicon Mac | `pip install skellytracker[all-cpu]` | `coreml` (auto) |
-| CPU (any platform) | `pip install skellytracker[all-cpu]` | `cpu` (auto) |
+| `trt-rtx` | NVIDIA TensorRT for RTX, pack `onnxruntime-ep-nv-tensorrt-rtx-cu13` | An NVIDIA GPU with compute capability 8.0 or higher, and a driver of R580 or later on Windows, or R590 or later on Linux |
+| `cuda` | NVIDIA CUDA, pack `onnxruntime-ep-cuda13` with cuBLAS and cuDNN | An NVIDIA GPU of the Turing generation or newer (compute capability 7.5), and a driver of R580 or later |
+| `coreml` | Apple Core ML, a part of ONNX Runtime | macOS on Apple Silicon |
+| `amdgpu` | AMD GPU EP of the Windows ML catalog | Windows, an AMD GPU, an AMD driver 24.12.1 or later, and the field-test opt-in |
+| `migraphx` | AMD MIGraphX. Linux only: pack `onnxruntime-ep-migraphx` for ROCm 10.2, with `migraphx-libs` | An AMD GPU and the field-test opt-in. ROCm 10.2 is installed |
+| `directml` | Microsoft DirectML, a part of the Windows ML build of ONNX Runtime | Windows and a DirectX 12 GPU, and the field-test opt-in |
+| `cpu` | The CPU EP, a part of ONNX Runtime | – |
+
+- The packs use CUDA 13. R580 is the first driver branch with CUDA 13.
+- An NVIDIA GPU older than Turing runs on the CPU only. No driver gives it CUDA 13.
+- Classic TensorRT (`trt`) is not available: its last ONNX Runtime release needs CUDA 12. Use `trt-rtx`.
+  OpenVINO, QNN and Vitis AI are reserved keys. A request for one fails with the reason.
+- The `migraphx` pack holds ROCm 10.2: the system needs only the kernel driver of the GPU, and no
+  ROCm install. The install takes the ROCm device files of the GPU architecture. For a GPU with no
+  such files in the pack, the state is `unsupported` with the reason code `gfx-target-unsupported`,
+  or `gfx-target-unknown` when the kernel driver does not give the architecture. This is not
+  verified on an AMD system. AMD tested the pack with ONNX Runtime 1.29 only, so its state is
+  `untested-ort`.
+- You do not need a CUDA toolkit. The packs hold their libraries.
+
+## Install a pack
+
+```sh
+uv run skellytracker-eps status              # the EP state of this host; no network
+uv run skellytracker-eps install --dry-run   # the plan and its size
+uv run skellytracker-eps install             # each pack that a GPU of this host can run
+uv run skellytracker-eps install cuda        # one pack
+```
+
+- A download starts only after this command. skellytracker never downloads a pack in the background.
+- `install` shows the download size and a licence link for each pack. Then it asks one question.
+  `--yes` answers it. With no terminal and no `--yes`, the command stops with exit code 2.
+- The `trt-rtx` pack is about 106 MB. The `cuda` pack is about 966 MB.
+- After the install, a child process registers the pack and runs a trial session on a small model.
+- A plain `uv sync` gives the CPU core. It does not change the EP store.
+
+## Field test
+
+An EP in a field test has had little testing on that OS. Today these are
+`directml` on Windows ([ADR-Z5X7](decisions/entries/Z5X7-field-test-state-and-directml.md)),
+`amdgpu` on Windows and `migraphx` on Linux ([ADR-XSE7](decisions/entries/XSE7-amd-eps-in-the-field-test.md)).
+
+```sh
+uv run skellytracker-eps install directml --field-test   # the opt-in; DirectML needs no download
+uv run skellytracker-eps install migraphx --field-test   # Linux: the pack
+uv run skellytracker-eps install amdgpu --field-test     # Windows: the Windows ML package
+```
+
+- The EP store keeps the opt-in. Without it, a request for the EP fails with exit code 3 and the
+  state `field_test`. No other EP runs in its place.
+- `status()` shows the EP with the state `field_test` and the `catalog_status` `field-test`.
+  `recommend()` never gives the EP, also after the opt-in.
+- The app offers DirectML for AMD GPUs only. You can opt in on each GPU, for example to test it.
+- For `amdgpu`, `install` asks one question. Then Windows downloads and installs the package of
+  the Windows ML catalog. `skellytracker-eps remove amdgpu` removes that package only when this
+  install added it. It never removes a package that was on the system before.
+
+## The EP store
+
+The store is the folder `eps` in the user data folder of skellytracker, for example
+`%LOCALAPPDATA%\skellytracker\eps` on Windows and `~/.local/share/skellytracker/eps` on Linux.
+`SKELLYTRACKER_EP_STORE` sets a different folder for the whole process. Each checkout and each
+application of the user share one store.
+
+- On Windows, a file path of a pack must have fewer than 240 characters. If `install` refuses the
+  store path, set `SKELLYTRACKER_EP_STORE` to a shorter folder.
+- `skellytracker-eps gc` deletes the packs that no environment needs.
+- `skellytracker-eps remove <pack_id>` deletes one pack.
+
+## An EP that fails on this system
+
+An EP that ended the application two times in a row is blocked on that GPU, so that it cannot crash each start.
+`skellytracker-eps status` shows the reason. After a driver update, allow it again:
+
+```sh
+uv run skellytracker-eps retry cuda
+```
+
+## Install with no network
+
+```sh
+uv run skellytracker-eps download cuda --platform win_amd64 --dest wheels   # on a host with a network
+uv run skellytracker-eps install cuda --from-dir wheels                     # on the target host
+```
+
+Use this procedure when a proxy or a firewall blocks the download. The platform tags are
+`win_amd64` and `manylinux_x86_64`. The sha256 of each wheel must agree with the EP catalog.
+
+The download uses the system proxy setting and the system trust store. A PAC file is not supported.
+`SSL_CERT_FILE` or `SSL_CERT_DIR` sets a different trust store. `skellytracker-eps doctor` shows the
+proxy, the trust store and if each index is reachable.
+
+## Select an EP
+
+No environment variable selects the EP or the device. The caller passes a concrete key.
+
+`import skellytracker` sets `ORT_DISABLE_TELEMETRY=1` when the variable is not set. This switches
+off the telemetry client that some ONNX Runtime builds contain. A value that you set stays. An
+application that imports `onnxruntime` before skellytracker must set the variable itself, before
+that import
+([ADR-BZ7X](decisions/entries/BZ7X-onnx-runtime-telemetry-switch-and-scan.md)).
+
+```python
+from skellytracker.core import eps
+
+choice = eps.recommend("performance")        # or "accuracy", which is `cpu` with fp32
+session, report = eps.build_session(
+    "model.onnx",
+    execution_provider=choice.chosen.ep_key,
+    ep_options=dict(choice.options),
+)
+print(report.used_ep, report.cpu_nodes, report.cpu_op_types)
+```
+
+- `recommend()` reads a table of hardware classes. It runs no benchmark. `choice.skipped` names each
+  faster EP that is not ready, with the reason.
+- `build_session()` never runs a session on an other EP than the requested EP. It raises
+  `EpUnavailableError` with the install command when the pack is not ready.
+- A node of a model can run on the CPU EP. `report.cpu_nodes` and `report.cpu_op_types` report it.
+- With no `device_key`, a session uses the GPU with the most VRAM. `eps.run_devices("cuda")` lists
+  the GPUs with their device keys. `directml` can use each GPU of the host.
+- The session takes the ONNX Runtime device of the GPU of `device_key`: the PCI ids, then the LUID
+  on Windows. For DirectML, the ONNX Runtime option `device_id` is the DXGI adapter index. On a host
+  with two GPUs, that index can name the other GPU.
+
+## EP options
+
+`ep_options` maps option names to string values. Each other option is refused.
+
+| EP | Allowed options |
+|---|---|
+| `cuda` | `prefer_nhwc` (`0`, `1`), `use_tf32` (`0`, `1`), `arena.max_mem` (positive bytes) |
+| `trt-rtx` | `enable_cuda_graph` (`0`, `1`) |
+| `coreml` | `MLComputeUnits` (`ALL`, `CPUAndGPU`, `CPUAndNeuralEngine`, `CPUOnly`) |
+| `directml` | none |
+| `cpu` | none |
+
+`device_id` is refused for each EP. Use `device_key`.
+
+## Exit codes of `skellytracker-eps`
+
+| Code | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|
+| Meaning | ok | failure | usage, refused key or option | EP not available | session not created | GPU memory exhausted | cancelled |

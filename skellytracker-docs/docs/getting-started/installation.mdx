@@ -9,8 +9,10 @@ import { AiGeneratedBanner } from '@freemocap/skellydocs';
 
 # Installation
 
-The base package includes the OpenCV-based trackers (Aruco, Charuco) with no
-extras needed:
+skellytracker needs Python 3.13.18. It supports Windows on x86_64, Linux on x86_64 and macOS on
+Apple Silicon (arm64). macOS on Intel (x86_64) is not supported.
+
+The base package includes ONNX Runtime 1.30 for the CPU and the OpenCV trackers (ArUco, ChArUco):
 
 ```bash
 pip install skellytracker
@@ -19,56 +21,24 @@ pip install skellytracker
 uv add skellytracker
 ```
 
-## Choose a hardware backend
+Add an extra to enable more trackers:
 
-Add extras to enable the neural-network tracker backends. Pick the bundle that
-matches your hardware:
-
-| Extra | Hardware | What's included |
-|---|---|---|
-| `recommended-cpu` | Any platform (CPU / Apple Silicon) | MediaPipe + RTMPose + YOLOX on CPU; enables CoreML EP on macOS |
-| `recommended-cuda` | NVIDIA GPU (Linux / Windows) | MediaPipe + RTMPose + YOLOX with TensorRT (best performance) |
-| `all-cpu` | Same as `recommended-cpu` | — |
-| `all-cuda` | NVIDIA GPU, CUDA 12 only | MediaPipe + RTMPose + YOLOX via CUDA EP (no TensorRT) |
-| `all-trt` | NVIDIA GPU, CUDA 12 + TensorRT | Same as `recommended-cuda` |
-| `all-directml` | Any GPU on Windows | MediaPipe + RTMPose + YOLOX via DirectML |
+| Extra | What it adds |
+|---|---|
+| `mediapipe` | The MediaPipe trackers (pose, hands, face) |
 
 ```bash
-# CPU / Mac
-pip install "skellytracker[recommended-cpu]"
-uv add "skellytracker[recommended-cpu]"
-
-# NVIDIA GPU
-pip install "skellytracker[recommended-cuda]"
-uv add "skellytracker[recommended-cuda]"
-
-# Windows with non-NVIDIA GPU
-pip install "skellytracker[all-directml]"
-uv add "skellytracker[all-directml]"
-```
-
-## Granular extras
-
-You can also mix extras for more granular control:
-
-```bash
-# RTMPose + YOLOX only (no MediaPipe), CUDA backend
-pip install "skellytracker[onnx,onnx-cuda]"
-uv add "skellytracker[onnx,onnx-cuda]"
-
-# MediaPipe only
 pip install "skellytracker[mediapipe]"
 uv add "skellytracker[mediapipe]"
 ```
 
-Available granular extras: `mediapipe`, `onnx`, `onnx-cpu`, `onnx-cuda`,
-`onnx-trt`, `onnx-directml`.
-
-:::note
-The `onnx-*` backend extras are **mutually exclusive** — install exactly one.
-:::
+The ONNX trackers run on the CPU. On macOS, they can also run on CoreML. A plain install gives the
+CPU core of ONNX Runtime. A GPU EP for an NVIDIA GPU is a plugin EP pack:
+`skellytracker-eps install` puts it in the EP store of the user. On Windows, the DirectML EP is a
+part of ONNX Runtime. It is in a field test and needs an opt-in. The AMD GPU EPs (`migraphx` and
+`amdgpu`) are in a field test too. The [GPU Setup](../guides/gpu-setup.mdx) page gives the procedure.
 
 ## Next steps
 
 - [Quick Start](./quick-start.mdx) — run your first inference on an image
-- [GPU Setup](../guides/gpu-setup.mdx) — configure CUDA, TensorRT, or DirectML for the ONNX backends
+- [GPU Setup](../guides/gpu-setup.mdx) — install a GPU execution provider

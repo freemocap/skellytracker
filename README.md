@@ -4,7 +4,10 @@ The tracking backend for freemocap. Collects different pose estimation tools beh
 
 ## Installation
 
-The base package includes OpenCV-based trackers (Aruco, Charuco) with no extras needed:
+skellytracker needs Python 3.13.18. It supports Windows on x86_64, Linux on x86_64 and macOS on
+Apple Silicon (arm64). macOS on Intel (x86_64) is not supported.
+
+The base package includes ONNX Runtime 1.30 for the CPU and the OpenCV trackers (ArUco, ChArUco):
 
 ```bash
 pip install skellytracker
@@ -13,74 +16,47 @@ pip install skellytracker
 uv add skellytracker
 ```
 
-Add extras to enable additional tracker backends. Pick the bundle that matches your hardware:
+Add an extra to enable more trackers:
 
-| Extra | Hardware | What's included |
-|---|---|---|
-| `recommended-cpu` | Windows/Linux CPU or Apple Silicon | MediaPipe + RTMPose + YOLOX on CPU; enables CoreML EP on macOS |
-| `recommended-cuda` | NVIDIA GPU (Linux / Windows) | MediaPipe + RTMPose + YOLOX with TensorRT (best performance) |
-| `all-cpu` | Same as `recommended-cpu` | — |
-| `all-cuda` | NVIDIA GPU, CUDA 12 only | MediaPipe + RTMPose + YOLOX via CUDA EP (no TensorRT) |
-| `all-trt` | NVIDIA GPU, CUDA 12 + TensorRT | Same as `recommended-cuda` |
-| `all-directml` | Any GPU on Windows | MediaPipe + RTMPose + YOLOX via DirectML |
-
-The execution providers in this table apply to ONNX models such as RTMPose and
-YOLOX. The current MediaPipe Tasks integration explicitly uses CPU, including
-when installed with a GPU bundle. Its session reports CPU; requesting native
-MediaPipe GPU execution with `disable_gpu=False` raises an unsupported-execution
-error rather than silently using CPU.
-
-TensorRT sessions prepare a batch profile from one image through the configured
-`batch_size` during startup. When a person leaves some camera views, inference
-can process the remaining crops without compiling another engine. Empty crops
-are skipped. The initial engine build can take several minutes; subsequent
-sessions reuse engines cached separately for each configured batch maximum.
-Explicit profiles prevent the engine rebuilds that otherwise occur when inputs
-leave the cached shape range. [@ortTensorRTProfiles]
+| Extra | What it adds |
+|---|---|
+| `mediapipe` | The MediaPipe trackers (pose, hands, face) |
 
 ```bash
-# CPU / Mac
-pip install "skellytracker[recommended-cpu]"
-uv add "skellytracker[recommended-cpu]"
-
-# NVIDIA GPU
-pip install "skellytracker[recommended-cuda]"
-uv add "skellytracker[recommended-cuda]"
-
-# Windows with non-NVIDIA GPU
-pip install "skellytracker[all-directml]"
-uv add "skellytracker[all-directml]"
-```
-
-You can also mix extras for more granular control:
-
-```bash
-# RTMPose + YOLOX only (no MediaPipe), CUDA backend
-pip install "skellytracker[onnx,onnx-cuda]"
-uv add "skellytracker[onnx,onnx-cuda]"
-
-# MediaPipe only
 pip install "skellytracker[mediapipe]"
 uv add "skellytracker[mediapipe]"
 ```
 
-Available granular extras: `mediapipe`, `onnx`, `onnx-cpu`, `onnx-cuda`, `onnx-trt`, `onnx-directml`.
+The ONNX trackers run on the CPU. On macOS, they can also run on CoreML. A plain install gives the
+CPU core of ONNX Runtime. A GPU EP for an NVIDIA GPU is a plugin EP pack:
+`skellytracker-eps install` puts it in the EP store of the user. On Windows, the DirectML EP is a
+part of ONNX Runtime. It is in a field test and needs an opt-in. The AMD GPU EPs (`migraphx` and
+`amdgpu`) are in a field test too. The [GPU setup guide](GPU_SETUP_GUIDE.md) gives the procedure.
 
-> **Note:** `onnx-*` backend extras are mutually exclusive — install exactly one.
+## Pipelines and the `Tracker`
+
+There are two ways to track, and both stay available:
+
+- **Pipelines** (`skellytracker.core.pipelines`) run on the CPU, on CoreML or on a GPU EP pack. A pipeline file
+  names its models, and each model has a sidecar file that describes its input and output.
+- **`Tracker`** (`skellytracker.core`) is the older API. Its `cuda` choice runs on the `cuda` pack.
+
+```python
+import cv2
+from skellytracker.core.pipelines import Frame, load_pipeline, start_pipeline
+
+config = load_pipeline("mediapipe-holistic-tasks@skellytracker")
+with start_pipeline(config, camera_ids=["cam0"], running_mode="image") as run:
+    result = run.process(Frame(cv2.imread("image.jpg"), frame_index=0))
+print(result["holistic"].xy.shape)
+```
+
+`skellytracker --pipeline <key>` runs a pipeline on a webcam. The pipelines with ONNX models need a download first:
+`plan_pipeline_download(key)` shows the files and their size, and `download_models(plan)` gets them.
 
 ## Quick start
 
-### RTMPose on Intel macOS
-
-For YOLOX and RTMPose on an Intel Mac, install the ONNX-only extras with
-`pip install ".[onnx,onnx-cpu]"` from the checkout. The Intel macOS CPU
-extra selects ONNX Runtime 1.23.2. MediaPipe Tasks wheels are unavailable
-on Intel macOS, so the MediaPipe extra supplies no backend there. Select the
-CPU provider explicitly:
-
-```bash
-python -m skellytracker.core.detectors.keypoint_detectors.rtmpose.run_demo --provider cpu --camera 0
-```
+### RTMPose redetection
 
 The demo checks for a person every 100 processed frames and once immediately
 after losing a tracked pose. If the search finds an empty view, the periodic
@@ -215,7 +191,7 @@ KEYPOINT_DETECTOR_REGISTRY["my_detector"] = MyDetector
 Pull requests are welcome! We use [Github Flow](https://docs.github.com/en/get-started/quickstart/github-flow).
 
 1. Fork the repo and create your branch from `main`.
-2. Install with dev dependencies: `uv sync --extra recommended-cpu`
+2. Install with dev dependencies: `uv sync --all-extras`
 3. If you've added a tracker, add tests under `skellytracker/tests/`.
 4. Ensure the test suite passes: `pytest skellytracker/tests/` (or `pytest -m 'not video'` to skip slow video tests).
 5. Lint: `ruff check skellytracker/`
