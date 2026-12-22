@@ -205,7 +205,7 @@ def test_each_error_class_has_its_exit_code_and_one_stderr_line(monkeypatch, cap
 
 def test_install_with_progress_events(fake_pack, server, monkeypatch, capsys):  # noqa: F811
     lock_urls_to(server, monkeypatch)
-    monkeypatch.setattr(installer, "_verify", lambda key, progress: None)
+    monkeypatch.setattr(installer, "_verify", lambda key, progress, cancel: None)
     assert cli.main(["install", "cuda", "--yes", "--progress", "jsonl"]) == 0
     events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert events[0]["event"] == "plan" and events[0]["keys"] == ["cuda"] and events[-1] == {
@@ -226,7 +226,7 @@ def test_install_with_no_answer_at_the_prompt_asks_for_yes(fake_pack, server, mo
 
 def test_install_failure_exits_1_and_cancel_exits_6(fake_pack, server, monkeypatch, tmp_path, capsys):  # noqa: F811
     lock_urls_to(server, monkeypatch)
-    monkeypatch.setattr(installer, "_verify", lambda key, progress: "the EP lists no device")
+    monkeypatch.setattr(installer, "_verify", lambda key, progress, cancel: "the EP lists no device")
     assert cli.main(["install", "cuda", "--yes"]) == errors.EXIT_FAILURE
     assert "verify-failed" in capsys.readouterr().out
     cancel_file = tmp_path / "cancel"

@@ -342,6 +342,28 @@ def test_cancel_and_core_mismatch(fake_pack, monkeypatch):
     assert "uv sync" in plan.warnings[-1] and installer.install(plan, verify=False).failed[0][1] == "core-mismatch"
 
 
+@pytest.mark.parametrize("phase", ["unpack", "verify"])
+def test_a_cancel_after_the_download_leaves_no_pack(fake_pack, ep_store, monkeypatch, phase):
+    from skellytracker.core.eps import verification
+    cancel, events = threading.Event(), []
+
+    def run_child(job, *, cancel=None, timeout=None):
+        stopped = cancel is not None and cancel.is_set()
+        return {"level": job["level"], "ok": not stopped, "reason_code": "cancelled" if stopped else None}
+
+    def progress(event):
+        events.append(event.phase)
+        if event.phase == phase and (phase == "verify" or event.bytes_done == 1):  # 1 is the last wheel
+            cancel.set()
+
+    monkeypatch.setattr(verification, "probe_host", lambda: host(gpu()))
+    monkeypatch.setattr(verification, "run_child", run_child)
+    result = installer.install(fake_pack(), progress=progress, cancel=cancel)
+    assert (result.ok, result.failed, result.cancelled) == ((), (), ("cuda",)) and events[-1] == phase
+    assert not (ep_store / "cuda-cu13" / "0.2.0").exists() and not list((ep_store / ".staging").glob("*"))
+    assert installer.install(fake_pack()).ok == ("cuda",)
+
+
 def test_plan_selections(fake_pack, monkeypatch):
     assert installer.plan_install("cpu-only") == InstallPlan()
     assert [pack.ep_key for pack in installer.plan_install("all-compatible").packs] == ["trt-rtx", "cuda"]

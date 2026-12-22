@@ -141,10 +141,11 @@ def plan_install(selection: str | Sequence[str], index_url: str | None = None, *
                        tuple(windows_ml_keys))
 
 
-def _unpack(wheel: Path, filename: str, staging: Path, files: list, excludes: Sequence[str] = ()) -> None:
+def _unpack(wheel: Path, filename: str, staging: Path, files: list, excludes: Sequence[str] = (), cancel=None) -> None:
     """Unpack a wheel into `staging`, and copy its licence and notice files to `licenses/`. A member that leaves the folder is refused.
 
     `excludes` are the patterns of `unpack_excludes` of the pack row: a member whose path matches one is not written.
+    A set `cancel` raises `CancelledError` between two chunks: one library can be most of the pack.
     """
     with zipfile.ZipFile(wheel) as archive:
         for info in archive.infolist():
@@ -160,6 +161,8 @@ def _unpack(wheel: Path, filename: str, staging: Path, files: list, excludes: Se
             targets[0].parent.mkdir(parents=True, exist_ok=True)
             with archive.open(info) as source, open(targets[0], "wb") as out:
                 for chunk in iter(lambda: source.read(1 << 20), b""):
+                    if cancel is not None and cancel.is_set():
+                        raise _download.CancelledError(filename)
                     digest.update(chunk)
                     out.write(chunk)
             for target in targets[1:]:
@@ -168,10 +171,11 @@ def _unpack(wheel: Path, filename: str, staging: Path, files: list, excludes: Se
             files += [[target.relative_to(staging).as_posix(), info.file_size, digest.hexdigest()] for target in targets]
 
 
-def _install_pack(catalog: EpCatalog, planned: PlannedPack, progress, cancel, from_dir: Path | None) -> None:
+def _install_pack(catalog: EpCatalog, planned: PlannedPack, progress, cancel, from_dir: Path | None) -> bool:
+    """Put the pack in the store. False when it was there before."""
     root, final = store.store_root(), store.pack_dir(planned.pack_id, planned.version)
     if (final / "pack.json").exists():
-        return  # a pack folder does not change after its install
+        return False  # a pack folder does not change after its install
     lock = catalog.pack_lock(planned.pack_id) or {}
     done = 0
     wheels = []
@@ -204,11 +208,9 @@ def _install_pack(catalog: EpCatalog, planned: PlannedPack, progress, cancel, fr
     try:
         files: list = []
         for position, path in enumerate(wheels):
-            if cancel is not None and cancel.is_set():
-                raise _download.CancelledError(planned.pack_id)
             if progress is not None:
                 progress(InstallProgress(planned.ep_key, "unpack", position, len(wheels)))
-            _unpack(path, planned.wheels[position].filename, staging, files, catalog.pack_by_id(planned.pack_id)[1].get("unpack_excludes", ()))
+            _unpack(path, planned.wheels[position].filename, staging, files, catalog.pack_by_id(planned.pack_id)[1].get("unpack_excludes", ()), cancel)
         _, pack = catalog.pack_by_id(planned.pack_id)
         store.write_json(staging / "pack.json", {
             "format": 1, "source": "wheel", "pack_id": planned.pack_id, "ep_key": planned.ep_key, "ep_name": pack.get("ep_name"),
@@ -224,21 +226,24 @@ def _install_pack(catalog: EpCatalog, planned: PlannedPack, progress, cancel, fr
     if from_dir is None:
         for path in wheels:
             path.unlink(missing_ok=True)
+    return True
 
 
-def _verify(key: str, progress) -> str | None:
-    """The reason when the verification of a new pack fails; `None` for a pass or for a test pack."""
+def _verify(key: str, progress, cancel) -> str | None:
+    """The reason when the verification of a new pack fails; `None` for a pass or for a test pack. A cancel raises `CancelledError`."""
     from skellytracker.core.eps import verification
     from skellytracker.core.errors import EpRequestError, EpUnavailableError
 
     if progress is not None:
         progress(InstallProgress(key, "verify"))
     try:
-        (verdict,) = verification.verify([key])
+        (verdict,) = verification.verify([key], cancel=cancel)
     except EpRequestError:
         return None  # a test pack of a reserved key: selftest() checks it
     except EpUnavailableError as error:
         return str(error)
+    if verdict.reason_code == "cancelled":
+        raise _download.CancelledError(key)
     return None if verdict.ok else verdict.reason
 
 
@@ -247,7 +252,8 @@ def install(plan: InstallPlan, *, progress: Callable[[InstallProgress], None] | 
     """Install each pack of a plan into the EP store. It does not raise for a pack that fails.
 
     After the install of a pack, `verify` runs the verification levels L2 and L3 in a child process.
-    A pack that fails the verification stays in the store, with the error code `verify-failed`.
+    A pack that fails the verification stays in the store, with the error code `verify-failed`. After a cancel,
+    also during the verification, the store does not keep the new pack.
 
     `from_dir` installs from a folder that holds the wheels of the lock, with no network. The sha256
     of each wheel must be the sha256 of the lock. `InstallResult.failed` holds `(key, error code,
@@ -279,15 +285,19 @@ def install(plan: InstallPlan, *, progress: Callable[[InstallProgress], None] | 
         elif cancelled or (cancel is not None and cancel.is_set()):
             cancelled.append(key)
         else:
+            new = False
             try:
                 with store.store_lock():
-                    _install_pack(catalog, planned, progress, cancel, from_dir)
-                reason = _verify(key, progress) if verify else None
+                    new = _install_pack(catalog, planned, progress, cancel, from_dir)
+                reason = _verify(key, progress, cancel) if verify else None
                 if reason is None:
                     ok.append(key)
                 else:
                     failed.append((key, "verify-failed", reason))
             except _download.CancelledError:
+                if new:
+                    with store.store_lock():
+                        _trash(store.pack_dir(planned.pack_id, planned.version), [])
                 cancelled.append(key)
             except _download.DownloadError as error:
                 failed.append((key, error.code, str(error)))
