@@ -82,7 +82,7 @@ def test_v_pipeline_file_1_schema_version_must_be_a_semver_string(version: Any) 
 
 
 def test_v_pipeline_file_1_schema_version_must_be_a_version_of_the_changelog() -> None:
-    assert IMPLEMENTED_VERSIONS == ("2.0.0", "2.0.0-alpha.1")
+    assert IMPLEMENTED_VERSIONS == ("2.0.0", "2.0.0-alpha.1", "2.0.0-alpha.2")
     for version in IMPLEMENTED_VERSIONS:
         assert load_pipeline(changed(schema_version=version)).schema_version == version
     with pytest.raises(ValueError, match="V-pipeline.file-1: .*'2.0.1'"):

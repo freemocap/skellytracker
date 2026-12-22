@@ -77,6 +77,8 @@ class PipelineEntry:
     warnings: tuple[PipelineWarning, ...] = ()
     source: str = sources.BUILTIN_SOURCE
     """The name of the model source that holds the file: `skellytracker` (the package), `user` (the user root) or a name of `list_model_sources`."""
+    name: str = ""
+    """The name of the pipeline for people. It is empty when the file gives none."""
     channel: str = "builtin"
     """`builtin`, `prod`, `experimental` or `user`: the kind of the source."""
     needs_execution_provider: bool | None = None
@@ -114,7 +116,7 @@ def _read(path: Path, is_package_root: bool, user_root: Path) -> PipelineEntry |
             resolved = resolve(load_pipeline_file(path), user_root)
         except (ValueError, OSError) as exc:  # a `pydantic.ValidationError` is a `ValueError`
             reason = " ".join(str(exc).split())
-    entry = PipelineEntry(f"{top['pipeline_id']}@{source_name}", version, path, _text(top.get("description"), ""), reason is None, reason)
+    entry = PipelineEntry(f"{top['pipeline_id']}@{source_name}", version, path, _text(top.get("description"), ""), reason is None, reason, name=_text(top.get("name"), ""))
     if reason is None and _version_order(entry)[0] == 0:
         return replace(entry, available=False, unavailable_reason=f"source.version {version!r} is not a PEP 440 version")
     if resolved is not None:

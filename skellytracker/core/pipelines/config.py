@@ -829,6 +829,7 @@ class PipelineConfig(Strict):
 
     schema_version: str = Field(description="The pipeline spec version, in SemVer, in quotes.", pattern=SEMVER)
     pipeline_id: str = Field(description="The id of the pipeline. The file name is `<pipeline_id>.pipeline.yaml`.", pattern=NAME)
+    name: str = Field("", description="The name of the pipeline for people, on one line. A host shows `pipeline_id` when it is empty.", pattern=r"^[^\r\n]*$")
     source: Source = Field(description="The source of the file, as the sidecar `source`: `{name, version}`.")
     description: str = Field("", description="Text for people about the pipeline. It can have more than one line.")
     nodes: list[NodeConfig] = Field(description="The nodes, in any order.", min_length=1)

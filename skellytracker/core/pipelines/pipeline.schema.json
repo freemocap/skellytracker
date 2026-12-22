@@ -1650,6 +1650,13 @@
       "$ref": "#/$defs/Instrumentation",
       "description": "Timing spans and taps."
     },
+    "name": {
+      "default": "",
+      "description": "The name of the pipeline for people, on one line. A host shows `pipeline_id` when it is empty.",
+      "pattern": "^[^\\r\\n]*$",
+      "title": "Name",
+      "type": "string"
+    },
     "nodes": {
       "description": "The nodes, in any order.",
       "items": {

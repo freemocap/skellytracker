@@ -1,5 +1,6 @@
-schema_version: "2.0.0-alpha.1"
+schema_version: "2.0.0-alpha.2"
 pipeline_id: mediapipe-hands-tasks
+name: MediaPipe Hands
 source: {name: skellytracker, version: "2.0.0"}
 description: |-
   Hands only. One MediaPipe Hand Landmarker on the full frame of each camera, for up to 4 hands.

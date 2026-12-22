@@ -37,7 +37,7 @@ from skellytracker.core.pipelines.config import PipelineConfig
 from skellytracker.core.pipelines.values import PortInfo
 from skellytracker.core.pipelines.warnings import PipelineWarning
 
-IMPLEMENTED_VERSIONS: tuple[str, ...] = ("2.0.0", "2.0.0-alpha.1")
+IMPLEMENTED_VERSIONS: tuple[str, ...] = ("2.0.0", "2.0.0-alpha.1", "2.0.0-alpha.2")
 """The `schema_version` values of a pipeline file that this release loads.
 
 They are the version headings and the pre-release lines of `tracker-pipelines/changelog.md`. A doc

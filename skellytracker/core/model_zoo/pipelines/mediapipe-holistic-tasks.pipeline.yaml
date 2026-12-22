@@ -1,5 +1,6 @@
-schema_version: "2.0.0-alpha.1"
+schema_version: "2.0.0-alpha.2"
 pipeline_id: mediapipe-holistic-tasks
+name: MediaPipe Holistic
 source: {name: skellytracker, version: "2.0.0"}
 description: |-
   MediaPipe Holistic, one Tasks landmarker on the full frame.

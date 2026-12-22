@@ -40,13 +40,13 @@ def version(value: str, name: str = "demo-source") -> dict[str, Any]:
 
 
 def test_the_catalog_finds_the_files_of_the_package_root_and_of_the_user_root(package: Path, user: Path) -> None:
-    built_in = write(package, changed(pipeline_id="built-in", source={"name": "skellytracker", "version": "2.0.0"}, description="A text."), "built-in.pipeline.yaml")
+    built_in = write(package, changed(pipeline_id="built-in", source={"name": "skellytracker", "version": "2.0.0"}, description="A text.", name="A name"), "built-in.pipeline.yaml")
     mine = write(user / "pipelines", BASE)
     write(user / "pipelines" / "deeper", changed(pipeline_id="deep"), "deep.pipeline.yaml")  # not directly in the root
     write(user / "pipelines", changed(pipeline_id="plain"), "plain.yaml")  # not `*.pipeline.yaml`
     write(user / "detectors", changed(pipeline_id="other"), "other.pipeline.yaml")  # not in `pipelines/`
     assert list_pipelines(user) == [
-        PipelineEntry("built-in@skellytracker", "2.0.0", built_in, "A text.", True, needs_execution_provider=False),
+        PipelineEntry("built-in@skellytracker", "2.0.0", built_in, "A text.", True, needs_execution_provider=False, name="A name"),
         PipelineEntry(KEY, "1.0.0", mine, "", True, needs_execution_provider=False, source="user", channel="user"),
     ]
     assert get_pipeline(f"{KEY}==1.0.0", user).path == mine

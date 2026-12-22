@@ -1,5 +1,6 @@
-schema_version: "2.0.0-alpha.1"
+schema_version: "2.0.0-alpha.2"
 pipeline_id: yolox-rtmw-wholebody-high-res
+name: YOLOX+RTMW High-res
 source: {name: skellytracker, version: "2.0.0"}
 description: |-
   YOLOX person detector, then high-resolution RTMW whole-body keypoints (133 points) for one person.
