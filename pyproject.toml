@@ -204,6 +204,10 @@ extend-select = ["B", "S", "C4", "ISC", "PERF"]
 [tool.ruff.lint.per-file-ignores]
 "*/tests/*" = ["S101"]
 
+[project.entry-points.pyinstaller40]
+hook-dirs = "skellytracker._pyinstaller:get_hook_dirs"
+tests = "skellytracker._pyinstaller:get_PyInstaller_tests"
+
 [project.scripts]
 skellytracker = "skellytracker.__main__:cli_main"
 skellytracker_blendshapes = "skellytracker.scripts.blendshapes_to_csv:main"
@@ -252,6 +256,7 @@ addopts = "--capture=sys"
 markers = [
     "video: tests that run inference over real video frames (slow, requires test recording)",
     "ep_pack: tests that download and register an EP pack (the ep_pack CI job)",
+    "pyinstaller: tests that freeze an app with PyInstaller (slow)",
 ]
 
 [tool.poe.tasks]
