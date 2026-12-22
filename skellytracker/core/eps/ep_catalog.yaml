@@ -149,9 +149,9 @@ eps:
     kind: builtin
     gpu: true
     selects_gpu: true
-    display_name: DirectML
+    display_name: DirectML (AMD, Intel)
     short_name: DirectML
-    description: "Runs on DirectX 12 GPUs on Windows, is a part of skellytracker and needs no download. It is in a field test."
+    description: "Runs on AMD and Intel GPUs on Windows with DirectX 12, and needs no download. It is in a field test."
     ep_name: DmlExecutionProvider
     platforms: [win_amd64]
     precision_order: [fp16, fp32]
