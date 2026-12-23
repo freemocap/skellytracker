@@ -11,7 +11,7 @@ import pytest
 
 from skellytracker.core.detectors import catalog
 from skellytracker.core.detectors.catalog import get_detector, load_detector_sidecar
-from skellytracker.core.detectors.generic import create_detector
+from skellytracker.core.detectors.generic import create_onnx_detector
 from skellytracker.core.model_spec import artifacts
 from skellytracker.core.model_spec.landmark_schemas import PACKAGE_SIDECAR_ROOT
 
@@ -32,7 +32,7 @@ def detector_or_skip(key: str, user_root: Path):
     entry = get_detector(key, user_root)
     if not entry.artifacts[0].downloaded:
         pytest.skip(f"the ONNX file {entry.artifacts[0].filename} is not in core/model_zoo/")
-    return create_detector(key, execution_provider="cpu", user_root=user_root)
+    return create_onnx_detector(key, execution_provider="cpu", user_root=user_root)
 
 
 @pytest.mark.parametrize("key", [YOLOX, RTMW])

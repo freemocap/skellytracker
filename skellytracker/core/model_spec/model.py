@@ -1,12 +1,12 @@
 """The typed model of a sidecar at spec version 2.0.0.
 
-`load_sidecar` builds a `SidecarModel` from a resolved sidecar that passed `check_sidecar`. The
+`load_sidecar` builds a `SidecarSpec` from a resolved sidecar that passed `check_sidecar`. The
 model has one reading of a sidecar: the current text of the spec. It has no key that the spec does
 not define, and it refuses each other key. A field that the sidecar omits has the default of the
 spec, when the spec gives one. If not, it is `None`.
 
 The host reads `input.shape`, `input.resize.target_size`, `onnx` and `score_map` of a size from
-the size entry (`SidecarModel.sizes`), and each other field from the top level. There is no merge.
+the size entry (`SidecarSpec.sizes`), and each other field from the top level. There is no merge.
 """
 from __future__ import annotations
 
@@ -344,7 +344,7 @@ class SizeSpec(SpecModel):
         return self.onnx.precision_artifacts[precision]
 
 
-class SidecarModel(SpecModel):
+class SidecarSpec(SpecModel):
     """A valid sidecar. `sizes` keeps the order of the file: the first size is the default.
 
     Implements: common.identity

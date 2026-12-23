@@ -68,7 +68,7 @@ class ModelSourceError(ValueError):
 
 
 @dataclass(frozen=True)
-class ModelSource:
+class ModelSourceEntry:
     """One model source. Exactly one of `folder` and `repository` is given.
 
     `revision` is the pinned commit of a repository, or None. `root` is the local folder that the
@@ -108,7 +108,7 @@ def _rows(path: Path) -> dict[str, dict[str, Any]]:
     return rows
 
 
-def _source(name: str, row: dict[str, Any], channel: str, beside: Path) -> ModelSource:
+def _source(name: str, row: dict[str, Any], channel: str, beside: Path) -> ModelSourceEntry:
     folder, repository, revision = row.get("folder"), row.get("repository"), row.get("revision")
     if not _NAME.fullmatch(name):
         raise ModelSourceError(f"the source name {name!r} must be lower-case letters, digits and `-`")
@@ -129,13 +129,13 @@ def _source(name: str, row: dict[str, Any], channel: str, beside: Path) -> Model
             commit, fetched_at = str(state["commit"]), str(state["fetched_at"])
         except (OSError, ValueError, KeyError, TypeError):
             commit = fetched_at = None  # not fetched
-        return ModelSource(name, channel, root, None, repository, revision, commit, fetched_at)
+        return ModelSourceEntry(name, channel, root, None, repository, revision, commit, fetched_at)
     if not isinstance(folder, str) or not Path(folder).is_absolute() or revision is not None:
         raise ModelSourceError(f"the folder of the source {name!r} must be an absolute path, with no `revision`; it is {folder!r}")
-    return ModelSource(name, channel, lexical_path(folder), lexical_path(folder))
+    return ModelSourceEntry(name, channel, lexical_path(folder), lexical_path(folder))
 
 
-def list_model_sources(user_root: Path | str | None = None) -> list[ModelSource]:
+def list_model_sources(user_root: Path | str | None = None) -> list[ModelSourceEntry]:
     """Return the sources of the project, then the sources of the user in the order of their file.
 
     `user_root` is the user root, as for `list_detectors`. Raise `ModelSourceError` when a file is
@@ -161,7 +161,7 @@ def _write(beside: Path, rows: dict[str, dict[str, Any]]) -> None:
 
 def add_model_source(
     name: str, *, folder: Path | str | None = None, repository: str | None = None, user_root: Path | str | None = None
-) -> ModelSource:
+) -> ModelSourceEntry:
     """Add a source of the user to `sources.yaml` and return it. Give a local folder or a Hugging Face repository.
 
     Raise `ModelSourceError` for a name that a source has, for a reserved name, for a folder that
@@ -189,4 +189,4 @@ def remove_model_source(name: str, user_root: Path | str | None = None) -> None:
     _write(beside, rows)
 
 
-__all__ = ["ModelSource", "ModelSourceError", "add_model_source", "list_model_sources", "remove_model_source"]
+__all__ = ["ModelSourceEntry", "ModelSourceError", "add_model_source", "list_model_sources", "remove_model_source"]

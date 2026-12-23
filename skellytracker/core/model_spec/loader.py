@@ -3,7 +3,7 @@
     resolve_sidecar_composition(path, sidecar_root)   # bytes, $ref and hashes -> one tree
       -> check_schema_version()                       # a version that this release implements
       -> check_sidecar()                              # the V- rules of the spec
-      -> SidecarModel.model_validate()                # the typed model
+      -> SidecarSpec.model_validate()                # the typed model
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from skellytracker.core.model_spec.landmark_schemas import (
     LandmarkSchemaRegistry,
     load_landmark_schema_registry,
 )
-from skellytracker.core.model_spec.model import SidecarModel
+from skellytracker.core.model_spec.model import SidecarSpec
 from skellytracker.core.model_spec.resolution import (
     lexical_path,
     resolve_sidecar_composition,
@@ -48,7 +48,7 @@ def load_sidecar(
     user_root: Path | str | None = None,
     *,
     landmark_schemas: LandmarkSchemaRegistry | None = None,
-) -> SidecarModel:
+) -> SidecarSpec:
     """Load the sidecar at `path` and return its typed model.
 
     Implements: format.file_layout
@@ -87,7 +87,7 @@ def load_sidecar(
     if failures:
         raise SidecarValidationError(failures, file_path=path)
     try:
-        model = SidecarModel.model_validate(resolved)
+        model = SidecarSpec.model_validate(resolved)
     except ValidationError as exc:
         failures = [
             Failure(FIELD_TYPE, f"{'.'.join(map(str, error['loc']))}: {error['msg']}") for error in exc.errors()

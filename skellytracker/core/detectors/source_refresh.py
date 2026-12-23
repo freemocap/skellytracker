@@ -7,7 +7,7 @@ each `.yaml` file that the root of the source does not hold with the same conten
 their fragments and the pipeline files. It checks each file against the id of the list: the git
 blob id, or the SHA-256 of a file in LFS. It deletes a `.yaml` file of the root that the list no
 longer has, and the folders that are then empty. It downloads no ONNX file. It writes the commit, the time and the size of each `.onnx`
-file of the list (`files`, for the download plan) to `source.json` of the root: a repository source with no such file is "not fetched" (`ModelSource.commit` is None).
+file of the list (`files`, for the download plan) to `source.json` of the root: a repository source with no such file is "not fetched" (`ModelSourceEntry.commit` is None).
 
 An application calls it only after its user accepts the refresh. Nothing else in the package calls
 it. The addresses are https only, and the module uses the standard library only.
@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
 from skellytracker.core.detectors import sources
-from skellytracker.core.detectors.sources import ModelSource, ModelSourceError
+from skellytracker.core.detectors.sources import ModelSourceEntry, ModelSourceError
 from skellytracker.core.eps._download import DownloadError, https_opener
 
 MAX_FILE_BYTES = 1 << 20
@@ -128,7 +128,7 @@ def refresh_model_source(name: str, user_root: Path | str | None = None, *, get:
     found = {source.name: source for source in sources.list_model_sources(user_root)}
     if name not in found or found[name].repository is None:
         raise ModelSourceError(f"{name!r} is not a repository source; the repository sources are {sorted(n for n, s in found.items() if s.repository)}")
-    source: ModelSource = found[name]
+    source: ModelSourceEntry = found[name]
     head = json.loads(get(f"{sources.HUGGING_FACE}api/models/{source.repository}/revision/main")[0])
     commit = head.get("sha") if isinstance(head, dict) else None
     if not isinstance(commit, str) or not _HEX[40].fullmatch(commit):

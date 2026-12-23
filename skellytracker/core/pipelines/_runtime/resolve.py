@@ -42,7 +42,7 @@ from skellytracker.core.model_spec.landmark_schemas import (
 from skellytracker.core.model_spec.loader import is_in_examples
 from skellytracker.core.model_spec.model import (
     ObjectDecodeSpec,
-    SidecarModel,
+    SidecarSpec,
 )
 from skellytracker.core.model_spec.resolution import resolve_sidecar_composition
 from skellytracker.core.model_spec.rules import check_sidecar
@@ -85,7 +85,7 @@ class ResolvedModel:
     """
 
     entry: DetectorEntry
-    sidecar: SidecarModel
+    sidecar: SidecarSpec
     key: str
     version: str | None
     sidecar_sha256: str
@@ -213,7 +213,7 @@ class _Resolver:
             raise ValueError(f"{node.id}: the sidecar of {params.key!r} does not load: {found.reason}")
         if params.sidecar_sha256 is None:
             logger.info("%s: the sidecar file of %s has the SHA-256 %s; the node gives no sidecar_sha256", node.id, params.key, found.sha256)
-        sidecar: SidecarModel = found.model
+        sidecar: SidecarSpec = found.model
         if found.reason is not None:
             raise ValueError(f"{node.id}: this release does not run {params.key!r}: {found.reason}")
         if len(set(sidecar.role)) > 1:
@@ -266,7 +266,7 @@ class _Resolver:
             ))
         return ResolvedModel(entry, sidecar, found.key, found.version, found.sha256, params.size, kind, decode, precisions)
 
-    def decode(self, node: Any, found: Any, sidecar: SidecarModel) -> ObjectDecodeSpec | None:
+    def decode(self, node: Any, found: Any, sidecar: SidecarSpec) -> ObjectDecodeSpec | None:
         """Return `object.decode` of the sidecar with the changes of `object_decode` (V-node.onnx_model-3)."""
         changes, rule = node.params.object_decode, f"V-node.onnx_model-3: {node.id}: "
         if sidecar.object is None:

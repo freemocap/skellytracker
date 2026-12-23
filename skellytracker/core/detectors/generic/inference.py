@@ -11,7 +11,7 @@ import numpy as np
 
 from skellytracker.core.detectors.processing.pre.preprocess import BatchPreprocessor
 from skellytracker.core.eps.session import run_session
-from skellytracker.core.model_spec.model import SidecarModel
+from skellytracker.core.model_spec.model import SidecarSpec
 
 
 def session_batch(session: Any) -> int | None:
@@ -20,7 +20,7 @@ def session_batch(session: Any) -> int | None:
     return batch if isinstance(batch, int) and batch > 0 else None
 
 
-def run_batches(session: Any, sidecar: SidecarModel, tensors: Sequence[np.ndarray] | np.ndarray) -> dict[str, np.ndarray]:
+def run_batches(session: Any, sidecar: SidecarSpec, tensors: Sequence[np.ndarray] | np.ndarray) -> dict[str, np.ndarray]:
     """Run N input tensors, one for each image or crop. Return each output by name, with N rows.
 
     Implements: common.outputs
@@ -57,7 +57,7 @@ class GenericDetector:
     so its preprocess and its model run are one call at a time.
     """
 
-    sidecar: SidecarModel
+    sidecar: SidecarSpec
     size: str
     precision: str
     session: Any

@@ -34,7 +34,7 @@ from skellytracker.core.detectors.processing.pre.resize_interpolation import (
 from skellytracker.core.model_spec.model import (
     CustomNormalization,
     ResizeSpec,
-    SidecarModel,
+    SidecarSpec,
 )
 
 
@@ -140,7 +140,7 @@ def _bgr_border(pad_value: Any, color_format: str) -> tuple[float, ...]:
 
 def preprocess_image(
     image: np.ndarray,
-    sidecar: SidecarModel,
+    sidecar: SidecarSpec,
     size: str,
     precision: str,
     roi: Sequence[Any] | None = None,
@@ -175,7 +175,7 @@ class BatchPreprocessor:
     The object is not thread-safe.
     """
 
-    def __init__(self, sidecar: SidecarModel, size: str, precision: str) -> None:
+    def __init__(self, sidecar: SidecarSpec, size: str, precision: str) -> None:
         spec = sidecar.input
         if precision not in spec.dtype:
             raise ValueError(f"no precision {precision!r}; input.dtype has {list(spec.dtype)}")

@@ -27,7 +27,7 @@ from skellytracker.core.detectors.processing.pre.resize_interpolation import (
     border_values,
     to_compute_dtype,
 )
-from skellytracker.core.model_spec.model import ResizeSpec, SidecarModel
+from skellytracker.core.model_spec.model import ResizeSpec, SidecarSpec
 from skellytracker.tests.model_spec import sidecars
 
 
@@ -37,8 +37,8 @@ def frame(height: int = 48, width: int = 64) -> np.ndarray:
     return np.stack([rows * 3 % 256, columns * 2 % 256, (rows + columns) % 256], axis=-1).astype(np.uint8)
 
 
-def model(base: str, changes: dict[str, Any]) -> SidecarModel:
-    return SidecarModel.model_validate(sidecars.changed(sidecars.BASES[base](), changes))
+def model(base: str, changes: dict[str, Any]) -> SidecarSpec:
+    return SidecarSpec.model_validate(sidecars.changed(sidecars.BASES[base](), changes))
 
 
 # ---------------------------------------------------------------------------

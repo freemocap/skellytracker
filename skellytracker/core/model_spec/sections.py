@@ -1,10 +1,10 @@
 """The capability check of a sidecar: the sections of the sidecar spec that this release does not run."""
 from __future__ import annotations
 
-from skellytracker.core.model_spec.model import SidecarModel
+from skellytracker.core.model_spec.model import SidecarSpec
 
 
-def unimplemented_sections(model: SidecarModel) -> tuple[str, ...]:
+def unimplemented_sections(model: SidecarSpec) -> tuple[str, ...]:
     """Return the IDs of the spec sections that a sidecar uses and that have no processing module.
 
     Implements: format.versioning

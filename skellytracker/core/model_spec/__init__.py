@@ -16,7 +16,7 @@ from skellytracker.core.model_spec.landmark_schemas import (
     load_landmark_schema_registry,
 )
 from skellytracker.core.model_spec.loader import load_sidecar
-from skellytracker.core.model_spec.model import SidecarModel, SizeSpec
+from skellytracker.core.model_spec.model import SidecarSpec, SizeSpec
 from skellytracker.core.model_spec.resolution import resolve_sidecar_composition
 from skellytracker.core.model_spec.rules import check_sidecar
 from skellytracker.core.model_spec.versioning import IMPLEMENTED_SCHEMA_VERSIONS
@@ -27,10 +27,10 @@ __all__ = [
     "Failure",
     "LandmarkSchema",
     "SidecarError",
-    "SidecarModel",
     "SidecarParseError",
     "SidecarRefError",
     "SidecarSchemaVersionError",
+    "SidecarSpec",
     "SidecarValidationError",
     "SizeSpec",
     "check_sidecar",

@@ -17,7 +17,7 @@ from skellytracker.core.detectors.processing.pre.preprocess import (
     ResizeGeometry,
     preprocess_image,
 )
-from skellytracker.core.model_spec.model import SidecarModel
+from skellytracker.core.model_spec.model import SidecarSpec
 from skellytracker.tests.model_spec import sidecars
 
 CUSTOM = {"mode": "custom", "scale": 0.5, "mean": [10.0, 20.0, 30.0], "std": [40.0, 50.0, 60.0]}
@@ -36,7 +36,7 @@ def frames(*shapes: tuple[int, int], seed: int = 0) -> list[np.ndarray]:
 def sidecar_of(
     method: str, interpolation: str = "linear", compute: str = "uint8", normalization: Any = "none",
     color: str = "bgr", dtype: str = "float32", alt: bool = False,
-) -> SidecarModel:
+) -> SidecarSpec:
     """A test sidecar with a small target: 40 x 56 for letterbox, stretch and fit, 32 x 24 for affine_crop.
 
     `alt` takes the other value of each field of the method: an array pad, the centre pad,
@@ -58,10 +58,10 @@ def sidecar_of(
         elif method == "affine_crop":
             resize["crop_policy"] = {"expand_ratio": 1.0, "maintain_aspect_ratio": False, "pad_value": pad} if alt else {"pad_value": 7}
         changes["input.resize"] = resize
-    return SidecarModel.model_validate(sidecars.changed(base, changes))
+    return SidecarSpec.model_validate(sidecars.changed(base, changes))
 
 
-def reference(sidecar: SidecarModel, size: str, images: Sequence[np.ndarray], rois: Sequence[Any] | None = None) -> tuple[np.ndarray, list[ResizeGeometry]]:
+def reference(sidecar: SidecarSpec, size: str, images: Sequence[np.ndarray], rois: Sequence[Any] | None = None) -> tuple[np.ndarray, list[ResizeGeometry]]:
     prepared = [preprocess_image(image, sidecar, size, "fp32", None if rois is None else rois[index]) for index, image in enumerate(images)]
     return np.stack([tensor for tensor, _ in prepared]), [geometry for _, geometry in prepared]
 

@@ -7,7 +7,7 @@
 
 `create_detector` uses the `category` of the catalog entry:
 
-- `onnx`: it calls `skellytracker.core.detectors.generic.create_detector` with the same arguments,
+- `onnx`: it calls `skellytracker.core.detectors.generic.create_onnx_detector` with the same arguments,
   and it returns the same generic detector.
 - `calibration`: it makes the calibration detector with its options. The options are plain values.
   The result has `detect(image)` and `close()`. `detect` takes one BGR or grey `uint8` image and
@@ -61,10 +61,10 @@ def create_detector(key: str, **options: Any) -> Any:
     static = static_entries()
     if split_key(key)[0] not in {entry.key for entry in static}:
         from skellytracker.core.detectors.generic.session import (
-            create_detector as create_generic_detector,
+            create_onnx_detector,
         )
 
-        return create_generic_detector(key, **options)
+        return create_onnx_detector(key, **options)
     entry = select_entry(key, static)
     if not entry.available:
         raise DetectorUnavailableError(f"{entry.key} is unavailable: {entry.unavailable_reason}")

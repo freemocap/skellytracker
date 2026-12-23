@@ -22,7 +22,7 @@ from typing import Any
 
 from skellytracker.core.model_spec.errors import Failure
 from skellytracker.core.model_spec.landmark_schemas import LandmarkSchema
-from skellytracker.core.model_spec.model import SidecarModel
+from skellytracker.core.model_spec.model import SidecarSpec
 from skellytracker.core.model_spec.rules.common import (
     check_batching,
     check_identity,
@@ -97,7 +97,7 @@ def check_sidecar(
     """
     view = SidecarView(sidecar, relative_path, landmark_schemas, in_examples)
     check_nulls(view, view.sidecar, ())
-    view.only(view.sidecar, field_names(SidecarModel), "the sidecar")
+    view.only(view.sidecar, field_names(SidecarSpec), "the sidecar")
     if failure := check_schema_version(view.sidecar.get("schema_version")):
         view.failures.append(failure)
     check_identity(view)

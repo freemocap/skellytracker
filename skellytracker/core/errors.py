@@ -1,6 +1,7 @@
 """The errors of `core.eps` and of the pipeline runtime, and the exit-code table of the CLIs.
 
-The old `core/sessions/session_errors.py` is a different module. The old run code uses it.
+The old `core/sessions/session_errors.py` gives the session errors of this module, so one `except` works for
+the `Tracker` and for a pipeline run.
 """
 
 
@@ -42,7 +43,11 @@ class EpUnavailableError(RuntimeError):
         return (type(self), (self.message, self.hint), self.__dict__)
 
 
-class SessionCreationError(RuntimeError):
+class SkellytrackerSessionError(Exception):
+    """The base class of the session errors."""
+
+
+class SessionCreationError(SkellytrackerSessionError, RuntimeError):
     """The EP does not start, has no node, or is not the first provider. `report` is the failed `SessionReport`."""
 
     exit_code = EXIT_SESSION_NOT_CREATED
@@ -56,7 +61,11 @@ class SessionCreationError(RuntimeError):
         return (type(self), (self.message, self.report), self.__dict__)
 
 
-class VRAMExhaustionError(RuntimeError, MemoryError):
+class InferenceError(SkellytrackerSessionError):
+    """The base class of the errors of an inference call."""
+
+
+class VRAMExhaustionError(InferenceError, RuntimeError, MemoryError):
     """The GPU memory is exhausted at the build or the warm-up of a session, or during a call. It is also a `MemoryError`.
 
     `report` is the `SessionReport` of a build, or None for a call. A pipeline run that raises it

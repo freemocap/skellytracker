@@ -19,7 +19,7 @@ from skellytracker.core.detectors.catalog import (
 from skellytracker.core.detectors.generic import (
     GenericKeypointDetector,
     GenericObjectDetector,
-    create_detector,
+    create_onnx_detector,
     download,
     open_session,
     overlay_edges,
@@ -106,7 +106,7 @@ def frame(value: int, height: int = 32, width: int = 32) -> np.ndarray:
 def test_the_object_detector_runs_a_catalog_entry_on_a_batch_of_images(root: Path) -> None:
     put(root, object_sidecar(), object_model())
     assert get_detector(OBJECT_KEY, root).available
-    detector = create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+    detector = create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
     assert isinstance(detector, GenericObjectDetector) and detector.size == "n" and session_batch(detector.session) == 3
     # Four images through a batch-3 session: two groups, and zero tensors fill the second group.
     ones, twos, large, dark = detector.detect([frame(1), frame(2), frame(1, 64, 64), frame(0)])
@@ -122,7 +122,7 @@ def test_the_object_detector_runs_a_catalog_entry_on_a_batch_of_images(root: Pat
 def test_the_decode_fields_of_the_sidecar_and_the_caller_control_the_decode(root: Path) -> None:
     put(root, object_sidecar(), object_model())
     sidecar = load_detector_sidecar(OBJECT_KEY, root)
-    session = create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root).session
+    session = create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root).session
     (strict,) = GenericObjectDetector(sidecar, "n", "fp32", session).detect([frame(1)], min_score=0.8)
     np.testing.assert_allclose(strict.scores, [0.9], rtol=1e-6)
     no_nms = sidecar.object.decode.model_copy(update={"nms": sidecar.object.decode.nms.model_copy(update={"iou_threshold": 0.9})})
@@ -146,7 +146,7 @@ def test_a_top_k_sidecar_runs_from_the_catalog_with_each_class_axis(root: Path, 
     sidecar["object"]["decode"].update(score_activation="sigmoid", min_score=0.5)
     sidecar["sizes"] = {"n": _size("demo", "n", 32, 32, [[3, 3, 4], shape])}
     put(root, sidecar, tiny_model([3, 3, 32, 32], {"dets": BOXES, "labels": logits}))
-    detector = create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+    detector = create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
     (found,) = detector.detect([frame(1, 64, 64)])
     np.testing.assert_allclose(found.boxes, [[4, 4, 20, 20], [6, 6, 22, 22]])
     np.testing.assert_allclose(found.scores, 1 / (1 + np.exp([-2.0, -1])), rtol=1e-6)
@@ -156,7 +156,7 @@ def test_a_top_k_sidecar_runs_from_the_catalog_with_each_class_axis(root: Path, 
 @pytest.mark.parametrize("batch", [1, 2, 5])
 def test_the_batch_conversion_at_session_start_gives_a_session_at_the_batch_of_the_request(root: Path, batch: int) -> None:
     put(root, object_sidecar(), object_model())
-    detector = create_detector(OBJECT_KEY, execution_provider="cpu", batch=batch, user_root=root)
+    detector = create_onnx_detector(OBJECT_KEY, execution_provider="cpu", batch=batch, user_root=root)
     assert session_batch(detector.session) == batch
     results = detector.detect([frame(1), frame(2), frame(1)])
     np.testing.assert_allclose([result.scores[0] for result in results], [0.9, 1.8, 0.9], rtol=1e-6)
@@ -180,7 +180,7 @@ def test_the_session_report_names_the_execution_provider_and_the_artifact(root: 
 
 def test_the_keypoint_detector_runs_a_top_down_model_on_a_batch_of_crops(root: Path) -> None:
     put(root, keypoint_sidecar(), keypoint_model())
-    detector = create_detector(KEYPOINT_KEY, execution_provider="cpu", user_root=root)
+    detector = create_onnx_detector(KEYPOINT_KEY, execution_provider="cpu", user_root=root)
     assert isinstance(detector, GenericKeypointDetector) and detector.takes_crops
     assert (detector.point_names, detector.derived_names) == (["a", "b", "c"], ["mid"])
     image = np.random.default_rng(0).integers(0, 256, (120, 100, 3), dtype=np.uint8)
@@ -208,7 +208,7 @@ def test_the_keypoint_detector_runs_a_top_down_model_on_a_batch_of_crops(root: P
 def test_a_bottom_up_model_takes_the_full_image(root: Path) -> None:
     put(root, keypoint_sidecar(), keypoint_model())
     top_down = load_detector_sidecar(KEYPOINT_KEY, root)
-    session = create_detector(KEYPOINT_KEY, execution_provider="cpu", user_root=root).session
+    session = create_onnx_detector(KEYPOINT_KEY, execution_provider="cpu", user_root=root).session
     model = top_down.model_copy(update={
         "keypoint": top_down.keypoint.model_copy(update={"estimator_type": "bottom_up"}),
         "input": top_down.input.model_copy(update={"resize": ResizeSpec(method="stretch")}),
@@ -224,7 +224,7 @@ def test_a_bottom_up_model_takes_the_full_image(root: Path) -> None:
     sidecar["keypoint"]["estimator_type"] = "bottom_up"
     put(root, sidecar, keypoint_model())
     with pytest.raises(DetectorUnavailableError, match="post.keypoint.bottom_up"):
-        create_detector(KEYPOINT_KEY, execution_provider="cpu", user_root=root)
+        create_onnx_detector(KEYPOINT_KEY, execution_provider="cpu", user_root=root)
 
 
 def test_the_overlay_groups_come_from_the_parts_and_the_skeleton(root: Path) -> None:
@@ -259,13 +259,13 @@ def test_the_overlay_groups_come_from_the_parts_and_the_skeleton(root: Path) -> 
 def test_a_sidecar_with_a_section_that_the_package_does_not_run_gives_no_detector(root: Path) -> None:
     put(root, changed(BASES["nms"](), {"object.decode.selection": "none", "object.decode.nms": MISSING}), b"no graph")
     with pytest.raises(DetectorUnavailableError, match="post.object.selection.none"):
-        create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+        create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
 
 
 def test_a_missing_file_with_no_url_gives_no_detector(root: Path) -> None:
     put(root, object_sidecar(), object_model(), files=False)
     with pytest.raises(DetectorUnavailableError, match="is not on this system"):
-        create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+        create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
 
 
 def url_sidecar(served: bytes) -> dict[str, Any]:
@@ -286,7 +286,7 @@ def test_a_session_downloads_a_url_artifact_that_is_not_present(root: Path, tmp_
     before = get_detector(OBJECT_KEY, root)
     assert before.available and not before.artifact("n", "fp32").downloaded
 
-    detector = create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+    detector = create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
     file = tmp_path / "cache" / "models" / OBJECT_KEY.partition("==")[0] / "0.1.0" / "demo-n_b3_fp32.onnx"
     assert file.read_bytes() == model and [item.name for item in file.parent.iterdir()] == [file.name]
     assert len(detector.detect([frame(1)])[0].scores) == 2
@@ -295,7 +295,7 @@ def test_a_session_downloads_a_url_artifact_that_is_not_present(root: Path, tmp_
     monkeypatch.setattr(artifacts, "file_sha256", lambda path: pytest.fail(f"hashed {path} again"))
     after = get_detector(OBJECT_KEY, root)
     assert after.available and after.artifact("n", "fp32").downloaded and after.artifact("n", "fp32").path == file
-    create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+    create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
     assert calls == ["https://example.org/demo.bin"]
 
 
@@ -319,9 +319,9 @@ def test_an_output_of_the_batch_loop_does_not_change_when_the_next_call_writes_t
     from skellytracker.core.detectors.generic.inference import run_batches
     from skellytracker.core.detectors.processing.pre.preprocess import BatchPreprocessor
     from skellytracker.core.eps import build_session
-    from skellytracker.core.model_spec.model import SidecarModel
+    from skellytracker.core.model_spec.model import SidecarSpec
 
-    sidecar = SidecarModel.model_validate(object_sidecar())
+    sidecar = SidecarSpec.model_validate(object_sidecar())
     sidecar = sidecar.model_copy(update={"outputs": [sidecar.outputs[0].model_copy(update={"name": "echo"})]})
     session, _ = build_session(echo_model(), execution_provider="cpu")
     preprocessor = BatchPreprocessor(sidecar, "n", "fp32")
@@ -336,14 +336,14 @@ def test_an_output_of_the_batch_loop_does_not_change_when_the_next_call_writes_t
 
 def test_a_result_that_the_caller_keeps_does_not_change_at_the_next_call(root: Path) -> None:
     put(root, object_sidecar(), object_model())
-    detector = create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+    detector = create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
     first = detector.detect([frame(1), frame(2)])
     kept = [(found.boxes.copy(), found.scores.copy()) for found in first]
     detector.detect([frame(3), frame(4), frame(5)])
     for found, (boxes, scores) in zip(first, kept, strict=True):
         assert np.array_equal(found.boxes, boxes) and np.array_equal(found.scores, scores)
     put(root, keypoint_sidecar(), keypoint_model())
-    keypoints = create_detector(KEYPOINT_KEY, execution_provider="cpu", user_root=root)
+    keypoints = create_onnx_detector(KEYPOINT_KEY, execution_provider="cpu", user_root=root)
     image = np.random.default_rng(0).integers(0, 256, (120, 100, 3), dtype=np.uint8)
     found = keypoints.detect([image] * 2, [(50.0, 60.0, 30.0, 40.0, 0.0), (40.0, 70.0, 30.0, 40.0, 0.0)])
     kept_points = found.keypoints.copy()
@@ -353,7 +353,7 @@ def test_a_result_that_the_caller_keeps_does_not_change_at_the_next_call(root: P
 
 def test_a_detector_made_on_one_thread_runs_on_other_threads_and_closes_from_an_other_thread(root: Path) -> None:
     put(root, object_sidecar(), object_model())
-    detector = create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+    detector = create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(lambda value: detector.detect([frame(value)] * 4), [1, 2] * 8))
         for value, found in zip([1, 2] * 8, results, strict=True):
@@ -377,7 +377,7 @@ class FailingSession:
 
 def test_a_detect_call_raises_vram_exhaustion_error_for_an_out_of_memory_error_and_passes_each_other_error_through(root: Path) -> None:
     put(root, object_sidecar(), object_model())
-    detector = create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+    detector = create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
     real = detector.session
     detector.session = FailingSession(real, RuntimeError("Failed to allocate memory for requested buffer of size 1073741824"))
     with pytest.raises(VRAMExhaustionError, match="during a call"):
@@ -391,7 +391,7 @@ def test_a_detect_call_raises_vram_exhaustion_error_for_an_out_of_memory_error_a
 
 def test_a_close_during_a_detect_call_lets_the_call_end_and_a_later_call_raises_one_clear_error(root: Path) -> None:
     put(root, object_sidecar(), object_model())
-    detector = create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+    detector = create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
 
     class ClosesInTheRun:
         """The session of the detector, with a `close` of the detector in the middle of each run."""

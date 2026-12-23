@@ -45,7 +45,7 @@ from skellytracker.core.model_spec.landmark_schemas import (
     load_landmark_schema_registry,
 )
 from skellytracker.core.model_spec.loader import load_sidecar
-from skellytracker.core.model_spec.model import SidecarModel
+from skellytracker.core.model_spec.model import SidecarSpec
 from skellytracker.core.model_spec.resolution import (
     lexical_path,
     read_file,
@@ -252,7 +252,7 @@ class _Sidecar:
     version: str
     display_name: str
     sha256: str
-    model: SidecarModel | None = None
+    model: SidecarSpec | None = None
     reason: str | None = None
     superseded: bool = False
     source: str = sources.BUILTIN_SOURCE
@@ -497,7 +497,7 @@ def select_entry(key: str, candidates: Sequence[Any], sha256: str | None = None)
     )
 
 
-def _selected(key: str, user_root: Path | str | None, full_hash: bool) -> tuple[DetectorEntry, SidecarModel | None]:
+def _selected(key: str, user_root: Path | str | None, full_hash: bool) -> tuple[DetectorEntry, SidecarSpec | None]:
     """Return the entry of a reference and its sidecar model. It builds only this entry, so it hashes only the files of this model."""
     found = select_entry(key, [*scan_sidecar_roots(user_root), *static_entries()])
     if isinstance(found, DetectorEntry):
@@ -516,7 +516,7 @@ def get_detector(key: str, user_root: Path | str | None = None, *, full_hash: bo
     return _selected(key, user_root, full_hash)[0]
 
 
-def load_detector_sidecar(key: str, user_root: Path | str | None = None) -> SidecarModel:
+def load_detector_sidecar(key: str, user_root: Path | str | None = None) -> SidecarSpec:
     """Return the spec model of an `onnx` entry. This function does not read an ONNX file.
 
     Raise `DetectorUnavailableError` when the sidecar is not usable. The message names the section,
@@ -538,7 +538,7 @@ _BOXES_OUT = Port("boxes", "output", "boxes")
 _KEYPOINTS = Port("keypoints", "output", "keypoints")
 
 
-def model_ports(model: SidecarModel) -> tuple[Port, ...]:
+def model_ports(model: SidecarSpec) -> tuple[Port, ...]:
     """Return the ports that an `onnx_model` node of this model uses, from its `role`."""
     if "object_detector" in model.role:
         keypoints = (_KEYPOINTS,) if "keypoint_detector" in model.role else ()

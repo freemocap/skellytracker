@@ -81,7 +81,7 @@ class ModelDownloadPlan:
     no_address: tuple[str, ...]
 
 
-def _place(entry: DetectorEntry, found: dict[str, sources.ModelSource]) -> tuple[str, dict[str, Any]] | None:
+def _place(entry: DetectorEntry, found: dict[str, sources.ModelSourceEntry]) -> tuple[str, dict[str, Any]] | None:
     """The address of the root of the sidecar in a repository, and the size of each ONNX file there by its path."""
     if entry.source == sources.BUILTIN_SOURCE:
         from skellytracker.core.eps.catalog import load_catalog

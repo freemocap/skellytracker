@@ -1,9 +1,9 @@
 """The generic detectors: an ONNX model of the sidecar spec runs from its sidecar, with no code of its own.
 
-    detector = create_detector("yolox-person@openmmlab-exporter", execution_provider="cpu")
+    detector = create_onnx_detector("yolox-person@openmmlab-exporter", execution_provider="cpu")
     detections = detector.detect([frame])
 
-`create_detector` goes from a catalog key to a detector with its session. `open_session` builds
+`create_onnx_detector` goes from a catalog key to a detector with its session. `open_session` builds
 the session alone, also at an other batch than the batch of the artifact.
 
 A generic detector uses one input batch again at each call (`BatchPreprocessor`). It holds a lock
@@ -29,7 +29,7 @@ from skellytracker.core.detectors.generic.overlay import (
     overlay_groups,
 )
 from skellytracker.core.detectors.generic.session import (
-    create_detector,
+    create_onnx_detector,
     ensure_artifact,
     open_session,
 )
@@ -41,7 +41,7 @@ __all__ = [
     "KeypointDetections",
     "ObjectDetections",
     "OverlayGroup",
-    "create_detector",
+    "create_onnx_detector",
     "download_artifact",
     "ensure_artifact",
     "model_batch_convert",

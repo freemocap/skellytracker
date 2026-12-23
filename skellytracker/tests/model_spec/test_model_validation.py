@@ -12,7 +12,7 @@ import pytest
 
 from skellytracker.core.model_spec.errors import SidecarValidationError
 from skellytracker.core.model_spec.loader import load_sidecar
-from skellytracker.core.model_spec.model import SidecarModel
+from skellytracker.core.model_spec.model import SidecarSpec
 from skellytracker.core.model_spec.rules import check_sidecar
 from skellytracker.core.model_spec.rules.values import NULL_VALUE, PLACEHOLDER_SHA256
 from skellytracker.tests.model_spec.sidecars import (
@@ -43,7 +43,7 @@ def failed(sidecar: dict[str, Any], **options: Any) -> set[str]:
 def test_each_base_sidecar_is_valid_and_gives_a_model(base: str) -> None:
     sidecar = BASES[base]()
     assert check_sidecar(sidecar, relative_path=RELATIVE_PATHS[base], landmark_schemas=SCHEMAS) == []
-    assert SidecarModel.model_validate(sidecar).model_id == sidecar["model_id"]
+    assert SidecarSpec.model_validate(sidecar).model_id == sidecar["model_id"]
 
 
 # (rule, base, changes). `MISSING` removes a key.
@@ -309,7 +309,7 @@ VALID_CASES: list[tuple[str, dict[str, Any]]] = [
 def test_a_valid_change_passes(base: str, changes: dict[str, Any]) -> None:
     sidecar = changed(BASES[base](), changes)
     assert check_sidecar(sidecar, relative_path=RELATIVE_PATHS[base], landmark_schemas=SCHEMAS) == []
-    SidecarModel.model_validate(sidecar)
+    SidecarSpec.model_validate(sidecar)
 
 
 def test_the_placeholder_hash_is_valid_only_in_the_examples() -> None:
@@ -331,7 +331,7 @@ def test_a_prefix_entry_gives_one_derived_point_for_each_prefix() -> None:
         },
     )
     assert failed(sidecar) == {"V-post.keypoint.schema-1"}
-    model = SidecarModel.model_validate(changed(sidecar, {"keypoint.landmark_schema": "Demo4"}))
+    model = SidecarSpec.model_validate(changed(sidecar, {"keypoint.landmark_schema": "Demo4"}))
     assert model.keypoint is not None
     assert model.keypoint.derived_points == {"l_mid": ["l_a", "l_b"], "r_mid": ["r_a", "r_b"]}
 

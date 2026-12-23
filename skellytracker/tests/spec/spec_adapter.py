@@ -78,7 +78,7 @@ def batch_tensor(
         resize_geometry,
     )
     from skellytracker.core.model_spec.model import (
-        SidecarModel,
+        SidecarSpec,
         SizeInputSpec,
         SizeResizeSpec,
         SizeSpec,
@@ -86,7 +86,7 @@ def batch_tensor(
 
     # `model_construct` checks nothing: a case gives only the input block of a sidecar.
     size = SizeSpec.model_construct(input=SizeInputSpec(shape=[1, 3, -1, -1], resize=SizeResizeSpec(target_size=target_size)))
-    preprocessor = BatchPreprocessor(SidecarModel.model_construct(input=input_spec, sizes={"case": size}), "case", precision)
+    preprocessor = BatchPreprocessor(SidecarSpec.model_construct(input=input_spec, sizes={"case": size}), "case", precision)
     if pixels.dtype == np.uint8:
         batch, _ = preprocessor.preprocess([pixels], None if roi is None else [roi])
     else:  # the pixels that a float32 resize leaves: no 8-bit frame gives them, so they go to the step after the resize

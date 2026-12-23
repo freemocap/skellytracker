@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from skellytracker.core.detectors.generic import create_detector
+from skellytracker.core.detectors.generic import create_onnx_detector
 from skellytracker.core.pipelines import (
     Frame,
     load_pipeline,
@@ -84,7 +84,7 @@ def test_a_top_down_model_gives_row_i_from_box_row_i_with_the_instance_score_of_
 
 def test_a_boxes_value_with_a_padding_row_before_a_present_row_keeps_its_rows_and_a_padded_crop_gives_no_row(root: Path) -> None:
     resolved = resolve(PipelineConfig.model_validate(detector_pipeline(max_instances=2)), root)
-    detector = create_detector(KEYPOINT_KEY, execution_provider="cpu", user_root=root)  # a batch-3 session: one crop, two padded items
+    detector = create_onnx_detector(KEYPOINT_KEY, execution_provider="cpu", user_root=root)  # a batch-3 session: one crop, two padded items
     runner = OnnxModelRunner(resolved.nodes["body"], "fp32", [detector.session])
     boxes = InstanceBoxes.empty(2)
     boxes.boxes[1], boxes.instance_score[1], boxes.present[1] = (25, 25, 10, 10, 0), 0.4, True
@@ -97,7 +97,7 @@ def test_a_boxes_value_with_a_padding_row_before_a_present_row_keeps_its_rows_an
 
 
 def test_the_timer_of_a_generic_detector_gets_three_spans_in_order_and_changes_no_result(root: Path) -> None:
-    detector = create_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
+    detector = create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
     spans: list[tuple[str, int, int]] = []
     (timed,), (plain,) = detector.detect([image(1)], timer=lambda *span: spans.append(span)), detector.detect([image(1)])
     np.testing.assert_array_equal(timed.boxes, plain.boxes)

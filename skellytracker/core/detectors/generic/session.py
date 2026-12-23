@@ -23,10 +23,10 @@ from skellytracker.core.detectors.generic.object_detector import GenericObjectDe
 from skellytracker.core.eps.records import ModelRef, SessionReport
 from skellytracker.core.eps.session import build_session
 from skellytracker.core.model_spec import artifacts
-from skellytracker.core.model_spec.model import ObjectDecodeSpec, SidecarModel
+from skellytracker.core.model_spec.model import ObjectDecodeSpec, SidecarSpec
 
 
-def ensure_artifact(entry: DetectorEntry, sidecar: SidecarModel, size: str, precision: str) -> Path:
+def ensure_artifact(entry: DetectorEntry, sidecar: SidecarSpec, size: str, precision: str) -> Path:
     """Return the ONNX file of one size and one precision. Download it when it is a `url` artifact with no file.
 
     Implements: common.sizes_and_artifacts
@@ -48,7 +48,7 @@ def ensure_artifact(entry: DetectorEntry, sidecar: SidecarModel, size: str, prec
 
 def open_session(
     entry: DetectorEntry,
-    sidecar: SidecarModel,
+    sidecar: SidecarSpec,
     size: str,
     precision: str,
     *,
@@ -90,7 +90,7 @@ def open_session(
     )
 
 
-def create_detector(
+def create_onnx_detector(
     key: str,
     *,
     execution_provider: str,

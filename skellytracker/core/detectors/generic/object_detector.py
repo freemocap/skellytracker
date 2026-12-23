@@ -13,7 +13,7 @@ from skellytracker.core.detectors.processing.post.object_selection_top_k import 
     decode_top_k,
 )
 from skellytracker.core.detectors.processing.pre.preprocess import ResizeGeometry
-from skellytracker.core.model_spec.model import ObjectDecodeSpec, SidecarModel
+from skellytracker.core.model_spec.model import ObjectDecodeSpec, SidecarSpec
 
 _PRIMARY = ("packed_detections", "boxes")
 
@@ -32,7 +32,7 @@ class ObjectDetections:
 
 
 def read_object_outputs(
-    outputs: Mapping[str, np.ndarray], sidecar: SidecarModel, decode: ObjectDecodeSpec
+    outputs: Mapping[str, np.ndarray], sidecar: SidecarSpec, decode: ObjectDecodeSpec
 ) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
     """Return the boxes (B, Q, 4), the scores (B, Q) and the class indexes (B, Q) of the object outputs.
 
@@ -62,7 +62,7 @@ def read_object_outputs(
 
 def decode_objects(
     outputs: Mapping[str, np.ndarray],
-    sidecar: SidecarModel,
+    sidecar: SidecarSpec,
     decode: ObjectDecodeSpec,
     geometries: Sequence[ResizeGeometry],
     min_score: float | int | None = None,
