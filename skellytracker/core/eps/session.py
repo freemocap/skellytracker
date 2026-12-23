@@ -28,8 +28,9 @@ import numpy as np
 from skellytracker.core._hardware.sanitize import sanitize_text
 from skellytracker.core.eps import exits, gate, registration, store
 from skellytracker.core.eps.catalog import EpCatalog, load_catalog
-from skellytracker.core.eps.recommendation import ep_gpus, install_hint
+from skellytracker.core.eps.recommendation import install_hint
 from skellytracker.core.eps.records import USABLE_STATES, ModelRef, SessionReport
+from skellytracker.core.eps.targets import EpTarget, target_of, targets
 from skellytracker.core.errors import (
     EpRequestError,
     EpUnavailableError,
@@ -243,34 +244,25 @@ def build_session(model: str | os.PathLike | bytes, *, execution_provider: str, 
     threads = cpu_thread_count(cpu_threads)  # the same check for each EP
     if pack is not None or row["ep_name"] != CPU_EP:
         threads = None  # only a session on the built-in CPU EP uses it
-    gpu = None
-    if catalog.device_row(key) is None:
-        if device_key is not None:
-            raise EpRequestError(f"The EP '{key}' takes no device key.")
-        state, _, reason = store.pack_state(catalog, key)
-        if state not in USABLE_STATES:  # for example a `field-test` EP with no opt-in (ADR-Z5X7)
-            raise EpUnavailableError(f"The EP '{key}' is not available: {reason}.", install_hint(key))
-        if row["gpu"]:  # `coreml`: the check rule applies to the chip of the host
-            host = probe_host()
-            chip = gate.chip_of(catalog, key, host)
-            if chip is not None:
-                gate.require(catalog, key, chip, host.os_name)
-                exits.note_session(catalog, key, chip, host.os_name)
-    else:  # only a GPU EP reads the host: an NVML call wakes the GPU of a hybrid laptop
+    if device_key is not None and catalog.device_row(key) is None:
+        raise EpRequestError(f"The EP '{key}' takes no device key.")
+    if row["gpu"]:
         host = probe_host()
-        usable = ep_gpus(catalog, key, host)
-        if device_key is None and usable:  # the first GPU that the check rule lets run, else the first GPU
-            device_key = next((d for d, g in usable if gate.rule_passes(catalog, key, g, host.os_name)), usable[0][0])
-        gpu = dict(usable).get(device_key)
-        state, _, reason = store.pack_state(catalog, key, gpu, device_key, host.os_build)
+        if device_key is None:  # the first GPU that the check rule lets run, else the first GPU
+            device_key = next((target.device_key for target in targets(catalog, key, host) if gate.rule_passes(target)), None)
+        target = target_of(catalog, key, host, device_key)
+    else:  # only a GPU EP reads the host: an NVML call wakes the GPU of a hybrid laptop
+        target = EpTarget(catalog, key)
+    gpu, device_key = target.gpu, target.device_key
+    state, _, reason = target.state()
+    if state not in USABLE_STATES:  # also for a `field-test` EP with no opt-in (ADR-Z5X7)
         if device_key is not None and gpu is None:
             reason = f"'{device_key}' is not a GPU that the EP can use on this host"
-        if gpu is None or state not in USABLE_STATES:
-            raise EpUnavailableError(f"The EP '{key}' is not available: {reason}.", install_hint(key))
-        gate.require(catalog, key, gpu, host.os_name, device_key)
-        exits.note_session(catalog, key, gpu, host.os_name)  # before the session opens: a crash at the build counts
-        if state not in ("ready", "builtin"):
-            store.warn_once(f"{key}:{state}", f"The EP '{key}' is in the state {state}: {reason}.")
+        raise EpUnavailableError(f"The EP '{key}' is not available: {reason}.", install_hint(key))
+    gate.require(target)
+    exits.note_session(target)  # before the session opens: a crash at the build counts
+    if state not in ("ready", "builtin"):
+        store.warn_once(f"{key}:{state}", f"The EP '{key}' is in the state {state}: {reason}.")
     precisions = () if model_ref is None else model_ref.precisions
     report = SessionReport(
         requested_ep=key, used_ep=None, ep_name=pack["ep_name"] if pack else row["ep_name"], ort_version=catalog.ort_version,

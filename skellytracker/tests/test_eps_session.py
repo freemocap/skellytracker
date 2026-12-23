@@ -516,7 +516,8 @@ def test_verify_of_directml_runs_on_the_chosen_gpu(dml_host, monkeypatch):
 
 def test_the_check_rule_refuses_a_run_and_a_session_and_the_probe_passes_it(dml_host, monkeypatch):
     """ADR-ER5X: no reviewed row and no local pass = no run. The rule must never stop the check that lifts it."""
-    from skellytracker.core.eps import _verify_child, evidence, gate
+    from skellytracker.core.eps import _verify_child, evidence, gate, local_results
+    from skellytracker.core.eps.targets import EpTarget
 
     monkeypatch.setattr(evidence, "certified", lambda key, gpu, os_name: False)
     monkeypatch.setattr(gate, "_check_rule", True)
@@ -537,24 +538,24 @@ def test_the_check_rule_refuses_a_run_and_a_session_and_the_probe_passes_it(dml_
     with pytest.raises(EpUnavailableError):
         eps.build_session(b"model", execution_provider="directml")  # the rule is back after the block
     seen = []
-    monkeypatch.setattr(_verify_child, "run", lambda job, passed: seen.append(gate.rule_passes(catalog, "directml", INTEL_DXGI, "Windows")) or {})
+    monkeypatch.setattr(_verify_child, "run", lambda job, passed: seen.append(gate.rule_passes(EpTarget(catalog, "directml", INTEL_DXGI, os_name="Windows"))) or {})
     _verify_child.main({}, types.SimpleNamespace(send=lambda result: None, close=lambda: None))
     assert seen == [True]  # the child of the probe runs with the rule off
     path = store.store_root() / "quick-checks.json"
-    store.write_json(path, {gate.pair_key(catalog, "directml", INTEL_DXGI, "Windows"): {"result": "passed"}})
+    store.write_json(path, {local_results.pair_key(catalog, "directml", INTEL_DXGI, "Windows"): {"result": "passed"}})
     assert [d.device_key for d in eps.check_start("directml")] == ["gpu:8086:a780:0"]  # only the GPU with a local pass
     _, report = eps.build_session(b"model", execution_provider="directml")
     assert report.device_key == "gpu:8086:a780:0"  # the default GPU is the first GPU that the rule lets run
     with pytest.raises(EpUnavailableError, match="no quick check passed"):
         eps.check_start("directml", device="gpu:10de:2484:0")
-    store.write_json(path, {gate.pair_key(catalog, "directml", INTEL_DXGI, "Windows"): {"result": "failed"}})
+    store.write_json(path, {local_results.pair_key(catalog, "directml", INTEL_DXGI, "Windows"): {"result": "failed"}})
     with pytest.raises(EpUnavailableError, match="its last quick check failed"):
         eps.build_session(b"model", execution_provider="directml", device_key="gpu:8086:a780:0")
 
 
 def test_with_the_check_rule_off_an_opted_in_directml_runs_and_a_local_failure_stops_it_until_cleared(dml_host, monkeypatch):
     """ADR-8S4F: an application with no certify reports switches the rule off. The field-test opt-in still applies."""
-    from skellytracker.core.eps import evidence, exits, gate
+    from skellytracker.core.eps import evidence, exits, gate, local_results
 
     monkeypatch.setattr(exits, "probe_host", lambda: host(RTX_DXGI, INTEL_DXGI))
     monkeypatch.setattr(evidence, "certified", lambda key, gpu, os_name: False)
@@ -570,7 +571,7 @@ def test_with_the_check_rule_off_an_opted_in_directml_runs_and_a_local_failure_s
     _, report = eps.build_session(b"model", execution_provider="directml")
     assert report.device_key == "gpu:10de:2484:0"
     path = store.store_root() / "quick-checks.json"
-    store.write_json(path, {gate.pair_key(eps.load_catalog(), "directml", INTEL_DXGI, "Windows"): {"result": "failed"}})
+    store.write_json(path, {local_results.pair_key(eps.load_catalog(), "directml", INTEL_DXGI, "Windows"): {"result": "failed"}})
     with pytest.raises(EpUnavailableError, match="its last quick check failed") as refusal:
         eps.build_session(b"model", execution_provider="directml", device_key="gpu:8086:a780:0")
     assert refusal.value.reason_code == "quick-check-failed"

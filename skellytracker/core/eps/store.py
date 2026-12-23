@@ -10,7 +10,8 @@ folder `<pack_id>/<pack_ver>/` does not change after its install.
     <root>/refs/<consumer_id>.json          one file for each consumer; the input of gc()
     <root>/verdicts.json                    the verification results
     <root>/field-test.json                  the opt-in to each `field-test` EP key (ADR-Z5X7)
-    <root>/quick-checks.json                the EPs that failed on this PC (`gate.py`)
+    <root>/quick-checks.json                the EPs that failed on this PC (`local_results.py`)
+    <root>/unclean-exits.json               the number of unclean exits in a row of each EP (`local_results.py`)
     <root>/windows-ml.json                  each EP key that this store installed from the Windows ML catalog (ADR-XSE7)
     <root>/.lock                            the lock between processes; it is held only for a short time
     <root>/.install.lock                    held by one `install()` from its first download to its last file
@@ -47,7 +48,6 @@ from pathlib import Path
 
 import platformdirs
 
-from skellytracker.core.eps import catalog as catalog_module
 from skellytracker.core.eps.catalog import EpCatalog
 from skellytracker.core.eps.records import PackState, ReasonCode
 
@@ -248,9 +248,14 @@ def _verdict_state(catalog: EpCatalog, pack: dict, gpu, device_key, os_build) ->
     return "installed_unverified", None, reason
 
 
-def windows_ml_pack(catalog: EpCatalog, key: str) -> dict:
-    """The stand-in pack row of an EP of the Windows ML catalog: the package version of its record for the verification
-    key, and the ONNX Runtime of the catalog as its claim, because Windows ML gives the EP for its own ONNX Runtime."""
+def pack_row(catalog: EpCatalog, key: str) -> dict:
+    """The pack row of an EP. For an EP with no pack, it is a stand-in with the EP key as its `id`.
+
+    Its `version` is the package version of the Windows ML record, or `builtin`. For Windows ML, `ort` claims the ONNX Runtime
+    of the catalog, because Windows ML gives the EP for its own ONNX Runtime.
+    """
+    if not catalog.windows_ml(key):
+        return catalog.pack(key) or {"id": key, "version": "builtin"}
     release = ".".join(catalog.ort_version.split(".")[:2])
     return {"id": key, "version": (windows_ml_installs().get(key) or {}).get("version") or "windows-ml",
             "ort": {"vendor_tested": [release, release]}}
@@ -291,7 +296,7 @@ def pack_state(catalog: EpCatalog, key: str, gpu=None, device_key: str | None = 
     row = catalog.ep(key)
     windows_ml = catalog.windows_ml(key)
     if row["kind"] == "builtin" or windows_ml:
-        if "platforms" in row and catalog_module.platform_tag() not in row["platforms"]:
+        if not catalog.on_platform(key):
             return "unsupported", "os", f"the EP '{key}' is only for {', '.join(row['platforms'])}"
         if (row.get("selects_gpu") or windows_ml) and gpu is None:
             return "unsupported", "no-device", f"no GPU of this host can run the EP '{key}'"
@@ -302,7 +307,7 @@ def pack_state(catalog: EpCatalog, key: str, gpu=None, device_key: str | None = 
             return "builtin", None, None
         if (windows_ml_installs().get(key) or {"pending": True}).get("pending"):  # an install that did not end is not one
             return "not_installed", None, f"the Windows ML package of the EP '{key}' is not installed"
-        return _verdict_state(catalog, windows_ml_pack(catalog, key), gpu, device_key, os_build)
+        return _verdict_state(catalog, pack_row(catalog, key), gpu, device_key, os_build)
     pack = catalog.pack(key)
     if pack is None or catalog.pack_lock(pack["id"]) is None:
         return "unsupported", "os", f"the EP '{key}' has no pack for this platform"

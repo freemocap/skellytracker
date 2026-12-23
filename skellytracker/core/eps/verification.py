@@ -21,8 +21,9 @@ from collections.abc import Callable, Sequence
 
 from skellytracker.core.eps import _verify_child, store
 from skellytracker.core.eps.catalog import load_catalog
-from skellytracker.core.eps.recommendation import ep_gpus, install_hint
+from skellytracker.core.eps.recommendation import install_hint
 from skellytracker.core.eps.records import USABLE_STATES, Verdict
+from skellytracker.core.eps.targets import target_of
 from skellytracker.core.errors import EpUnavailableError
 from skellytracker.core.system.host import probe_host
 
@@ -181,22 +182,19 @@ def verify(keys: Sequence[str] | None = None, *, level: str = "L3", device_key: 
     verdicts = []
     for key in catalog.keys() if keys is None else keys:
         row, pack = catalog.ep(key), catalog.pack(key)
-        usable = ep_gpus(catalog, key, host)
-        target = device_key if device_key is not None else usable[0][0] if usable else None
-        gpu = dict(usable).get(target)
-        state, code, reason = store.pack_state(catalog, key, gpu, target, host.os_build)
+        target = target_of(catalog, key, host, device_key)
+        state, code, reason = target.state()
         retry = state == "not_ready" and (force or code == "verify-failed")  # a stored failed check can depend on the host setup
         if state not in USABLE_STATES and not retry:
             if keys is None:
                 continue
             raise EpUnavailableError(f"The EP '{key}' is not available: {reason}.", install_hint(key))
-        stand_in = store.windows_ml_pack(catalog, key) if catalog.windows_ml(key) else {"id": key, "version": "builtin"}
-        stored_key = store.verdict_key(catalog, pack or stand_in, gpu, target, host.os_build)
+        stored_key = target.verdict_key
         record = None if force else store.read_verdicts().get(stored_key)
         if record is not None and not record["ok"]:
             record = None  # a failed result is never reused: the host can have changed (a missing runtime library)
         if record is None or (level == "L3" and record["level"] == "L2" and record["ok"]):
-            record = run_child({"key": key, "pack": pack, "gpu": gpu, "device_key": target, "level": level,
+            record = run_child({"key": key, "pack": pack, "gpu": target.gpu, "device_key": target.device_key, "level": level,
                                 "atol": l3_limit(row)}, cancel=cancel, timeout=timeout)
             cut = record.get("reason_code") == "timed-out" and timeout < TIMEOUT_SECONDS
             if record.get("reason_code") != "cancelled" and not cut:

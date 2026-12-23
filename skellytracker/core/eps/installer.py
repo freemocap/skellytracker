@@ -23,7 +23,7 @@ from pathlib import Path, PurePosixPath
 
 from skellytracker.core.eps import _download, store, windows_ml
 from skellytracker.core.eps.catalog import EpCatalog, load_catalog, platform_tag
-from skellytracker.core.eps.recommendation import ep_gpus, install_hint, recommend
+from skellytracker.core.eps.recommendation import install_hint, recommend
 from skellytracker.core.eps.records import (
     GcResult,
     InstallPlan,
@@ -33,6 +33,7 @@ from skellytracker.core.eps.records import (
     RemoveResult,
     WheelRef,
 )
+from skellytracker.core.eps.targets import ep_gpus, target_of
 from skellytracker.core.errors import EpRequestError, EpUnavailableError
 from skellytracker.core.system.host import probe_host
 
@@ -131,8 +132,7 @@ def plan_install(selection: str | Sequence[str], index_url: str | None = None, *
         elif planned is None:
             warnings.append(f"The EP '{key}' has no pack for this platform.")
         else:
-            device_key, gpu = next(iter(ep_gpus(catalog, key, host)), (None, None))
-            state, _, reason = store.pack_state(catalog, key, gpu, device_key, host.os_build)
+            state, _, reason = target_of(catalog, key, host).state()
             if state == "unsupported":
                 warnings.append(f"The EP '{key}' cannot run on this host: {reason}.")
             packs.append(planned)

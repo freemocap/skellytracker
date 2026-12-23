@@ -220,7 +220,7 @@ def test_a_field_test_ep_is_never_recommended_also_after_the_opt_in():
 
 def test_the_device_checks_and_the_recommendation_follow_the_quick_checks_of_this_pc(monkeypatch):
     """ADR-21BK items 2 and 3: usable after a reviewed row or a local pass, never after a local failure."""
-    from skellytracker.core.eps import evidence, gate, state
+    from skellytracker.core.eps import evidence, gate, local_results, state
 
     catalog, two = eps.load_catalog(), host(RTX, INTEL)
     monkeypatch.setattr(gate, "_check_rule", True)
@@ -230,7 +230,7 @@ def test_the_device_checks_and_the_recommendation_follow_the_quick_checks_of_thi
 
     def record(key, gpu_info, result):
         path = store.store_root() / "quick-checks.json"
-        store.write_json(path, {**(store.read_json(path) or {}), gate.pair_key(catalog, key, gpu_info, "Windows"): {"result": result}})
+        store.write_json(path, {**(store.read_json(path) or {}), local_results.pair_key(catalog, key, gpu_info, "Windows"): {"result": result}})
 
     (check,) = state._device_checks(catalog, "trt-rtx", two)
     assert (check.device_key, check.name, check.certified, check.local_result, check.usable) == (
@@ -286,7 +286,7 @@ def test_precision_gpus_follow_the_device_of_the_run(monkeypatch):
 def test_with_the_check_rule_off_a_needed_check_is_no_reason_and_a_local_failure_still_is(monkeypatch):
     """ADR-8S4F: `set_check_rule(False)` removes `quick-check-needed` from `recommend()` and the device checks, also for
     the chip of `coreml`. A local failure still stops the EP."""
-    from skellytracker.core.eps import evidence, gate, state
+    from skellytracker.core.eps import evidence, gate, local_results, state
 
     monkeypatch.setattr(gate, "_check_rule", True)  # the test restores the default of the process
     monkeypatch.setattr(evidence, "load_evidence", lambda: ())
@@ -294,7 +294,7 @@ def test_with_the_check_rule_off_a_needed_check_is_no_reason_and_a_local_failure
     fake_pack("trt-rtx")
     fake_pack("cuda")
     path = store.store_root() / "quick-checks.json"
-    store.write_json(path, {gate.pair_key(catalog, "trt-rtx", RTX, "Windows"): {"result": "failed"}})
+    store.write_json(path, {local_results.pair_key(catalog, "trt-rtx", RTX, "Windows"): {"result": "failed"}})
     assert eps.recommend("performance", two).chosen.ep_key == "cpu"
     eps.set_check_rule(False)
     best = eps.recommend("performance", two)

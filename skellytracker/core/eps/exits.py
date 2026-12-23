@@ -6,10 +6,9 @@ process. A clean exit of the interpreter, and `note_exit_requested()`, remove th
 is the marker of a process that ended in an other way: a crash, a kill or a power cut.
 
 `collect()` reads such markers. Each one counts as one unclean exit of each EP and GPU model of the marker.
-One unclean exit is a record only. Two in a row mark the EP as failed on this PC: the row of the pair in
-`quick-checks.json` gets the result `failed` with the cause `unclean-exits`. A clean exit resets the count,
-`clear_local_failure()` removes the failed row and
-the count of an EP when the user chooses the EP again after a warning (ADR-8S4F). Two more unclean exits mark it again.
+One unclean exit is a record only. Two in a row mark the EP as failed on this PC (`local_results.py`).
+A clean exit resets the count, and `clear_local_failure()` removes the mark and the count of an EP when the
+user chooses the EP again after a warning (ADR-8S4F). Two more unclean exits mark it again.
 
 The probe of `verify()` writes no marker: it runs each EP in a child process, and reports a crash of that child itself. This module loads no library and uses no network.
 """
@@ -21,14 +20,11 @@ import threading
 import time
 from pathlib import Path
 
-from skellytracker.core.eps import gate, store
-from skellytracker.core.eps.catalog import EpCatalog, load_catalog
-from skellytracker.core.eps.recommendation import ep_gpus
+from skellytracker.core.eps import gate, local_results, store
+from skellytracker.core.eps.catalog import load_catalog
+from skellytracker.core.eps.targets import EpTarget, targets
 from skellytracker.core.errors import EpRequestError
 from skellytracker.core.system.host import probe_host
-
-UNCLEAN_LIMIT = 2  # this many unclean exits in a row mark the EP as failed on this PC
-CAUSE = "unclean-exits"
 
 _guard = threading.Lock()
 _handle = None  # the open marker of this process; its lock tells an other process that this process lives
@@ -39,10 +35,6 @@ _exit_requested = False
 
 def _sessions_dir() -> Path:
     return store.store_root() / "sessions"
-
-
-def _counts_path() -> Path:
-    return store.store_root() / "unclean-exits.json"
 
 
 def _try_lock(handle) -> bool:
@@ -62,13 +54,13 @@ def _try_lock(handle) -> bool:
     return True
 
 
-def note_session(catalog: EpCatalog, key: str, gpu, os_name: str) -> None:
-    """Record that this process opens a session of the EP on the GPU. It never raises: a store that cannot be
+def note_session(target: EpTarget) -> None:
+    """Record that this process opens a session on the target. It never raises: a store that cannot be
     written gives no marker."""
     global _handle, _path  # one marker for the process
-    if gate.probe_active() or _exit_requested or gpu is None:
+    if gate.probe_active() or _exit_requested or target.unit is None:
         return
-    pair = gate.pair_key(catalog, key, gpu, os_name)
+    pair = target.pair
     with _guard:
         if pair in _pairs:
             return
@@ -106,9 +98,7 @@ def _clean_exit() -> None:
         _pairs.clear()
     try:
         with store.store_lock():
-            counts = store.read_json(_counts_path()) or {}
-            if any(counts.pop(pair, None) is not None for pair in pairs):
-                store.write_json(_counts_path(), counts)
+            local_results.reset_counts(pairs)
     except OSError:
         pass
 
@@ -124,7 +114,7 @@ def note_exit_requested() -> None:
 
 
 def collect() -> list[str]:
-    """Count the markers of each process that is gone, and mark an EP as failed after `UNCLEAN_LIMIT` in a row.
+    """Count the markers of each process that is gone, and mark an EP as failed after `local_results.UNCLEAN_LIMIT` in a row.
 
     It returns the pairs that this call marked as failed. It never raises.
     """
@@ -148,30 +138,11 @@ def collect() -> list[str]:
                 except OSError:
                     continue
                 gone.extend(pair for pair in record.get("pairs", ()) if isinstance(pair, str))
-            if not gone:
-                return marked
-            counts = store.read_json(_counts_path()) or {}
-            checks_path = store.store_root() / "quick-checks.json"
-            checks = store.read_json(checks_path) or {}
-            for pair in gone:
-                counts[pair] = int(counts.get(pair, 0)) + 1
-                if counts[pair] >= UNCLEAN_LIMIT and (checks.get(pair) or {}).get("cause") != CAUSE:
-                    checks[pair] = {"result": "failed", "cause": CAUSE, "unclean_exits": counts[pair],
-                                    "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-                    marked.append(pair)
-            store.write_json(_counts_path(), counts)
-            if marked:
-                store.write_json(checks_path, checks)
+            if gone:
+                marked = local_results.count_unclean_exits(gone)
     except OSError:
         pass
     return marked
-
-
-def forget(pair: str) -> None:
-    """Remove the count of a pair. Call it inside `store.store_lock()`."""
-    counts = store.read_json(_counts_path()) or {}
-    if counts.pop(pair, None) is not None:
-        store.write_json(_counts_path(), counts)
 
 
 def clear_local_failure(execution_provider: str, device_key: str | None = None) -> tuple[str, ...]:
@@ -182,24 +153,10 @@ def clear_local_failure(execution_provider: str, device_key: str | None = None) 
     failure it removed. An unknown or reserved EP key, and a device key that the EP cannot use on this host, raise
     `EpRequestError`.
     """
-    catalog, host = load_catalog(), probe_host()
-    catalog.ep(execution_provider)  # an unknown or reserved key raises `EpRequestError`
-    chip = gate.chip_of(catalog, execution_provider, host)
-    units = [(chip.chip_id, chip)] if chip else ep_gpus(catalog, execution_provider, host)
+    found = targets(load_catalog(), execution_provider, probe_host())  # an unknown or reserved key raises `EpRequestError`
     if device_key is not None:
-        units = [(key, unit) for key, unit in units if key == device_key]
-        if not units:
+        found = [target for target in found if target.check_key == device_key]
+        if not found:
             raise EpRequestError(f"{device_key!r} is not a GPU of this host that {execution_provider!r} can use")
-    cleared = []
-    with store.store_lock():
-        path = store.store_root() / "quick-checks.json"
-        checks = store.read_json(path) or {}
-        for key, unit in units:
-            pair = gate.pair_key(catalog, execution_provider, unit, host.os_name)
-            if (checks.get(pair) or {}).get("result") == "failed":
-                del checks[pair]
-                cleared.append(key)
-            forget(pair)
-        if cleared:
-            store.write_json(path, checks)
-    return tuple(cleared)
+    failed = local_results.clear_failures([target.pair for target in found])
+    return tuple(target.check_key for target in found if target.pair in failed)

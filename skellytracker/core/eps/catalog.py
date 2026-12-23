@@ -80,6 +80,10 @@ class EpCatalog:
             raise EpRequestError(f"The EP key '{key}' is reserved: {row['reason']}.")
         return row
 
+    def on_platform(self, key: str) -> bool:
+        """False when `platforms` of a built-in EP does not name this platform."""
+        return platform_tag() in self.ep(key).get("platforms", (platform_tag(),))
+
     def windows_ml(self, key: str) -> bool:
         """True when this platform takes the EP from the Windows ML catalog: a platform of `windows_ml` of the EP row."""
         return platform_tag() in self.ep(key).get("windows_ml", ())

@@ -12,7 +12,7 @@ item 3).
 from collections.abc import Collection, Sequence
 
 from skellytracker.core.eps import catalog as catalog_module
-from skellytracker.core.eps import gate, store
+from skellytracker.core.eps import gate
 from skellytracker.core.eps.catalog import (
     EpCatalog,
     driver_branch,
@@ -27,8 +27,9 @@ from skellytracker.core.eps.records import (
     RecommendationSource,
     RunDevice,
 )
+from skellytracker.core.eps.targets import ep_gpus, target_of
 from skellytracker.core.errors import EpUnavailableError
-from skellytracker.core.system.host import gpu_device_keys, probe_host
+from skellytracker.core.system.host import probe_host
 from skellytracker.core.system.records import GpuInfo, HostInfo
 
 
@@ -36,23 +37,6 @@ def install_hint(key: str) -> str:
     """The install command of an EP key. A `field-test` EP needs the opt-in option `--field-test` (ADR-Z5X7)."""
     flag = " --field-test" if load_catalog().ep_status(key) == "field-test" else ""
     return f"Run `skellytracker-eps install {key}{flag}`."
-
-
-def _by_vram(keyed_gpus) -> list[tuple[str, GpuInfo]]:
-    """The GPUs with the most VRAM first; on a tie, the lowest PCI bus id first."""
-    return sorted(keyed_gpus, key=lambda item: (-(item[1].vram_total_bytes or 0), item[1].pci_bus_id or "~", item[0]))
-
-
-def ep_gpus(catalog: EpCatalog, key: str, host: HostInfo) -> list[tuple[str, GpuInfo]]:
-    """The `(device_key, GpuInfo)` of each GPU that passes the floors of the pack of a plugin EP, in the default order.
-
-    A built-in EP with `selects_gpu` (`directml`) can use each GPU of the host on its platforms.
-    """
-    row = catalog.device_row(key)
-    platforms = catalog.ep(key).get("platforms")
-    if row is None or (platforms and catalog_module.platform_tag() not in platforms):
-        return []
-    return _by_vram((device_key, gpu) for device_key, gpu in gpu_device_keys(host) if catalog.floors_reason(row, gpu) is None)
 
 
 def _matches(match: dict, host: HostInfo, gpu: GpuInfo | None) -> bool:
@@ -91,26 +75,13 @@ def hardware_class(catalog: EpCatalog, host: HostInfo) -> dict:
 
 
 def _candidate(catalog: EpCatalog, key: str, host: HostInfo) -> EpCandidate:
-    row = catalog.ep(key)
-    order = tuple(row["precision_order"])
-    pack = catalog.pack(key)
-    if catalog.device_row(key) is None:
-        state, _, reason = store.pack_state(catalog, key)
-        chip = gate.chip_of(catalog, key, host)  # `coreml`: the check rule applies to the chip of the host
-        code = None if chip is None else gate.check_reason(catalog, key, chip, host.os_name)
-        if code is not None and state in USABLE_STATES:
-            reason = gate.REASONS[code]
-        return EpCandidate(key, row["ep_name"], "ready" if state == "builtin" else state, precision_order=order, reason=reason,
-                           failed_locally=code in gate.FAILED_CODES, needs_check=code == gate.NEEDS_CHECK)
-    device_key, gpu = next(iter(ep_gpus(catalog, key, host)), (None, None))
-    state, _, reason = store.pack_state(catalog, key, gpu, device_key, host.os_build)
-    code = None if gpu is None else gate.check_reason(catalog, key, gpu, host.os_name)
+    row, pack, target = catalog.ep(key), catalog.pack(key), target_of(catalog, key, host)
+    state, _, reason = target.state()
+    code = gate.check_reason(target)
     if code is not None and state in USABLE_STATES:
         reason = gate.REASONS[code]
-    flags = (code in gate.FAILED_CODES, code == gate.NEEDS_CHECK)
-    if pack is None:  # a built-in EP that runs on one GPU
-        return EpCandidate(key, row["ep_name"], "ready" if state == "builtin" else state, None, device_key, order, reason, *flags)
-    return EpCandidate(key, pack["ep_name"], state, pack["id"], device_key, order, reason, *flags)
+    return EpCandidate(key, (pack or row)["ep_name"], "ready" if state == "builtin" else state, pack["id"] if pack else None, target.device_key,
+                       tuple(row["precision_order"]), reason, failed_locally=code in gate.FAILED_CODES, needs_check=code == gate.NEEDS_CHECK)
 
 
 def recommend(form: str, host: HostInfo | None = None) -> EpRecommendation:
