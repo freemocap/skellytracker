@@ -580,3 +580,49 @@ def test_with_the_check_rule_off_an_opted_in_directml_runs_and_a_local_failure_s
     with pytest.raises(EpUnavailableError) as refusal:
         eps.build_session(b"model", execution_provider="directml", device_key="gpu:8086:a780:0")
     assert refusal.value.reason_code == "quick-check-needed"
+
+
+class NamedOutputs:
+    """A session that declares `shapes` by name and returns `outputs` in the order it has them."""
+
+    def __init__(self, shapes, outputs):
+        self.shapes, self.outputs = shapes, outputs
+
+    def get_outputs(self):
+        return [types.SimpleNamespace(name=name, shape=shape) for name, shape in self.shapes.items()]
+
+    def run(self, output_names, inputs):
+        return self.outputs
+
+
+X, Y = np.zeros((3, 133, 384), np.float32), np.ones((3, 133, 512), np.float32)
+SIMCC = {"simcc_x": [3, 133, 384], "simcc_y": [3, 133, 512]}
+
+
+@pytest.mark.parametrize(("shapes", "names", "returned", "expected"), [
+    (SIMCC, ["simcc_x", "simcc_y"], [X, Y], [X, Y]),
+    (SIMCC, ["simcc_x", "simcc_y"], [Y, X], [X, Y]),  # MIGraphX: the values are right and the names are not
+    (SIMCC, ["simcc_y", "simcc_x"], [X, Y], [Y, X]),
+    (SIMCC, None, [Y, X], [X, Y]),
+    ({"simcc_x": ["batch", 133, 384], "simcc_y": [None, 133, 512]}, None, [Y, X], [X, Y]),
+    ({"boxes": [3, 8400, 4], "scores": [3, 8400]}, None, [np.ones((3, 8400)), np.zeros((3, 8400, 4))], None),
+], ids=["right", "swapped", "asked-in-the-other-order", "all-outputs", "dynamic-batch", "other-rank"])
+def test_an_output_under_the_wrong_name_goes_back_to_its_name(shapes, names, returned, expected):
+    found = session.run_session(NamedOutputs(shapes, returned), names, {})
+    for output, wanted in zip(found, expected or returned[::-1], strict=True):
+        assert output is wanted
+
+
+@pytest.mark.parametrize(("shapes", "returned"), [
+    (SIMCC, [X, X]),
+    (SIMCC, [X, np.zeros((3, 133, 999))]),
+    ({"a": [None, 4], "b": [2, None]}, [np.zeros((2, 5)), np.zeros((2, 4))]),
+], ids=["one-output-twice", "unknown-shape", "more-than-one-place"])
+def test_outputs_that_no_shape_can_place_raise(shapes, returned):
+    with pytest.raises(RuntimeError, match="cannot be matched to their names"):
+        session.run_session(NamedOutputs(shapes, returned), None, {})
+
+
+def test_one_output_keeps_its_place_with_any_shape():
+    odd = np.zeros((1, 2))
+    assert session.run_session(NamedOutputs({"y": [1, 3]}, [odd]), None, {})[0] is odd

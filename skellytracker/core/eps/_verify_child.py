@@ -44,13 +44,14 @@ def run(job: dict) -> dict:
             return result
         result.update(level="L3", ok=False)
         model, x = _probe_model.model_bytes(), _probe_model.probe_input()
-        (reference,) = onnxruntime.InferenceSession(model, providers=["CPUExecutionProvider"]).run(None, {"x": x})
+        reference = onnxruntime.InferenceSession(model, providers=["CPUExecutionProvider"]).run(None, {"x": x})
         trial, _, _ = session.open_session(model, load_catalog(), key, {}, gpu, device_key, strict=True)
-        (output,) = trial.run(None, {"x": x})
+        outputs = session.run_session(trial, None, {"x": x})
         ops_by_ep: dict[str, set[str]] = {}
         for subgraph in trial.get_provider_graph_assignment_info():
             ops_by_ep.setdefault(subgraph.ep_name, set()).update(node.op_type for node in subgraph.get_nodes())
-        diff = float(np.max(np.abs(output.astype(np.float64) - reference.astype(np.float64))))
+        diff = float(np.max([np.max(np.abs(output.astype(np.float64) - expected.astype(np.float64)))
+                             for output, expected in zip(outputs, reference, strict=True)]))
         result["max_abs_diff"] = None if np.isnan(diff) else diff
         result["reason"] = judge(ops_by_ep, ep_name, result["max_abs_diff"], job["atol"])
         result["ok"] = result["reason"] is None

@@ -394,7 +394,7 @@ def test_a_close_during_a_detect_call_lets_the_call_end_and_a_later_call_raises_
         """The session of the detector, with a `close` of the detector in the middle of each run."""
 
         def __init__(self, session: Any) -> None:
-            self.get_inputs, self.session = session.get_inputs, session
+            self.get_inputs, self.get_outputs, self.session = session.get_inputs, session.get_outputs, session
 
         def run(self, names: Any, feed: Any) -> Any:
             detector.close()

@@ -2,7 +2,7 @@
 
 `run_session()` runs one call of a session. An out-of-memory error of ONNX Runtime at the build, at
 the warm-up run or during a call is a `VRAMExhaustionError`. No code retries the call or changes the
-batch.
+batch. An output that an EP returns under the name of another output goes back to its name.
 
 skellytracker never runs a session on an other EP than the requested EP. A node of the model can
 run on the CPU EP: `SessionReport.cpu_nodes` and `cpu_op_types` report it. `build_session()` serves
@@ -148,13 +148,44 @@ def run_session(session, output_names, inputs: Mapping) -> list:
     """Run one call of a session. Each call of the generic detectors and of a pipeline run uses this function.
 
     An error of ONNX Runtime with an out-of-memory text raises `VRAMExhaustionError`, with no
-    retry. Each other error passes through with no change.
+    retry. Each other error passes through with no change. The outputs are in the order of
+    `output_names`, also for an EP that mixes them up (`outputs_by_name`).
     """
     try:
-        return session.run(output_names, inputs)
+        outputs = session.run(output_names, inputs)
     except Exception as error:  # noqa: BLE001 - ONNX Runtime raises its own error types
         _raise_out_of_memory(error)
         raise
+    return outputs_by_name(session, output_names, outputs)
+
+
+def outputs_by_name(session, output_names, outputs: list) -> list:
+    """Return `outputs` in the order of `output_names`, from the shapes that the model file declares.
+
+    MIGraphX can return the outputs of a model under the wrong names, with no error
+    (https://github.com/onnxruntime/onnxruntime-ep-amdgpu/issues/150). Raise `RuntimeError` when the
+    shapes do not give one place for each output: wrong keypoints with no error are worse.
+
+    shortcut: two outputs with one declared shape can change places unseen. No model of the package has
+    them. Compare the values with the CPU EP when one does.
+    """
+    if len(outputs) < 2:
+        return outputs
+    declared = {item.name: item.shape for item in session.get_outputs()}
+    wanted = [declared[name] for name in output_names or declared]
+    if all(_fits(output.shape, shape) for output, shape in zip(outputs, wanted, strict=True)):
+        return outputs
+    places = [[index for index, output in enumerate(outputs) if _fits(output.shape, shape)] for shape in wanted]
+    if any(len(place) != 1 for place in places) or len({place[0] for place in places}) != len(outputs):
+        raise RuntimeError(f"The Execution Provider returned outputs with the shapes {[output.shape for output in outputs]}, "
+                           f"and the model declares {wanted}. The outputs cannot be matched to their names.")
+    return [outputs[place[0]] for place in places]
+
+
+def _fits(shape: tuple[int, ...], declared: list) -> bool:
+    """True if `shape` agrees with a declared shape. A dimension with no fixed size agrees with each size."""
+    return len(shape) == len(declared) and all(
+        not isinstance(size, int) or size == actual for actual, size in zip(shape, declared, strict=True))
 
 
 def _raise_out_of_memory(error: Exception) -> None:
