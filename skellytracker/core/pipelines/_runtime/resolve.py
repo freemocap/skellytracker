@@ -38,57 +38,27 @@ from skellytracker.core.model_spec.artifacts import HashCache
 from skellytracker.core.model_spec.errors import SidecarError
 from skellytracker.core.model_spec.landmark_schemas import (
     LandmarkSchema,
-    has_bad_point_character,
     load_landmark_schema_registry,
 )
 from skellytracker.core.model_spec.loader import is_in_examples
 from skellytracker.core.model_spec.model import (
-    KeypointSpec,
     ObjectDecodeSpec,
     SidecarModel,
 )
 from skellytracker.core.model_spec.resolution import resolve_sidecar_composition
 from skellytracker.core.model_spec.rules import check_sidecar
 from skellytracker.core.pipelines import canonical
-from skellytracker.core.pipelines._runtime import (
-    mediapipe_tasks,
-    node_assign_keypoints,
-    node_associate,
-    node_boxes_from_points,
-    node_first_of,
-    node_flag_when,
-    node_gate,
-    node_hold_boxes,
-    node_merge,
-    node_redetect_trigger,
-    node_smooth_boxes,
-    node_smooth_keypoints,
-)
+from skellytracker.core.pipelines._runtime import mediapipe_tasks
+from skellytracker.core.pipelines._runtime.node import NODE_KINDS
 from skellytracker.core.pipelines.config import PipelineConfig, written_form
 from skellytracker.core.pipelines.node_types import input_items
 from skellytracker.core.pipelines.params import FRAME, PORT_REF, VARIADIC
 from skellytracker.core.pipelines.structure import ref_type
-from skellytracker.core.pipelines.values import Group, PortInfo
+from skellytracker.core.pipelines.values import PortInfo
 from skellytracker.core.pipelines.warnings import PipelineWarning
 
 logger = logging.getLogger(__name__)
 
-MODULES: dict[str, Any] = {
-    "mediapipe_tasks": mediapipe_tasks,
-    "boxes_from_points": node_boxes_from_points,
-    "hold_boxes": node_hold_boxes,
-    "gate": node_gate,
-    "first_of": node_first_of,
-    "assign_keypoints": node_assign_keypoints,
-    "merge": node_merge,
-    "flag_when": node_flag_when,
-    "smooth_keypoints": node_smooth_keypoints,
-    "smooth_boxes": node_smooth_boxes,
-    "redetect_trigger": node_redetect_trigger,
-    "associate": node_associate,
-}
-"""The module of each node type that is not `onnx_model`."""
-TEMPORAL_TYPES = ("smooth_boxes", "smooth_keypoints", "redetect_trigger")
 INSTANCE_TYPES = ("boxes", "keypoints")
 HOLISTIC_GROUPS = ("body", "right_hand", "left_hand", "face")
 """The groups of the output `holistic`, in column order (V-pipeline.outputs-4)."""
@@ -168,11 +138,9 @@ class ResolvedPipeline:
                 if item.node != FRAME and item.node not in upstream:
                     upstream.add(item.node)
                     stack.append(item.node)
-        # `associate` keeps a state, and its input can have I > 1, so it is not in TEMPORAL_TYPES (V-pipeline.graph-11).
-        temporal = TEMPORAL_TYPES + ("associate",) + (("mediapipe_tasks",) if running_mode in mediapipe_tasks.TEMPORAL_IN else ())
         return tuple(
             node_id for node_id in self.order
-            if any(item.prev for item in self.nodes[node_id].inputs) or (self.nodes[node_id].type in temporal and node_id in upstream)
+            if any(item.prev for item in self.nodes[node_id].inputs) or (running_mode in NODE_KINDS[self.nodes[node_id].type].temporal_in and node_id in upstream)
         )
 
     def port_info(self, node: str, port: str) -> PortInfo:
@@ -185,60 +153,6 @@ def _merge(base: Any, changes: Any) -> Any:
     if isinstance(base, dict) and isinstance(changes, dict):
         return {**base, **{key: _merge(base.get(key), value) for key, value in changes.items()}}
     return copy.deepcopy(changes)
-
-
-def keypoint_port_info(node_id: str, keypoint: KeypointSpec, schema: LandmarkSchema, boxes: PortInfo) -> PortInfo:
-    """Return the facts of the port `keypoints` of a top-down keypoint model (pipeline.graph, Behaviour items 7 and 8).
-
-    A schema with one group gives the group the id of the node. The rows and the instance source
-    come from the `boxes` input. An edge with a derived point name is not in `edges`.
-    """
-    from skellytracker.core.detectors.generic.overlay import (
-        overlay_edges,  # the package `generic` imports the detectors
-    )
-
-    bad = [name for name in keypoint.point_names if has_bad_point_character(name)]
-    if bad:
-        raise ValueError(f"V-pipeline.graph-8: {node_id}: the point name {bad[0]!r} of the sidecar has `/` or whitespace")
-    if list(schema.point_names) != keypoint.point_names:
-        raise ValueError(f"{node_id}: the point names of the sidecar are not the point names of the landmark schema {schema.name}")
-    names: list[str] = []
-    groups: list[Group] = []
-    group_of: dict[str, str] = {}
-    for part in schema.groups:
-        name = node_id if len(schema.groups) == 1 else part.name
-        groups.append(Group(name, len(names), len(part.points), schema.name))
-        names += [f"{name}/{point}" for point in part.points]
-        group_of.update(dict.fromkeys(part.points, name))
-    edges = tuple(
-        (f"{group_of[a]}/{a}", f"{group_of[b]}/{b}") for a, b in overlay_edges(keypoint) if a in group_of and b in group_of
-    )
-    return PortInfo(
-        "keypoints", max_instances=boxes.max_instances, instance_source=boxes.instance_source, point_names=tuple(names),
-        groups=tuple(groups), geometry=keypoint.geometry, depth_unit=keypoint.decode.depth_unit if keypoint.geometry == "3d" else None,
-        edges=edges, tracked=boxes.tracked,
-    )
-
-
-def canonical_point_names(infos: list[PortInfo], registry: dict[str, LandmarkSchema]) -> dict[str, str]:
-    """Return point name -> canonical point name of the points of `infos` (node.assign_keypoints step 5, node.merge step 3).
-
-    The canonical name of a point is the name of the first passthrough entry whose source is that
-    point, in the region of the group of the point in its schema file.
-    """
-    found: dict[str, str] = {}
-    for info in infos:
-        for group in info.groups:
-            schema = registry.get(group.landmark_schema or "")
-            if schema is None:
-                continue
-            parts = schema.groups if len(schema.groups) == 1 else [part for part in schema.groups if part.name == group.name]
-            for part in parts:
-                column = {point: group.start + position for position, point in enumerate(part.points)}
-                for canonical_name, source in schema.canonical_mapping.get(part.name, {}).items():
-                    if isinstance(source, str) and source in column:
-                        found.setdefault(info.point_names[column[source]], canonical_name)
-    return found
 
 
 class _Resolver:
@@ -400,23 +314,7 @@ class _Resolver:
 
     def node_facts(self, node: Any, inputs: Any) -> tuple[dict[str, PortInfo], list[dict[str, Any]]]:
         """Return the facts of the output ports of a node and its load warnings. It does the load checks of the node."""
-        if node.type == "assign_keypoints":
-            return node_assign_keypoints.output_info(node.id, node.params, inputs, canonical=canonical_point_names(list(inputs.values()), self.registry))
-        if node.type == "merge":
-            regions = {name: tuple(group.name for group in schema.groups) for name, schema in self.registry.items()}
-            return node_merge.output_info(
-                node.id, node.params, inputs, canonical=canonical_point_names(list(inputs.values()), self.registry),
-                layout_info=node_merge.layout(node.params.format, self.registry), regions=regions,
-            )
-        if node.type != "onnx_model":
-            return MODULES[node.type].output_info(node.id, node.params, inputs)
-        model, rows = self.models[node.id], node.params.max_instances
-        if model.kind == "object":
-            return {"boxes": PortInfo("boxes", max_instances=rows, instance_source=node.id, class_names=tuple(model.sidecar.object.classes))}, []
-        keypoint = model.sidecar.keypoint
-        if keypoint.landmark_schema not in self.registry:
-            raise ValueError(f"{node.id}: the landmark schema {keypoint.landmark_schema!r} is not in the registry")
-        return {"keypoints": keypoint_port_info(node.id, keypoint, self.registry[keypoint.landmark_schema], inputs["boxes"])}, []
+        return NODE_KINDS[node.type].output_info(node, inputs, self.registry, self.models.get(node.id))
 
     def port_facts(self) -> dict[str, dict[str, PortInfo]]:
         """Return the facts of the output ports of each node, before the last pass checks them.
@@ -469,11 +367,7 @@ class _Resolver:
                 PipelineWarning(item["code"], item["message"], tuple(item.get("node_ids", (node_id,))), dict(item.get("details", {})))
                 for item in found
             ]
-            infos, module = None, MODULES.get(node.type)
-            if node.type in ("assign_keypoints", "merge"):
-                infos = module.prepare(node_id, node.params, inputs, outputs, canonical=canonical_point_names(list(inputs.values()), self.registry))
-            elif hasattr(module, "prepare"):
-                infos = module.prepare(node_id, node.params, inputs, outputs)
+            infos = NODE_KINDS[node.type].prepare(node, inputs, outputs, self.registry)
             nodes[node_id] = ResolvedNode(node_id, node.type, node, self.inputs[node_id], inputs, outputs, infos, self.models.get(node_id))
 
         self.check_rows(nodes)
@@ -497,7 +391,7 @@ class _Resolver:
         for node in nodes.values():
             infos = list(node.inputs_info.values()) if isinstance(node.inputs_info, dict) else node.inputs_info
             for item, info in zip(node.inputs, infos, strict=True):
-                if (node.type in TEMPORAL_TYPES or item.prev) and info.port_type in INSTANCE_TYPES and info.max_instances != 1:
+                if (NODE_KINDS[node.type].one_row or item.prev) and info.port_type in INSTANCE_TYPES and info.max_instances != 1:
                     ref = f"{item.node}.{item.port}{'@prev' if item.prev else ''}"
                     raise ValueError(
                         f"V-pipeline.graph-11: {node.id}: the input {ref} has I = {info.max_instances}; "
@@ -508,13 +402,7 @@ class _Resolver:
         """Check V-pipeline.graph-10: the groups that the nodes of the file make have unique names."""
         made: dict[str, str] = {}
         for node in nodes.values():
-            names: list[str] = []
-            if node.type in ("onnx_model", "mediapipe_tasks"):
-                names = [group.name for info in node.outputs_info.values() for group in info.groups]
-            elif node.type == "assign_keypoints":  # `merge` makes no group: it gives each part the group of its input name
-                target = {group.name for group in node.inputs_info["target"].groups}
-                names = [slot for slot in node.node.params.slots if slot not in target]
-            for name in names:
+            for name in NODE_KINDS[node.type].made_groups(node.node, node.inputs_info, node.outputs_info):
                 if name in made:
                     raise ValueError(f"V-pipeline.graph-10: the nodes {made[name]} and {node.id} both make the group {name!r}")
                 made[name] = node.id
@@ -615,8 +503,6 @@ __all__ = [
     "ResolvedModel",
     "ResolvedNode",
     "ResolvedPipeline",
-    "canonical_point_names",
-    "keypoint_port_info",
     "resolve",
     "sidecar_hashes",
 ]

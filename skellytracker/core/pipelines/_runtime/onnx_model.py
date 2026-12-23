@@ -15,7 +15,6 @@ import numpy as np
 from skellytracker.core.pipelines._runtime.resolve import ResolvedNode
 from skellytracker.core.pipelines.values import InstanceBoxes
 
-READS_EMPTY: frozenset[str] = frozenset()
 Timer = Callable[[str, int, int], None]
 
 

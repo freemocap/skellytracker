@@ -35,7 +35,6 @@ from skellytracker.core.errors import (
 )
 from skellytracker.core.pipelines import timing as timing_module
 from skellytracker.core.pipelines._runtime import (
-    mediapipe_tasks,
     onnx_model,
     sessions,
     taps,
@@ -45,8 +44,8 @@ from skellytracker.core.pipelines._runtime.context import (
     FrameContext,
     TimestampOrderError,
 )
+from skellytracker.core.pipelines._runtime.node import NODE_KINDS, RUNNING_MODES
 from skellytracker.core.pipelines._runtime.resolve import (
-    MODULES,
     ResolvedNode,
     ResolvedPipeline,
     resolve,
@@ -60,8 +59,6 @@ from skellytracker.core.pipelines.warnings import PipelineWarning
 
 logger = logging.getLogger(__name__)
 
-RUNNING_MODES = ("image", "video", "live")
-INFERENCE_TYPES = ("onnx_model", "mediapipe_tasks")
 BATCH_LIMITED_BY_STATE = "batch_limited_by_state"
 # rotation_deg (clockwise) -> the `cv2.rotate` code, or None for no turn.
 ROTATIONS = {0: None, 90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
@@ -192,7 +189,7 @@ class Executor:
             if node_id in self.runs:
                 raise ValueError(f"V-pipeline.running-5: the node {node_id} runs, but its output port {node_id}.{port} is replayed")
         self.order = [node_id for node_id in resolved.order if node_id in self.runs]
-        self.inference_nodes = [node.id for node in config.nodes if node.type in INFERENCE_TYPES]
+        self.inference_nodes = [node.id for node in config.nodes if NODE_KINDS[node.type].runs_inference]
         self.params: dict[str, Any] = {node_id: node.node.params for node_id, node in resolved.nodes.items()}
         self.infos: dict[str, Any] = {node_id: node.infos for node_id, node in resolved.nodes.items()}
         self.prev_ports = sorted({(item.node, item.port) for node_id in self.order for item in resolved.nodes[node_id].inputs if item.prev})
@@ -229,9 +226,9 @@ class Executor:
             opened = self._open_sessions()
             self.reports = {node_id: [item.report for item in items] for node_id, items in opened.items()}
             for node_id in self.order:
-                if resolved.nodes[node_id].type == "mediapipe_tasks":
-                    for camera_id in self.camera_ids:
-                        self.states[(camera_id, node_id)] = mediapipe_tasks.make_state(self.params[node_id], running_mode, node_id)
+                kind = NODE_KINDS[resolved.nodes[node_id].type]
+                for camera_id in self.camera_ids:
+                    self.states[(camera_id, node_id)] = kind.make_state(self.params[node_id], running_mode, node_id)
             items = self._node_items(opened)
             # `config` stays a parameter: `set_params` changes the config of the run, and a manifest and a header hold its hash.
             self.make_manifest = functools.partial(
@@ -406,7 +403,7 @@ class Executor:
         if inputs.get("run_if") is False:
             return True
         required = BY_TYPE[node.type].required_inputs + (("boxes",) if node.model is not None and node.model.kind == "top_down" else ())
-        reads = onnx_model.READS_EMPTY if node.type == "onnx_model" else MODULES[node.type].READS_EMPTY
+        reads = NODE_KINDS[node.type].reads_empty
         return any(name in inputs and name not in reads and is_empty(inputs[name]) for name in required)
 
     def process(self, frames: Mapping[Any, Any]) -> dict[Any, dict[str, Any]]:
@@ -435,6 +432,7 @@ class Executor:
 
         for node_id in self.order:
             node = self.resolved.nodes[node_id]
+            kind = NODE_KINDS[node.type]
             ready: dict[Any, Any] = {}
             node_start = clock()
             for camera_id in cameras:
@@ -443,12 +441,12 @@ class Executor:
                     values[camera_id].update({(node_id, port): info.empty() for port, info in node.outputs_info.items()})
                 else:
                     ready[camera_id] = inputs
-            if node.type == "onnx_model":
+            if node.model is not None:
                 self._run_model(node, ready, frames, values, events)
             else:
                 for camera_id, inputs in ready.items():
                     try:
-                        outputs, state = MODULES[node.type].run(
+                        outputs, state = kind.run(
                             self.params[node_id], inputs, self.states.get((camera_id, node_id)), contexts[camera_id], self.infos[node_id],
                         )
                     except TimestampOrderError as exc:
@@ -457,7 +455,7 @@ class Executor:
                     values[camera_id].update({(node_id, port): value for port, value in outputs.items()})
                 if ready and f"{node_id}.run" in self.spans_on:
                     events.append(timing_module.make_event([(frames[c].frame_index, c) for c in ready], node_id, "run", node_start, clock()))
-            if node.type in INFERENCE_TYPES:
+            if kind.runs_inference:
                 for camera_id in ready:
                     node_ran[camera_id][node_id] = True
 
@@ -578,8 +576,7 @@ class Executor:
         if self.writer is not None:
             closes.append(self.writer.close)
         closes += [
-            functools.partial(mediapipe_tasks.close_state, state) for (_, node_id), state in self.states.items()
-            if self.resolved.nodes[node_id].type == "mediapipe_tasks"
+            functools.partial(NODE_KINDS[self.resolved.nodes[node_id].type].close_state, state) for (_, node_id), state in self.states.items()
         ]
         closes += [*(runner.close for runner in self.models.values()), self.sessions.close]
         self.states.clear()

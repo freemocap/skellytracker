@@ -14,7 +14,8 @@ from skellytracker.core.detectors.catalog import load_detector_sidecar
 from skellytracker.core.model_spec.landmark_schemas import load_landmark_schema_registry
 from skellytracker.core.pipelines._runtime import mediapipe_tasks
 from skellytracker.core.pipelines._runtime import resolve as resolve_module
-from skellytracker.core.pipelines._runtime.resolve import keypoint_port_info, resolve
+from skellytracker.core.pipelines._runtime.node import keypoint_port_info
+from skellytracker.core.pipelines._runtime.resolve import resolve
 from skellytracker.core.pipelines.catalog import (
     PACKAGE_PIPELINE_ROOT,
     get_pipeline,
