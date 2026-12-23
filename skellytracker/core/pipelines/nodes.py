@@ -140,7 +140,7 @@ def list_node_types() -> list[NodeTypeInfo]:
             outputs=tuple(NodePort(name, "output", kind, False) for name, kind in node.outputs.items()),
             any_from=tuple(node.any_from),
             timing_spans=tuple(node.timing_spans),
-            params=tuple(_param(name, field, types, node.__module__) for name, field, types in _fields(node.Params.model_fields)),
+            params=tuple(_param(name, field, types, node.Params.__module__) for name, field, types in _fields(node.Params.model_fields)),
             params_schema=node.Params.model_json_schema(),
         )
         for node in NODE_TYPES
