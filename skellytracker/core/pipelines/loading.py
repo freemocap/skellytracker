@@ -79,7 +79,7 @@ def read_pipeline_file(path: Path | str) -> Any:
 
 def _validate(data: Any) -> PipelineConfig:
     if not isinstance(data, Mapping):
-        raise ValueError("V-pipeline.file-4: the top level of a pipeline config must be a mapping")
+        raise ValueError("V-pipeline.file-4: the top level of a pipeline config must be a mapping")  # noqa: TRY004 - a bad value of a file
     config = PipelineConfig.model_validate(dict(data))
     if config.schema_version not in IMPLEMENTED_VERSIONS:
         raise ValueError(

@@ -120,9 +120,9 @@ def create_detector(
     entry = get_detector(key, user_root)
     size = sidecar.default_size if size is None else size
     if entry.role == ("object_detector",):
-        make: Any = lambda session: GenericObjectDetector(sidecar, size, precision, session, object_decode)  # noqa: E731
+        make: Any = lambda session: GenericObjectDetector(sidecar, size, precision, session, object_decode)
     elif entry.role == ("keypoint_detector",):
-        make = lambda session: GenericKeypointDetector(sidecar, size, precision, session)  # noqa: E731
+        make = lambda session: GenericKeypointDetector(sidecar, size, precision, session)
     else:
         raise DetectorUnavailableError(f"{entry.key} is unavailable: this release has no generic detector for the role {list(entry.role)}")
     make(None)  # the checks of the detector, before the download and the session

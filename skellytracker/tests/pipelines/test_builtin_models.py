@@ -37,7 +37,7 @@ def private_folders(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytes
     monkeypatch.delenv(catalog.USER_ROOT_VARIABLE, raising=False)
 
 
-def start_or_skip(running_mode: str, execution_provider: str, key: str = BUILT_IN):  # noqa: ANN201
+def start_or_skip(running_mode: str, execution_provider: str, key: str = BUILT_IN):
     try:
         return start_pipeline(load_pipeline(key), camera_ids=[0], running_mode=running_mode, execution_provider=execution_provider)
     except MissingDependencyError as error:  # only an absent ONNX file: each other start error is a failure
@@ -60,7 +60,7 @@ def check_result(run: Any, result: dict[str, Any], image: np.ndarray) -> None:
     """
     height, width = image.shape[:2]
     schema = run.output_schema["wholebody"]
-    ports = run._executor.port_values[0]  # noqa: SLF001
+    ports = run._executor.port_values[0]
     points, crop = ports[("wholebody", "keypoints")], ports[("crop", "boxes")]
     assert (result["image_width"], result["image_height"]) == (width, height)
     assert points.xy.shape == (1, 133, 2) and points.z is None and points.geometry == "2d" and points.score.shape == (1, 133)
@@ -73,7 +73,7 @@ def check_result(run: Any, result: dict[str, Any], image: np.ndarray) -> None:
     good = points.xy[0, points.score[0] > 0.4]  # the crop box holds the points of the person
     assert (np.abs(good - [cx, cy]) <= [w / 2, h / 2]).all(axis=1).mean() > 0.9
     delivered, boxes = result["wholebody"], result["boxes"]
-    canonical = to_canonical(points, run._executor.resolved.port_info("wholebody", "keypoints").groups)  # noqa: SLF001
+    canonical = to_canonical(points, run._executor.resolved.port_info("wholebody", "keypoints").groups)
     assert delivered.xy.shape == (1, 137, 2) and delivered.z is None and list(delivered.point_names) == schema["point_names"]
     np.testing.assert_array_equal(delivered.xy, canonical.xy)
     np.testing.assert_array_equal(delivered.score, canonical.score)
@@ -100,7 +100,7 @@ def video_run(test_video_path: Path, execution_provider: str, precision: str, ke
     frames = read_frames(test_video_path, FRAMES)
     with start_or_skip("video", execution_provider, key) as run:
         check_schema(run)
-        plans = run._executor.plans  # noqa: SLF001
+        plans = run._executor.plans
         codes = [warning.code for warning in run.warnings]
         print(f"\n{execution_provider}: precision {({key: plan.precision for key, plan in plans.items()})}, warnings {codes}")
         for warning in run.warnings:

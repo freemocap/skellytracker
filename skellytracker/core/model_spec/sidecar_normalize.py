@@ -136,7 +136,7 @@ def parse_selector(selector: str) -> tuple[tuple[str, ...], str | None]:
     Raise `ValueError` when the selector is not well formed.
     """
     if not isinstance(selector, str):
-        raise ValueError(f"a selector is a string, not {type(selector).__name__}")
+        raise ValueError(f"a selector is a string, not {type(selector).__name__}")  # noqa: TRY004 - a bad value of a sidecar
     path, separator, value = selector.partition("=")
     segments = tuple(path.split("."))
     for segment in segments:

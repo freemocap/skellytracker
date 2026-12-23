@@ -8,20 +8,20 @@ from typing import Any
 import numpy as np
 import pytest
 
-import skellytracker.core.pipelines as pipelines  # noqa: E402
-from skellytracker.core.errors import (  # noqa: E402
+from skellytracker.core import pipelines
+from skellytracker.core.errors import (
     CallRefusedError,
     RunClosedError,
     SetParamsRefusedError,
     VRAMExhaustionError,
 )
-from skellytracker.core.pipelines import (  # noqa: E402
+from skellytracker.core.pipelines import (
     Frame,
     PipelineRun,
     load_pipeline,
     start_pipeline,
 )
-from skellytracker.tests.pipelines.pipeline_models import (  # noqa: E402
+from skellytracker.tests.pipelines.pipeline_models import (
     KEYPOINT_NAME,
     OBJECT_NAME,
     detector_pipeline,

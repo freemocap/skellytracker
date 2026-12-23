@@ -10,6 +10,7 @@ import importlib.resources
 import os
 import sys
 import tempfile
+from pathlib import Path
 
 
 def main() -> int:
@@ -23,7 +24,7 @@ def main() -> int:
     metrics.LiveSampler().sample([os.getpid()])
     out = os.path.join(tempfile.mkdtemp(), "status.ini")
     assert eps_cli(["status", "--format", "ini", "--out", out]) == 0, "status failed"
-    assert open(out, "rb").read(2) == bytes([0xFF, 0xFE]), "status.ini has no BOM"
+    assert Path(out).read_bytes()[:2] == bytes([0xFF, 0xFE]), "status.ini has no BOM"
     assert "onnxruntime" not in sys.modules, "status imported onnxruntime"
     assert eps.recommend("accuracy").chosen.ep_key == "cpu"
     package = importlib.resources.files("skellytracker.core")

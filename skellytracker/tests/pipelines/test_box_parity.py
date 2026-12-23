@@ -110,7 +110,7 @@ def test_the_box_logic_of_the_built_in_agrees_with_the_recording_of_sfn26(record
                 differences.append(f"frame {k}: boxes present is {bool(crop.present[0])}, box_present is {data['box_present'][k]}")
             elif crop.present[0]:
                 xyxy = crop.xyxy[0]
-                np.testing.assert_array_equal(xyxy, box_to_xyxy(run._executor.port_values[0][("crop", "boxes")].boxes[0]))  # noqa: SLF001
+                np.testing.assert_array_equal(xyxy, box_to_xyxy(run._executor.port_values[0][("crop", "boxes")].boxes[0]))
                 error = float(np.abs(xyxy - data["smoothed_box"][k]).max())
                 if not error <= 1e-6:
                     differences.append(f"frame {k}: boxes {xyxy.tolist()} differs from smoothed_box {data['smoothed_box'][k].tolist()} by {error} px")

@@ -5,6 +5,7 @@ import os
 import platform
 import sys
 import threading
+from typing import ClassVar
 
 import pytest
 
@@ -146,7 +147,7 @@ def test_probe_host_has_no_hostname(monkeypatch):
     assert info.memory_total_bytes > 0 and info.cpu_logical_cores
     assert info.cpu_max_frequency_hz is None or 2e8 < info.cpu_max_frequency_hz < 1e10
     assert node and node not in repr(dataclasses.asdict(info)).lower()
-    assert [g for g in info.gpus if g.nvidia][0].nvidia.uuid.startswith("GPU-")
+    assert next(g for g in info.gpus if g.nvidia).nvidia.uuid.startswith("GPU-")
 
 
 @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork is POSIX only")
@@ -294,7 +295,7 @@ def test_windows_registry_readers_on_a_fake_registry():
 
     class FakeRegistry:
         HKEY_LOCAL_MACHINE = 0
-        values = {("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString"): "Intel(R) Core(TM) i7 ",
+        values: ClassVar[dict] = {("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString"): "Intel(R) Core(TM) i7 ",
                   ("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "~MHz"): 3408,
                   ("HARDWARE\\DESCRIPTION\\System\\BIOS", "SystemManufacturer"): "VMware, Inc.",
                   ("HARDWARE\\DESCRIPTION\\System\\BIOS", "SystemProductName"): "VMware Virtual Platform"}

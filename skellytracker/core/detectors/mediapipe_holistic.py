@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 import cv2
 import mediapipe as mp
@@ -134,7 +134,7 @@ class HolisticRunner:
         if self._finalizer.detach() is not None:
             self._landmarker.close()
 
-    def __enter__(self) -> HolisticRunner:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc_info: object) -> None:

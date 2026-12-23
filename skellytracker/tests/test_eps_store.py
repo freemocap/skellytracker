@@ -11,6 +11,7 @@ import types
 import urllib.request
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
@@ -231,7 +232,7 @@ def test_trust_store_order_and_system_proxy(monkeypatch):
     assert urllib.request.getproxies()["https"] == "http://proxy.test:3128"
     opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=_download.ssl_context()))
     assert any(isinstance(handler, urllib.request.ProxyHandler) for handler in opener.handlers)
-    assert "import certifi" not in open(_download.__file__, encoding="utf-8").read()
+    assert "import certifi" not in Path(_download.__file__).read_text(encoding="utf-8")
 
 
 def wheel(members: dict[str, bytes]) -> bytes:

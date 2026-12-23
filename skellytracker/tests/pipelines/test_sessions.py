@@ -11,29 +11,37 @@ from typing import Any
 import numpy as np
 import pytest
 
-from skellytracker.core.detectors.catalog import get_detector, load_detector_sidecar  # noqa: E402
-from skellytracker.core.detectors.generic import download, ensure_artifact  # noqa: E402
-from skellytracker.core.detectors.generic import session as generic_session  # noqa: E402
-from skellytracker.core.eps import session as eps_session  # noqa: E402
-from skellytracker.core.eps.records import RunDevice  # noqa: E402
-from skellytracker.core.errors import (  # noqa: E402
+from skellytracker.core.detectors.catalog import (
+    get_detector,
+    load_detector_sidecar,
+)
+from skellytracker.core.detectors.generic import download, ensure_artifact
+from skellytracker.core.detectors.generic import (
+    session as generic_session,
+)
+from skellytracker.core.eps import session as eps_session
+from skellytracker.core.eps.records import RunDevice
+from skellytracker.core.errors import (
     EpRequestError,
     EpUnavailableError,
     MissingDependencyError,
     VRAMExhaustionError,
 )
-from skellytracker.core.pipelines import (  # noqa: E402
+from skellytracker.core.pipelines import (
     Frame,
     check_pipeline,
     load_pipeline,
     start_pipeline,
 )
-from skellytracker.core.pipelines._runtime import mediapipe_tasks, sessions  # noqa: E402
-from skellytracker.core.pipelines._runtime.resolve import resolve  # noqa: E402
-from skellytracker.core.pipelines.config import PipelineConfig  # noqa: E402
-from skellytracker.tests.detectors.onnx_models import object_model  # noqa: E402
-from skellytracker.tests.detectors.test_generic_download import fake_fetch  # noqa: E402
-from skellytracker.tests.pipelines.pipeline_models import (  # noqa: E402
+from skellytracker.core.pipelines._runtime import (
+    mediapipe_tasks,
+    sessions,
+)
+from skellytracker.core.pipelines._runtime.resolve import resolve
+from skellytracker.core.pipelines.config import PipelineConfig
+from skellytracker.tests.detectors.onnx_models import object_model
+from skellytracker.tests.detectors.test_generic_download import fake_fetch
+from skellytracker.tests.pipelines.pipeline_models import (
     OBJECT_KEY,
     OBJECT_NAME,
     detector_pipeline,

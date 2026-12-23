@@ -189,7 +189,7 @@ def test_the_batch_is_the_array_of_the_next_call_so_a_caller_that_keeps_it_copie
 
 
 def raised(call: Any) -> tuple[type[BaseException], str]:
-    with pytest.raises(Exception) as found:  # noqa: PT011 - the test compares the error with the error of the reference
+    with pytest.raises(Exception) as found:  # the test compares the error with the error of the reference
         call()
     return found.type, str(found.value)
 

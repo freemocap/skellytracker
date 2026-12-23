@@ -65,7 +65,7 @@ def _try_lock(handle) -> bool:
 def note_session(catalog: EpCatalog, key: str, gpu, os_name: str) -> None:
     """Record that this process opens a session of the EP on the GPU. It never raises: a store that cannot be
     written gives no marker."""
-    global _handle, _path  # noqa: PLW0603 - one marker for the process
+    global _handle, _path  # one marker for the process
     if gate.probe_active() or _exit_requested or gpu is None:
         return
     pair = gate.pair_key(catalog, key, gpu, os_name)
@@ -91,7 +91,7 @@ def note_session(catalog: EpCatalog, key: str, gpu, os_name: str) -> None:
 
 def _clean_exit() -> None:
     """Remove the marker of this process, and reset the count of each of its pairs."""
-    global _handle, _path  # noqa: PLW0603
+    global _handle, _path
     with _guard:
         if _handle is None:
             return
@@ -118,7 +118,7 @@ def note_exit_requested() -> None:
 
     After the call, an end of this process is not an unclean exit. The process writes no new marker.
     """
-    global _exit_requested  # noqa: PLW0603
+    global _exit_requested
     _exit_requested = True
     _clean_exit()
 

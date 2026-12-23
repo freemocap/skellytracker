@@ -581,6 +581,6 @@ print("LOADED", sorted(m for m in sys.modules if m.split(".")[0] in ("mediapipe"
 
 def test_a_load_of_the_built_ins_loads_no_onnxruntime_and_no_mediapipe(tmp_path: Path) -> None:
     result = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", _NO_RUNTIME_AT_LOAD, str(tmp_path)], capture_output=True, text=True, timeout=120,
+        [sys.executable, "-c", _NO_RUNTIME_AT_LOAD, str(tmp_path)], capture_output=True, text=True, timeout=120, check=False,
     )
     assert result.stdout.strip().splitlines()[-1] == "LOADED []", result.stderr[-2000:]

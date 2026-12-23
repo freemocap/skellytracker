@@ -20,7 +20,12 @@ from skellytracker.core.errors import (
 )
 from skellytracker.tests import hw_fakes
 from skellytracker.tests.hw_fakes import GIB, gpu, host
-from skellytracker.tests.test_eps_store import ep_store, fake_pack, lock_urls_to, server  # noqa: F401 - fixtures
+from skellytracker.tests.test_eps_store import (  # noqa: F401 - fixtures
+    ep_store,
+    fake_pack,
+    lock_urls_to,
+    server,
+)
 
 RTX = gpu()
 OLD = gpu(cc="6.1", vram=11 * GIB, bus="0000:03:00.0", device_id=0x1B06, name="GTX 1080 Ti")

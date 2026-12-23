@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
 from skellytracker.core.detectors import sources
@@ -149,7 +149,7 @@ def refresh_model_source(name: str, user_root: Path | str | None = None, *, get:
         _write(source.root / path, data)
     for file in stale:
         file.unlink()
-    state = {"repository": source.repository, "commit": commit, "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "files": models}
+    state = {"repository": source.repository, "commit": commit, "fetched_at": datetime.now(UTC).isoformat(timespec="seconds"), "files": models}
     _write(source.root / sources.STATE_FILE, json.dumps(state, indent=2).encode())
     return SourceRefreshResult(name, commit, tuple(sorted(new)), tuple(sorted(file.relative_to(source.root).as_posix() for file in stale)), unchanged)
 

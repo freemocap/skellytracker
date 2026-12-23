@@ -124,7 +124,7 @@ def detector_pipeline(**person_params: Any) -> dict[str, Any]:
 
 def port_values(run: Any, camera_id: Any = 0) -> dict[str, Any]:
     """Return `<node>.<port>` -> the port value of the last call of `run` for one camera: the internal ports, not the delivered outputs."""
-    return {f"{node}.{port}": value for (node, port), value in run._executor.port_values[camera_id].items()}  # noqa: SLF001
+    return {f"{node}.{port}": value for (node, port), value in run._executor.port_values[camera_id].items()}
 
 
 def image(value: int, height: int = 32, width: int = 32) -> Any:

@@ -18,7 +18,7 @@ from skellytracker.core.detectors import (
     sources,
 )
 from skellytracker.core.pipelines import list_pipelines
-from skellytracker.tests.detectors.test_catalog import (  # noqa: F401, F811 - fixtures
+from skellytracker.tests.detectors.test_catalog import (  # noqa: F401 - fixtures
     BASES,
     DEMO,
     all_sections,

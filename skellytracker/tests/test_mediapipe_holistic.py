@@ -121,7 +121,7 @@ def test_gc_on_the_landmarker_worker_thread_does_not_hang():
     # landmarker: a direct close() there waits on that same thread for ever.
     result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", _GC_ON_WORKER_THREAD],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True, text=True, timeout=120, check=False,
     )
     assert result.stdout.strip().splitlines()[-1] == "ok", result.stderr[-2000:]
 

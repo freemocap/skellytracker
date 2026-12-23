@@ -71,7 +71,7 @@ print("LOADED", loaded, flush=True)
 
 def test_load_functions_load_no_mediapipe():
     result = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", _NO_MEDIAPIPE_AT_LOAD], capture_output=True, text=True, timeout=120,
+        [sys.executable, "-c", _NO_MEDIAPIPE_AT_LOAD], capture_output=True, text=True, timeout=120, check=False,
     )
     assert result.stdout.strip().splitlines()[-1] == "LOADED []", result.stderr[-2000:]
 

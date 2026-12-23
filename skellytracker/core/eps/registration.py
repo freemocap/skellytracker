@@ -97,7 +97,7 @@ def register_pack(ep_key: str, pack: dict, hint: str | None = None) -> Registere
         ep_name = pack["ep_name"]
         try:
             onnxruntime.register_execution_provider_library(ep_name, str(folder / manifest["library"]))
-        except Exception as error:  # noqa: BLE001 - ONNX Runtime raises its own error types
+        except Exception as error:  # ONNX Runtime raises its own error types
             if "already registered" not in str(error).lower():
                 raise EpUnavailableError(f"The EP pack '{pack_id}' does not register: {sanitize_text(str(error))[:500]}") from error
         devices = list(onnxruntime.get_ep_devices())

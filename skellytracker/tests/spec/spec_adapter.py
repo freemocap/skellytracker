@@ -307,7 +307,7 @@ def unproject_boxes_runner(function: Any, case: dict[str, Any]) -> dict[str, Any
 NODES = "skellytracker.core.pipelines._runtime"
 
 
-def node_frame(index: int = 0, timestamp_ms: float | int | None = 0.0, running_mode: str = "video") -> Any:  # noqa: PYI041 (beartype refuses an int for float)
+def node_frame(index: int = 0, timestamp_ms: float | int | None = 0.0, running_mode: str = "video") -> Any:  # beartype refuses an int for float
     from skellytracker.core.pipelines._runtime.context import FrameContext
 
     stamp = None if running_mode == "image" or timestamp_ms is None else float(timestamp_ms)

@@ -3,7 +3,7 @@ name: Fast tests
 on:
   push:
   pull_request:
-    branches: [main]
+    branches: [main, development]
   workflow_dispatch:
 
 jobs:
@@ -29,3 +29,5 @@ jobs:
             ~/.freemocap/skellytracker-models
           key: test-assets-${{ runner.os }}-v1
       - run: uv run pytest -m "not video"
+      # A run of its own: tools/dlc_training and tools/dlc_inference have their own environments.
+      - run: uv run pytest tools/tests

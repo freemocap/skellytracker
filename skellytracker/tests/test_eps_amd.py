@@ -87,7 +87,7 @@ def test_no_install_writes_the_debugger_or_the_trace_decoder_of_the_rocm_wheel(t
         for member in members:
             archive.writestr(member, b"x")
     files: list = []
-    installer._unpack(wheel, wheel.name, tmp_path / "out", files, excludes)  # noqa: SLF001
+    installer._unpack(wheel, wheel.name, tmp_path / "out", files, excludes)
     assert [row[0] for row in files] == ["_rocm_sdk_core/lib/libamdhip64.so.7"]
     assert sorted(path.name for path in (tmp_path / "out").rglob("*") if path.is_file()) == ["libamdhip64.so.7"]
 

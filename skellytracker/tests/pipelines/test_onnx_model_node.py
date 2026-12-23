@@ -6,13 +6,19 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from skellytracker.core.detectors.generic import create_detector  # noqa: E402
-from skellytracker.core.pipelines import Frame, load_pipeline, start_pipeline  # noqa: E402
-from skellytracker.core.pipelines._runtime.onnx_model import OnnxModelRunner  # noqa: E402
-from skellytracker.core.pipelines._runtime.resolve import resolve  # noqa: E402
-from skellytracker.core.pipelines.config import PipelineConfig  # noqa: E402
-from skellytracker.core.pipelines.values import InstanceBoxes  # noqa: E402
-from skellytracker.tests.pipelines.pipeline_models import (  # noqa: E402
+from skellytracker.core.detectors.generic import create_detector
+from skellytracker.core.pipelines import (
+    Frame,
+    load_pipeline,
+    start_pipeline,
+)
+from skellytracker.core.pipelines._runtime.onnx_model import (
+    OnnxModelRunner,
+)
+from skellytracker.core.pipelines._runtime.resolve import resolve
+from skellytracker.core.pipelines.config import PipelineConfig
+from skellytracker.core.pipelines.values import InstanceBoxes
+from skellytracker.tests.pipelines.pipeline_models import (
     KEYPOINT_KEY,
     KEYPOINT_RAW_SCORES,
     KEYPOINT_SCORES,

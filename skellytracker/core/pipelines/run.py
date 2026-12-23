@@ -32,7 +32,7 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 
@@ -193,7 +193,7 @@ class PipelineRun:
         if self._executor.closed:
             raise RunClosedError("the pipeline run is closed")
 
-    def __enter__(self) -> PipelineRun:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc_info: object) -> None:

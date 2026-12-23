@@ -153,7 +153,7 @@ def run_session(session, output_names, inputs: Mapping) -> list:
     """
     try:
         outputs = session.run(output_names, inputs)
-    except Exception as error:  # noqa: BLE001 - ONNX Runtime raises its own error types
+    except Exception as error:  # ONNX Runtime raises its own error types
         _raise_out_of_memory(error)
         raise
     return outputs_by_name(session, output_names, outputs)
@@ -283,13 +283,13 @@ def build_session(model: str | os.PathLike | bytes, *, execution_provider: str, 
         session, ep_name, ep_device_id = open_session(model, catalog, key, dict(options), gpu, device_key, cpu_threads=threads)
     except (EpRequestError, EpUnavailableError):
         raise
-    except Exception as error:  # noqa: BLE001 - ONNX Runtime raises its own error types
+    except Exception as error:  # ONNX Runtime raises its own error types
         raise _failure(error, report, "build") from error
     build_ns = time.perf_counter_ns() - start
     start = time.perf_counter_ns()
     try:
         session.run(None, zero_inputs(session))
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:
         raise _failure(error, report, "warm-up") from error
     warmup_ns = time.perf_counter_ns() - start
     nodes_by_ep, cpu_nodes, cpu_op_types = assignment(session)

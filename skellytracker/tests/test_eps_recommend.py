@@ -278,7 +278,7 @@ def test_recommend_gives_fp32_for_a_gtx_1650(monkeypatch):
 
 def test_precision_gpus_follow_the_device_of_the_run(monkeypatch):
     monkeypatch.setattr(recommendation, "probe_host", lambda: host(RTX_2060, GTX_1650))
-    names = lambda device: sorted(item.name for item in recommendation.precision_gpus("cuda", device))  # noqa: E731
+    names = lambda device: sorted(item.name for item in recommendation.precision_gpus("cuda", device))
     assert names(None) == ["NVIDIA GeForce GTX 1650", "NVIDIA GeForce RTX 2060"]
     assert names("gpu:10de:1f08:0") == ["NVIDIA GeForce RTX 2060"] and names("no-such-key") == []
 

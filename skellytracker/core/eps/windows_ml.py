@@ -311,7 +311,7 @@ def register(key: str, hint: str | None = None) -> RegisteredEp:
         try:
             provider.ensure_ready()  # the package is on the PC: this adds it to the process and downloads nothing
             onnxruntime.register_execution_provider_library(ep_name, provider.library_path)
-        except Exception as error:  # noqa: BLE001 - ONNX Runtime and windowsml raise their own error types
+        except Exception as error:  # ONNX Runtime and windowsml raise their own error types
             if "already registered" not in str(error).lower():
                 raise EpUnavailableError(f"The Windows ML EP '{key}' does not register: {sanitize_text(str(error))[:500]}") from error
         if ep_name not in {device.ep_name for device in onnxruntime.get_ep_devices()}:

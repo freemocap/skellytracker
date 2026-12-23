@@ -86,7 +86,7 @@ def border_values(pad_value: int | float | Sequence[int | float]) -> tuple[float
     gives one value for each channel, in the order of the array.
     """
     if isinstance(pad_value, bool):
-        raise ValueError("pad_value must be a number or 3 numbers")
+        raise ValueError("pad_value must be a number or 3 numbers")  # noqa: TRY004 - a bad value of a sidecar
     if isinstance(pad_value, (int, float)):
         return (float(pad_value),) * 3
     values = tuple(float(value) for value in pad_value)

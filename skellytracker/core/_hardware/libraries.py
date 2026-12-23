@@ -48,7 +48,7 @@ def file_version(path: str) -> str | None:
 def library_name(path: str) -> str:
     """The basename in lower case, without a leading `lib`."""
     name = posixpath.basename(ntpath.basename(path)).lower()
-    return name[3:] if name.startswith("lib") else name
+    return name.removeprefix("lib")
 
 
 def library_version(path: str) -> tuple[str | None, str]:

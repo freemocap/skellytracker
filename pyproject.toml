@@ -200,9 +200,16 @@ push = true
 
 [tool.ruff.lint]
 extend-select = ["B", "S", "C4", "ISC", "PERF"]
+# beartype checks each call at run time, and there `float` refuses an int: `int | float` is not redundant.
+ignore = [
+    "PYI041",
+    "SIM118",  # `keys()` of the EP catalog is a method of a class that is not a mapping.
+]
 
 [tool.ruff.lint.per-file-ignores]
 "*/tests/*" = ["S101"]
+"skellytracker/_pyinstaller/hook-*.py" = ["N999"]  # PyInstaller sets the name of a hook file
+"skellytracker/core/pipelines/config.py" = ["RUF012"]  # `NodeType` declares each class attribute as a ClassVar
 
 [project.entry-points.pyinstaller40]
 hook-dirs = "skellytracker._pyinstaller:get_hook_dirs"

@@ -2,7 +2,7 @@ name: Full test suite
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, development]
   workflow_dispatch:
 
 jobs:
@@ -29,3 +29,4 @@ jobs:
             ~/.freemocap/skellytracker-models
           key: test-assets-full-${{ runner.os }}-v1
       - run: uv run pytest
+      - run: uv run pytest tools/tests

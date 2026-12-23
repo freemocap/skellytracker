@@ -10,13 +10,13 @@ import numpy as np
 import onnx
 import pytest
 
-from skellytracker.core.detectors import catalog  # noqa: E402
-from skellytracker.core.detectors.catalog import (  # noqa: E402
+from skellytracker.core.detectors import catalog
+from skellytracker.core.detectors.catalog import (
     DetectorUnavailableError,
     get_detector,
     load_detector_sidecar,
 )
-from skellytracker.core.detectors.generic import (  # noqa: E402
+from skellytracker.core.detectors.generic import (
     GenericKeypointDetector,
     GenericObjectDetector,
     create_detector,
@@ -25,18 +25,21 @@ from skellytracker.core.detectors.generic import (  # noqa: E402
     overlay_edges,
     overlay_groups,
 )
-from skellytracker.core.detectors.generic.inference import session_batch  # noqa: E402
-from skellytracker.core.errors import VRAMExhaustionError  # noqa: E402
-from skellytracker.core.model_spec import artifacts  # noqa: E402
-from skellytracker.core.model_spec.model import BatchingSpec, ResizeSpec  # noqa: E402
-from skellytracker.tests.detectors.onnx_models import (  # noqa: E402
+from skellytracker.core.detectors.generic.inference import session_batch
+from skellytracker.core.errors import VRAMExhaustionError
+from skellytracker.core.model_spec import artifacts
+from skellytracker.core.model_spec.model import BatchingSpec, ResizeSpec
+from skellytracker.tests.detectors.onnx_models import (
     BOXES,
     keypoint_model,
     object_model,
     tiny_model,
 )
-from skellytracker.tests.detectors.test_generic_download import fake_fetch, zipped  # noqa: E402
-from skellytracker.tests.model_spec.sidecars import (  # noqa: E402
+from skellytracker.tests.detectors.test_generic_download import (
+    fake_fetch,
+    zipped,
+)
+from skellytracker.tests.model_spec.sidecars import (
     BASES,
     MISSING,
     SCORE_MAP,

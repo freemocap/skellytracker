@@ -35,9 +35,9 @@ def freeze_problems(source: str, name: str) -> list[str]:
         literal = bool(node.args) and isinstance(node.args[0], ast.Constant)
         if called in ("exec", "eval", "__import__") or (called.endswith("import_module") and not literal):
             problems.append(f"{name}:{node.lineno}: {called}")
-        if called.startswith("importlib.metadata.") and called != "importlib.metadata.distributions":
-            if not literal and name not in COMPUTED_METADATA:
-                problems.append(f"{name}:{node.lineno}: {called} with a computed name")
+        computed = called.startswith("importlib.metadata.") and called != "importlib.metadata.distributions" and not literal
+        if computed and name not in COMPUTED_METADATA:
+            problems.append(f"{name}:{node.lineno}: {called} with a computed name")
         if called == "importlib.metadata.distributions" and name != "core/system/environment.py":
             problems.append(f"{name}:{node.lineno}: {called}")
     return problems

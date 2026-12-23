@@ -5,24 +5,24 @@ import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, ClassVar, Self
 
 import cv2
 import numpy as np
 import pytest
 
-import skellytracker.__main__ as entry  # noqa: E402
-from skellytracker.core import eps, errors  # noqa: E402
-from skellytracker.core.detectors import catalog  # noqa: E402
-from skellytracker.core.pipelines import cli, timing  # noqa: E402
-from skellytracker.core.pipelines.config import NODE_TYPES  # noqa: E402
-from skellytracker.tests.pipelines.pipeline_models import (  # noqa: E402
+import skellytracker.__main__ as entry
+from skellytracker.core import eps, errors
+from skellytracker.core.detectors import catalog
+from skellytracker.core.pipelines import cli, timing
+from skellytracker.core.pipelines.config import NODE_TYPES
+from skellytracker.tests.pipelines.pipeline_models import (
     detector_pipeline,
     image,
     isolate,
     write_models,
 )
-from skellytracker.tests.pipelines.test_sessions import MEDIAPIPE  # noqa: E402
+from skellytracker.tests.pipelines.test_sessions import MEDIAPIPE
 
 IMAGES = {11: 1, 5: 3, 7: 2}  # image id -> the value of the image
 RECORD = {"action": "record", "port": "person.boxes", "name": "boxes"}
@@ -84,7 +84,7 @@ def lines_of(path: Path) -> list[dict]:
 class FakeRun:
     """A run that does nothing. It is the result of a patched start."""
 
-    output_schema: dict = {}
+    output_schema: ClassVar[dict] = {}
 
     def __init__(self) -> None:
         self.closed, self.frames = False, []
@@ -96,7 +96,7 @@ class FakeRun:
     def close(self) -> None:
         self.closed = True
 
-    def __enter__(self) -> FakeRun:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc_info: object) -> None:
@@ -152,7 +152,7 @@ def test_run_records_a_tap_in_ascending_image_id_order_and_a_second_run_replays_
     rows = lines_of(tmp_path / "taps" / "boxes" / "boxes.jsonl")
     assert [(row["image_id"], row["frame_index"], row["row"]) for row in rows] == [(5, 0, 0), (5, 0, 1), (7, 1, 0), (7, 1, 1), (11, 2, 0), (11, 2, 1)]
     assert cli.main([*run_args(tmp_path, root, coco, pipeline_file(tmp_path, "replay", taps=[REPLAY]), out="replay"), *taps]) == 0
-    header, *events = lines_of(tmp_path / "replay" / "timing.jsonl")
+    _, *events = lines_of(tmp_path / "replay" / "timing.jsonl")
     assert not any(event["node_id"] == "person" for event in events)  # the replayed node does not run
 
 
@@ -393,13 +393,13 @@ class FakeCapture:
 
     opened = True
     frame: np.ndarray | None = None
-    made: list[FakeCapture] = []
+    made: ClassVar[list[FakeCapture]] = []
 
     def __init__(self, index: int) -> None:
         self.index, self.released, self.reads = index, False, 0
         FakeCapture.made.append(self)
 
-    def isOpened(self) -> bool:  # noqa: N802 (the name of cv2)
+    def isOpened(self) -> bool:  # the name of cv2
         return self.opened
 
     def set(self, name: int, value: float) -> bool:

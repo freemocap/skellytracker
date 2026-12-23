@@ -567,13 +567,13 @@ def describe_detector(key: str, user_root: Path | str | None = None, *, full_has
 
 
 __all__ = [
+    "STATIC_DETECTORS",
     "ArtifactEntry",
     "DetectorDescription",
     "DetectorEntry",
     "DetectorNotFoundError",
     "DetectorUnavailableError",
     "Port",
-    "STATIC_DETECTORS",
     "StaticDetector",
     "describe_detector",
     "get_detector",

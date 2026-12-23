@@ -16,7 +16,7 @@ import json
 import logging
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -139,7 +139,7 @@ class HashCache:
         self._put(self._key(root, file), _file_state(file), sha256)
 
     def _put(self, key: str, state: dict[str, Any], sha256: str) -> str:
-        checked_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        checked_at = datetime.now(UTC).isoformat(timespec="seconds")
         self._records[key] = {**state, "sha256": sha256, "checked_at": checked_at}
         self._changed = True
         return sha256

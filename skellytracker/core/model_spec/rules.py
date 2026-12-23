@@ -575,7 +575,7 @@ class _Checker:
         resize, method = self.resize, self.method
         has_target = {name: "target_size" in _dict(_dict(entry.get("input")).get("resize")) for name, entry in self.sizes.items()}
         without = sorted(str(name) for name, found in has_target.items() if not found)
-        present = lambda *keys: [key for key in keys if key in resize]  # noqa: E731
+        present = lambda *keys: [key for key in keys if key in resize]
 
         def target_and_keys(rule: str, *forbidden: str) -> None:
             if without:
@@ -844,7 +844,7 @@ class _Checker:
 
     def selection(self) -> None:
         decode, selection, primary = self.object_decode, self.object_decode.get("selection"), self.primary
-        present = lambda *keys: [key for key in keys if key in decode]  # noqa: E731
+        present = lambda *keys: [key for key in keys if key in decode]
         if selection == "none":
             rule = "V-post.object.selection.none-1"
             if found := present("top_k", "nms", "class_logits_output"):
@@ -958,7 +958,7 @@ class _Checker:
 
     def keypoint_outputs(self) -> None:
         keypoint, decode = self.keypoint, self.keypoint_decode
-        count = lambda semantic: len(self.with_semantic(semantic))  # noqa: E731
+        count = lambda semantic: len(self.with_semantic(semantic))
         packed = [output for output in self.outputs if "packed_keypoints" in output]
         method, bottom_up = decode.get("method"), keypoint.get("estimator_type") == "bottom_up"
         rule = "V-post.keypoint.schema-7"
@@ -990,7 +990,7 @@ class _Checker:
 
     def packed_keypoints(self, output: dict[Any, Any], points: list[str]) -> None:
         packed, name = output["packed_keypoints"], output.get("name")
-        fail = lambda message: self.fail("V-post.keypoint.bottom_up-2", f"output {name!r}: {message}")  # noqa: E731
+        fail = lambda message: self.fail("V-post.keypoint.bottom_up-2", f"output {name!r}: {message}")
         if output.get("semantic") != "packed_detections":
             fail("packed_keypoints is valid only on a packed_detections output")
         if set(self.roles) != set(ROLES) or self.keypoint.get("estimator_type") != "bottom_up" or self.keypoint_decode.get("method") != "coordinate":

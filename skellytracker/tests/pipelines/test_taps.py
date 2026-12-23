@@ -8,10 +8,10 @@ from typing import Any
 import numpy as np
 import pytest
 
-from skellytracker.core.pipelines import Frame, load_pipeline, timing  # noqa: E402
-from skellytracker.core.pipelines._runtime import executor  # noqa: E402
-from skellytracker.core.pipelines.run import _start  # noqa: E402
-from skellytracker.tests.pipelines.pipeline_models import (  # noqa: E402
+from skellytracker.core.pipelines import Frame, load_pipeline, timing
+from skellytracker.core.pipelines._runtime import executor
+from skellytracker.core.pipelines.run import _start
+from skellytracker.tests.pipelines.pipeline_models import (
     KEYPOINT_RAW_SCORES,
     KEYPOINT_SCORES,
     detector_pipeline,
@@ -21,7 +21,7 @@ from skellytracker.tests.pipelines.pipeline_models import (  # noqa: E402
     tracking_pipeline,
     write_models,
 )
-from skellytracker.tests.pipelines.test_sessions import MEDIAPIPE  # noqa: E402
+from skellytracker.tests.pipelines.test_sessions import MEDIAPIPE
 
 IMAGE_IDS = [11, 5, 7]
 VALUES = (1, 0, 2)  # the second image is dark: the detector finds nobody

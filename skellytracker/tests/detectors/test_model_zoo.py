@@ -28,7 +28,7 @@ def private_folders(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytes
     monkeypatch.delenv(catalog.USER_ROOT_VARIABLE, raising=False)
 
 
-def detector_or_skip(key: str, user_root: Path):  # noqa: ANN201
+def detector_or_skip(key: str, user_root: Path):
     entry = get_detector(key, user_root)
     if not entry.artifacts[0].downloaded:
         pytest.skip(f"the ONNX file {entry.artifacts[0].filename} is not in core/model_zoo/")

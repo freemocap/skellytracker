@@ -7,6 +7,7 @@ import os
 import pickle
 import time
 import types
+from typing import ClassVar
 
 import numpy as np
 import onnxruntime
@@ -74,11 +75,11 @@ class FakeOptions:
 class FakeSession:
     """A session of a fake GPU EP. The class attributes set what it does."""
 
-    created: list = []
+    created: ClassVar[list] = []
     build_error: Exception | None = None
     run_error: Exception | None = None
-    providers = [CUDA, CPU]
-    nodes = {CUDA: ["Conv", "Relu", "Conv", "Resize", "Sigmoid"], CPU: ["Clip", "Clip", "Slice"]}
+    providers: ClassVar[list[str]] = [CUDA, CPU]
+    nodes: ClassVar[dict[str, list[str]]] = {CUDA: ["Conv", "Relu", "Conv", "Resize", "Sigmoid"], CPU: ["Clip", "Clip", "Slice"]}
 
     def __init__(self, model, sess_options=None, providers=None, **kwargs):
         FakeSession.created.append((sess_options, providers, kwargs))

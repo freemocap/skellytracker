@@ -71,14 +71,14 @@ def set_check_rule(enabled: bool) -> None:
 
     A local failure stops an EP in each case: `quick-check-failed` and `unclean-exits` stay. `exits.clear_local_failure()` removes such a failure.
     """
-    global _check_rule  # noqa: PLW0603 - one switch for the process, as `probe_run()`
+    global _check_rule  # one switch for the process, as `probe_run()`
     _check_rule = enabled
 
 
 @contextlib.contextmanager
 def probe_run():
     """Switch the check rule off in this process, for the probe of `verify()` only. A run of an application never uses it."""
-    global _probe_runs  # noqa: PLW0603 - one switch for the process: the sessions of a run have no common argument
+    global _probe_runs  # one switch for the process: the sessions of a run have no common argument
     _probe_runs += 1
     try:
         yield

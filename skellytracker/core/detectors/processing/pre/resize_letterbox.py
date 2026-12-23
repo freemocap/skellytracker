@@ -15,9 +15,9 @@ def round_size(value: float, rounding: str) -> int:
     Implements: pre.resize.letterbox
     """
     if rounding == "half_even":
-        return int(round(value))
+        return round(value)
     if rounding == "half_up":
-        return int(math.floor(value + 0.5))
+        return math.floor(value + 0.5)
     raise ValueError(f"unsupported rounding: {rounding!r}")
 
 

@@ -10,16 +10,23 @@ import numpy as np
 import pytest
 from beartype.roar import BeartypeCallHintParamViolation
 
-from skellytracker.core.eps.session import cpu_thread_count  # noqa: E402
-from skellytracker.core.errors import CallRefusedError  # noqa: E402
-from skellytracker.core.pipelines import Frame, load_pipeline, start_pipeline, timing  # noqa: E402
-from skellytracker.core.pipelines._runtime import node_smooth_keypoints  # noqa: E402
-from skellytracker.core.pipelines._runtime.context import TimestampOrderError  # noqa: E402
-from skellytracker.core.pipelines._runtime.executor import Executor  # noqa: E402
-from skellytracker.core.pipelines._runtime.resolve import resolve  # noqa: E402
-from skellytracker.core.pipelines.config import PipelineConfig  # noqa: E402
-from skellytracker.core.pipelines.values import is_empty  # noqa: E402
-from skellytracker.tests.pipelines.pipeline_models import (  # noqa: E402
+from skellytracker.core.eps.session import cpu_thread_count
+from skellytracker.core.errors import CallRefusedError
+from skellytracker.core.pipelines import (
+    Frame,
+    load_pipeline,
+    start_pipeline,
+    timing,
+)
+from skellytracker.core.pipelines._runtime import node_smooth_keypoints
+from skellytracker.core.pipelines._runtime.context import (
+    TimestampOrderError,
+)
+from skellytracker.core.pipelines._runtime.executor import Executor
+from skellytracker.core.pipelines._runtime.resolve import resolve
+from skellytracker.core.pipelines.config import PipelineConfig
+from skellytracker.core.pipelines.values import is_empty
+from skellytracker.tests.pipelines.pipeline_models import (
     detector_pipeline,
     image,
     isolate,
@@ -144,7 +151,7 @@ def test_each_model_node_gets_the_frame_object_of_the_host_with_no_copy(root: Pa
     given = image(1)
     with start(root, tracking_pipeline()) as run:
         spies = {}
-        for node_id, runner in run._executor.models.items():  # noqa: SLF001
+        for node_id, runner in run._executor.models.items():
             spies[node_id] = runner.run = FrameSpy(runner.run)
         for index in range(4):
             run.process(Frame(given, index))
@@ -293,10 +300,12 @@ def test_in_live_a_camera_that_a_call_does_not_hold_keeps_its_prev_value_and_its
 
 def test_a_stateful_pipeline_in_video_gets_one_log_line_and_the_warning_batch_limited_by_state(root: Path, caplog: pytest.LogCaptureFixture) -> None:
     received = []
-    with caplog.at_level(logging.WARNING, logger="skellytracker.core.pipelines"):
-        with start(root, prev_pipeline(), camera_ids=["a", "b"], on_warning=received.append) as run:
-            (warning,) = run.warnings
-            batches = [item.batch for item in run._executor.sessions.opened.values()]
+    with (
+        caplog.at_level(logging.WARNING, logger="skellytracker.core.pipelines"),
+        start(root, prev_pipeline(), camera_ids=["a", "b"], on_warning=received.append) as run,
+    ):
+        (warning,) = run.warnings
+        batches = [item.batch for item in run._executor.sessions.opened.values()]
     assert warning.code == "batch_limited_by_state" and warning.node_ids == ("prev_box",) and warning.details == {"batch": 2}
     assert received == [warning] and batches == [2, 2]  # batch = camera count
     lines = [record.getMessage() for record in caplog.records if "batch_limited_by_state" in record.getMessage()]
@@ -635,7 +644,7 @@ def test_rotation_deg_turns_the_frame_and_the_array_of_the_caller_does_not_chang
     expected = frame if not rotation_deg else np.rot90(frame, k=-(rotation_deg // 90))  # np.rot90 turns counterclockwise
     assert not rotation_deg or np.array_equal(expected, cv2.rotate(frame, codes[rotation_deg]))
     with start(root, detector_pipeline()) as run:
-        spy = run._executor.models["person"].run = FrameSpy(run._executor.models["person"].run)  # noqa: SLF001
+        spy = run._executor.models["person"].run = FrameSpy(run._executor.models["person"].run)
         result = run.process(Frame(frame, 0, rotation_deg=rotation_deg))
     assert (result["image_width"], result["image_height"]) == ((32, 48) if rotation_deg in (90, 270) else (48, 32))
     np.testing.assert_array_equal(spy.images[0], expected)

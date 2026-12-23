@@ -6,8 +6,10 @@ from pathlib import Path
 import onnx
 import pytest
 
-from skellytracker.core.detectors.generic.batch_conversion import model_batch_convert  # noqa: E402
-from skellytracker.tests.detectors.onnx_models import object_model  # noqa: E402
+from skellytracker.core.detectors.generic.batch_conversion import (
+    model_batch_convert,
+)
+from skellytracker.tests.detectors.onnx_models import object_model
 
 
 def test_the_batch_conversion_changes_the_batch_and_refuses_a_request_that_the_profile_does_not_allow(tmp_path: Path) -> None:

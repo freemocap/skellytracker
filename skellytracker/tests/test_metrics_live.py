@@ -107,7 +107,7 @@ def test_no_nvml_gives_no_gpus_and_the_cached_line(monkeypatch):
 
 
 def test_real_sampler_reads_this_process_and_a_dead_process():
-    child = subprocess.Popen([sys.executable, "-c", "pass"])  # noqa: S603
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
     child.wait()
     sampler = metrics.LiveSampler()
     sampler.sample([os.getpid()])

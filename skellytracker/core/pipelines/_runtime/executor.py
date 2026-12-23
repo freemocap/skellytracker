@@ -564,7 +564,7 @@ class Executor:
         for close in closes:
             try:
                 close()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - each close must run; the first error is raised below
                 errors.append(exc)
         if errors:
             raise errors[0]
