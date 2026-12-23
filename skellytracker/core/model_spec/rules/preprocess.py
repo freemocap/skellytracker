@@ -116,6 +116,8 @@ def check_normalization(view: SidecarView) -> None:
             value = normalization.get(key)
             if key in normalization and not (isinstance(value, list) and as_pad_values(value) is not None):
                 view.fail(rule + "1", f"input.normalization.{key} must have 3 numbers")
+            elif key == "std" and key in normalization and min(value) <= 0:
+                view.fail(rule + "1", "each number of input.normalization.std must be above 0")
         if "scale" in normalization and not (is_number(normalization["scale"]) and normalization["scale"] > 0):
             view.fail(rule + "1", "input.normalization.scale must be positive")
     elif not is_one_of(normalization, NORMALIZATION_MODES):

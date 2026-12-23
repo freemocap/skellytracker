@@ -125,6 +125,8 @@ def check_keypoint_outputs(view: SidecarView) -> None:
             view.fail(rule, "a bottom-up coordinate decoder must declare one primary detection output, and either one instance_keypoints output or packed_keypoints")
     elif method == "coordinate" and count("keypoint_coordinates") != 1:
         view.fail(rule, "a single-person coordinate decoder must declare exactly one keypoint_coordinates output")
+    if bottom_up and view.object_decode.get("selection") == "top_k":
+        view.fail("V-post.keypoint.bottom_up-3", "a bottom-up model must not have object.decode.selection: top_k")
 
     points = view.point_names or []
     primary_shape = as_shape(view.primary.get("shape")) if view.primary else None
