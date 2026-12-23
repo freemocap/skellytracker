@@ -2,6 +2,9 @@
 
 **Status:** absorbed into [`test_charuco_detector.py`](../../skellytracker/tests/test_charuco_detector.py), [`test_aruco_detector.py`](../../skellytracker/tests/test_aruco_detector.py), [`test_charuco_board_selection.py`](../../skellytracker/tests/test_charuco_board_selection.py), 2026-11-17 (absorb pass, user; PR: pending).
 
+**Changed, 2026-12-23 (user):** items 1 and 2 do not apply. The detectors keep the OpenCV default, 0.49, and accept
+fewer corners on a blurred or a distant board.
+
 ## Decision
 
 1. Each calibration detector of skellytracker sets the ArUco marker parameter

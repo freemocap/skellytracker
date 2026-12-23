@@ -2,6 +2,9 @@
 
 **Status:** done, 2026-11-19 (user; PR: pending).
 
+**Changed, 2026-12-23 (user):** `opencv-contrib-python` goes back to 5.0.0.93 to keep macOS 14, because upstream
+skellycam does not use 5.1. The other two pins stay.
+
 ## Decision
 
 1. `pyproject.toml` pins `numpy==2.5.5` (before: 2.4.6), `opencv-contrib-python==5.1.0.95` (before:
