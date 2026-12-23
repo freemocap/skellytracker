@@ -143,6 +143,7 @@ def _build_check(config: BBoxFitnessCheckConfig) -> BBoxFitnessCheck:
 @dataclass
 class BBoxPolicy:
     redetect_interval: int = 1
+    empty_redetect_interval: int = 10
     fitness_checks: list[BBoxFitnessCheck] = field(default_factory=list)
     keypoint_bbox_expansion: float | None = None
     keypoint_bbox_min_visibility: float = 0.0
@@ -157,7 +158,7 @@ class BBoxPolicy:
         if (frame_number - last) >= self.redetect_interval:
             return True
         if stage_state.bbox_state.last_detected_bbox is None and self.keypoint_bbox_expansion is not None:
-            return False
+            return (frame_number - last) >= min(self.redetect_interval, self.empty_redetect_interval)
         return any(check.fails(frame_number, stage_state) for check in self.fitness_checks)
 
     def predict_bbox(self, stage_state: StageState) -> BoundingBox | None:
@@ -242,6 +243,7 @@ class BBoxPolicy:
     def from_config(cls, config: BBoxPolicyConfig) -> BBoxPolicy:
         return cls(
             redetect_interval=config.redetect_interval,
+            empty_redetect_interval=config.empty_redetect_interval,
             fitness_checks=[_build_check(c) for c in config.fitness_checks],
             keypoint_bbox_expansion=config.keypoint_bbox_expansion,
             keypoint_bbox_min_visibility=config.keypoint_bbox_min_visibility,

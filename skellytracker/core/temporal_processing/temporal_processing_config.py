@@ -51,6 +51,7 @@ class BBoxPolicyConfig(BaseModel):
     """
 
     redetect_interval: int = 1
+    empty_redetect_interval: int = 10
     fitness_checks: list[BBoxFitnessCheckConfig] = []
     keypoint_bbox_expansion: float | None = None
     keypoint_bbox_min_visibility: float = 0.0

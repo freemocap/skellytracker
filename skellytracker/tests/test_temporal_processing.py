@@ -199,6 +199,16 @@ class TestBBoxPolicy:
         state = _stage(last_detection_frame=0)
         assert policy.should_redetect(5, state)
 
+    def test_empty_scene_redetects_on_shorter_cadence(self):
+        policy = BBoxPolicy(
+            redetect_interval=150,
+            empty_redetect_interval=10,
+            keypoint_bbox_expansion=0.05,
+        )
+        state = _stage(last_detection_frame=0)
+        assert not policy.should_redetect(9, state)
+        assert policy.should_redetect(10, state)
+
     def test_fitness_check_triggers_redetect(self):
         policy = BBoxPolicy(
             redetect_interval=100,
