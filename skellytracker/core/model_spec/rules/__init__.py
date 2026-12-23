@@ -10,7 +10,7 @@ These rules are not here:
 
 - `V-format.composition-1` to `-4` and `-6`: `resolution.py` checks them on the files.
 - `V-common.sizes_and_artifacts-10`: the catalog checks the bytes of an ONNX file.
-- `V-post.keypoint.landmark_schema-1` to `-4` and `V-post.keypoint.canonical_mapping-1`:
+- `V-post.keypoint.landmark_schema-1` to `-3` and `V-post.keypoint.canonical_mapping-1`:
   `landmark_schemas.py` checks them on the schema files.
 - `V-common.outputs-4`: a size entry cannot hold an output (`V-common.sizes_and_artifacts-3`), and
   `V-common.sizes_and_artifacts-8` gives each size one shape for each output.

@@ -6,6 +6,7 @@ and of the user root. It reads no subfolder. A schema is found by its `name`.
 """
 from __future__ import annotations
 
+import logging
 import math
 import re
 import sys
@@ -19,6 +20,8 @@ from skellytracker.core.model_spec.errors import (
     SidecarValidationError,
 )
 from skellytracker.core.model_spec.resolution import parse_yaml_bytes, read_file
+
+logger = logging.getLogger(__name__)
 
 PACKAGE_SIDECAR_ROOT = Path(__file__).resolve().parents[1] / "model_zoo"
 SCHEMA_FOLDER = "landmark_schemas"
@@ -184,7 +187,7 @@ def load_landmark_schema(path: Path) -> LandmarkSchema:
 
 
 class LandmarkSchemaRegistry(dict[str, LandmarkSchema]):
-    """The usable schemas, by name. `failures` holds the error of each name whose file or files are not usable."""
+    """The usable schemas, by name. `failures` holds the error of each name whose file is not usable."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -202,25 +205,22 @@ def load_landmark_schema_registry(
 
     Implements: post.keypoint.landmark_schema
 
-    The registry reads `landmark_schemas/*.yaml` of the package root and of the user root. A file
-    that fails a rule, and a `name` in two files (V-post.keypoint.landmark_schema-4), are an error
-    only for a sidecar that names this schema: `failures` holds the error by schema name.
+    The registry reads `landmark_schemas/*.yaml` of the package root and of the user root. When the two roots
+    have a file for a name, the file of the user root wins, also for a sidecar of the package (skellyspecs
+    ADR-D1JC). A file that fails a rule is an error only for a sidecar that names this schema: `failures` holds
+    the error by schema name, and the registry does not use the file of the package in its place.
     """
-    registry = LandmarkSchemaRegistry()
     paths: dict[str, Path] = {}
     for root in (package_root, user_root):
-        folder = None if root is None else Path(root) / SCHEMA_FOLDER
-        if folder is None or not folder.is_dir():
-            continue
-        for path in sorted(folder.glob("*.yaml")):
+        for path in [] if root is None else sorted((Path(root) / SCHEMA_FOLDER).glob("*.yaml")):
             name = path.stem  # the `name` of a schema is its file name (V-post.keypoint.landmark_schema-1)
-            if (first := paths.setdefault(name, path)) is not path:
-                failure = Failure(_L + "4", f"the schema name {name!r} is in two files: {first} and {path}")
-                registry.failures[name] = SidecarValidationError([failure], file_path=path)
-                registry.pop(name, None)
-                continue
-            try:
-                registry[name] = load_landmark_schema(path)
-            except SidecarError as exc:
-                registry.failures[name] = exc
+            if name in paths:
+                logger.info(f"The landmark schema {name!r} of the user, {path}, replaces the one of the package")
+            paths[name] = path
+    registry = LandmarkSchemaRegistry()
+    for name, path in paths.items():
+        try:
+            registry[name] = load_landmark_schema(path)
+        except SidecarError as exc:
+            registry.failures[name] = exc
     return registry
