@@ -13,7 +13,7 @@ from numpy.typing import NDArray
 from scipy.optimize import linear_sum_assignment
 
 from skellytracker.core.pipelines._runtime.context import FrameContext
-from skellytracker.core.pipelines.config import AssociateParams
+from skellytracker.core.pipelines.params import AssociateParams
 from skellytracker.core.pipelines.values import InstanceKeypoints, PortInfo
 
 # An empty input is a frame with no present row: each track gets no match (Behaviour step 2).

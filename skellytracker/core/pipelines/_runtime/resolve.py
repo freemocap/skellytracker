@@ -64,14 +64,10 @@ from skellytracker.core.pipelines._runtime import (
     node_smooth_boxes,
     node_smooth_keypoints,
 )
-from skellytracker.core.pipelines.config import (
-    FRAME,
-    PORT_REF,
-    VARIADIC,
-    PipelineConfig,
-    _ref_type,
-    input_items,
-)
+from skellytracker.core.pipelines.config import PipelineConfig
+from skellytracker.core.pipelines.node_types import input_items
+from skellytracker.core.pipelines.params import FRAME, PORT_REF, VARIADIC
+from skellytracker.core.pipelines.structure import ref_type
 from skellytracker.core.pipelines.values import Group, PortInfo
 from skellytracker.core.pipelines.warnings import PipelineWarning
 
@@ -396,7 +392,7 @@ class _Resolver:
             elif pending == "omit":
                 continue
             else:
-                info = PortInfo(_ref_type(f"{item.node}.{item.port}", self.by_id))
+                info = PortInfo(ref_type(f"{item.node}.{item.port}", self.by_id))
             found.append((item.name, info))
         if isinstance(self.by_id[node_id].inputs, list):
             return [info for _, info in found]

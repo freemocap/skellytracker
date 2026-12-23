@@ -15,7 +15,7 @@ import skellytracker.__main__ as entry
 from skellytracker.core import eps, errors
 from skellytracker.core.detectors import catalog
 from skellytracker.core.pipelines import cli, timing
-from skellytracker.core.pipelines.config import NODE_TYPES
+from skellytracker.core.pipelines.node_types import NODE_TYPES
 from skellytracker.tests.pipelines.pipeline_models import (
     detector_pipeline,
     image,

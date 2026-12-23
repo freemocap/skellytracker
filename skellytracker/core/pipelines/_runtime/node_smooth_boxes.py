@@ -16,7 +16,7 @@ from skellytracker.core.pipelines._runtime.context import (
     FrameContext,
     TimestampOrderError,
 )
-from skellytracker.core.pipelines.config import SmoothBoxesParams
+from skellytracker.core.pipelines.params import SmoothBoxesParams
 from skellytracker.core.pipelines.values import InstanceBoxes, PortInfo
 
 # The node clears its state on an empty input, so it gets it (Behaviour step 2).

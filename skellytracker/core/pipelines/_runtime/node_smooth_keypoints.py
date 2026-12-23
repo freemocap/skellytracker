@@ -16,7 +16,7 @@ from skellytracker.core.pipelines._runtime.context import (
     FrameContext,
     TimestampOrderError,
 )
-from skellytracker.core.pipelines.config import (
+from skellytracker.core.pipelines.params import (
     KalmanKeypointFilter,
     OneEuroKeypointFilter,
     SmoothKeypointsParams,

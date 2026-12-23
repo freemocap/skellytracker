@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from skellytracker.core.pipelines._runtime import mediapipe_tasks as node
-from skellytracker.core.pipelines.config import MediapipeTasksParams
+from skellytracker.core.pipelines.params import MediapipeTasksParams
 
 _COUNTS = {"body": 33, "hand": 21, "face": 478, "holistic": 553}
 
@@ -60,7 +60,7 @@ def test_module_constants():
 _NO_MEDIAPIPE_AT_LOAD = """
 import sys
 from skellytracker.core.pipelines._runtime import mediapipe_tasks as node
-from skellytracker.core.pipelines.config import MediapipeTasksParams
+from skellytracker.core.pipelines.params import MediapipeTasksParams
 for variant in ("body", "hand", "face", "holistic"):
     node.output_info("mp", MediapipeTasksParams(variant=variant), {})
 node.missing_extra()

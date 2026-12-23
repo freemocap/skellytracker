@@ -408,7 +408,7 @@ def boxes_rows(value: Any) -> list[Any]:
 
 
 def first_of_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
-    from skellytracker.core.pipelines.config import NoParams
+    from skellytracker.core.pipelines.params import NoParams
 
     given = case["input"]["values"]
     infos, values = [], []
@@ -429,7 +429,7 @@ def first_of_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
 
 
 def assign_keypoints_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
-    from skellytracker.core.pipelines.config import AssignKeypointsParams
+    from skellytracker.core.pipelines.params import AssignKeypointsParams
 
     inp = case["input"]
     infos, values = {}, {}
@@ -451,7 +451,7 @@ def merge_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
     """The node `merge`: the layout, the canonical names, the schemas and the regions of a case are the facts that the load gives."""
     import dataclasses
 
-    from skellytracker.core.pipelines.config import MERGE_PARTS, MergeParams
+    from skellytracker.core.pipelines.params import MERGE_PARTS, MergeParams
     from skellytracker.core.pipelines.values import Group, PortInfo
 
     inp = case["input"]
@@ -484,7 +484,7 @@ def merge_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
 
 def flag_when_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
     """The node `flag_when`: the rows of `value` in the form of node.gate."""
-    from skellytracker.core.pipelines.config import FlagWhenParams
+    from skellytracker.core.pipelines.params import FlagWhenParams
     from skellytracker.core.pipelines.values import InstanceBoxes, PortInfo
 
     inp = case["input"]
@@ -507,7 +507,7 @@ def flag_when_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
 
 
 def gate_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
-    from skellytracker.core.pipelines.config import GateParams
+    from skellytracker.core.pipelines.params import GateParams
     from skellytracker.core.pipelines.values import InstanceBoxes, PortInfo
 
     instance = ("boxes", "keypoints")
@@ -551,7 +551,7 @@ def gate_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
 
 
 def boxes_from_points_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
-    from skellytracker.core.pipelines.config import BoxesFromPointsParams
+    from skellytracker.core.pipelines.params import BoxesFromPointsParams
 
     inp = case["input"]
     keypoints = inp["keypoints"]
@@ -578,7 +578,7 @@ def boxes_from_points_runner(function: Any, case: dict[str, Any]) -> dict[str, A
 
 
 def hold_boxes_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
-    from skellytracker.core.pipelines.config import HoldBoxesParams
+    from skellytracker.core.pipelines.params import HoldBoxesParams
 
     inp = case["input"]
     previous, current, keypoints = inp["previous"], inp["current"], inp.get("previous_keypoints")
@@ -604,7 +604,7 @@ def hold_boxes_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
 
 
 def smooth_boxes_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
-    from skellytracker.core.pipelines.config import SmoothBoxesParams
+    from skellytracker.core.pipelines.params import SmoothBoxesParams
 
     inp = case["input"]
     params = SmoothBoxesParams(**case["params"])
@@ -621,7 +621,7 @@ def smooth_boxes_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
 
 
 def smooth_keypoints_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
-    from skellytracker.core.pipelines.config import SmoothKeypointsParams
+    from skellytracker.core.pipelines.params import SmoothKeypointsParams
 
     inp = case["input"]
     params = SmoothKeypointsParams(**case["params"])
@@ -652,7 +652,7 @@ def smooth_keypoints_runner(function: Any, case: dict[str, Any]) -> dict[str, An
 def associate_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
     import dataclasses
 
-    from skellytracker.core.pipelines.config import AssociateParams
+    from skellytracker.core.pipelines.params import AssociateParams
 
     inp = case["input"]
     params = AssociateParams(**case["params"])
@@ -678,7 +678,7 @@ def associate_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
 
 
 def redetect_trigger_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
-    from skellytracker.core.pipelines.config import RedetectTriggerParams
+    from skellytracker.core.pipelines.params import RedetectTriggerParams
 
     inp = case["input"]
     params = RedetectTriggerParams(**case["params"])

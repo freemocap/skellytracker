@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 
 from skellytracker.core.pipelines._runtime.context import FrameContext
-from skellytracker.core.pipelines.config import GateParams
+from skellytracker.core.pipelines.params import GateParams
 from skellytracker.core.pipelines.values import (
     InstanceBoxes,
     InstanceKeypoints,

@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
-from skellytracker.core.model_spec.rules import expand_derived_points
+from skellytracker.core.model_spec.derived_points import expand_derived_points
 
 Precision = Literal["fp32", "fp16"]
 Role = Literal["object_detector", "keypoint_detector"]

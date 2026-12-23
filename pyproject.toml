@@ -209,7 +209,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "*/tests/*" = ["S101"]
 "skellytracker/_pyinstaller/hook-*.py" = ["N999"]  # PyInstaller sets the name of a hook file
-"skellytracker/core/pipelines/config.py" = ["RUF012"]  # `NodeType` declares each class attribute as a ClassVar
+"skellytracker/core/pipelines/node_types.py" = ["RUF012"]  # `NodeType` declares each class attribute as a ClassVar
 
 [project.entry-points.pyinstaller40]
 hook-dirs = "skellytracker._pyinstaller:get_hook_dirs"

@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 
 from skellytracker.core.pipelines._runtime.context import FrameContext
-from skellytracker.core.pipelines.config import AssignKeypointsParams
+from skellytracker.core.pipelines.params import AssignKeypointsParams
 from skellytracker.core.pipelines.values import (
     Group,
     InstanceKeypoints,

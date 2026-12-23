@@ -20,7 +20,7 @@ import numpy as np
 
 from skellytracker.core.pipelines._runtime import mediapipe_tasks
 from skellytracker.core.pipelines._runtime.context import FrameContext
-from skellytracker.core.pipelines.config import (
+from skellytracker.core.pipelines.params import (
     MERGE_PARTS,
     MediapipeTasksParams,
     MergeParams,

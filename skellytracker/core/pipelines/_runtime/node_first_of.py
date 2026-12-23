@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 from skellytracker.core.pipelines._runtime.context import FrameContext
-from skellytracker.core.pipelines.config import NoParams
+from skellytracker.core.pipelines.params import NoParams
 from skellytracker.core.pipelines.values import PortInfo, is_empty
 
 # The node skips each empty input, so no empty input stops it (Behaviour).

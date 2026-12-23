@@ -12,7 +12,7 @@ from skellytracker.core.pipelines._runtime.context import FrameContext
 from skellytracker.core.pipelines._runtime.node_boxes_from_points import (
     normalize_radians,
 )
-from skellytracker.core.pipelines.config import HoldBoxesParams
+from skellytracker.core.pipelines.params import HoldBoxesParams
 from skellytracker.core.pipelines.values import InstanceBoxes, PortInfo
 
 # The node reads an empty `previous`: it is empty on the first frame (Behaviour step 2).

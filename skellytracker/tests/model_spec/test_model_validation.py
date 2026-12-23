@@ -13,11 +13,8 @@ import pytest
 from skellytracker.core.model_spec.errors import SidecarValidationError
 from skellytracker.core.model_spec.loader import load_sidecar
 from skellytracker.core.model_spec.model import SidecarModel
-from skellytracker.core.model_spec.rules import (
-    NULL_VALUE,
-    PLACEHOLDER_SHA256,
-    check_sidecar,
-)
+from skellytracker.core.model_spec.rules import check_sidecar
+from skellytracker.core.model_spec.rules.values import NULL_VALUE, PLACEHOLDER_SHA256
 from skellytracker.tests.model_spec.sidecars import (
     BASES,
     MISSING,

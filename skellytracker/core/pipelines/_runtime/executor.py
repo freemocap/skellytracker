@@ -50,13 +50,10 @@ from skellytracker.core.pipelines._runtime.resolve import (
     resolve,
 )
 from skellytracker.core.pipelines.canonical import to_canonical, to_hand_keypoints
-from skellytracker.core.pipelines.config import (
-    BY_TYPE,
-    FRAME,
-    RESERVED_NODE_ID,
-    PipelineConfig,
-)
+from skellytracker.core.pipelines.config import PipelineConfig
 from skellytracker.core.pipelines.loading import _union
+from skellytracker.core.pipelines.node_types import BY_TYPE
+from skellytracker.core.pipelines.params import FRAME, RESERVED_NODE_ID
 from skellytracker.core.pipelines.values import PortInfo, is_empty, to_output_boxes
 from skellytracker.core.pipelines.warnings import PipelineWarning
 

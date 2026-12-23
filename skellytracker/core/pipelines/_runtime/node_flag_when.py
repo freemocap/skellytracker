@@ -10,7 +10,7 @@ import numpy as np
 
 from skellytracker.core.pipelines._runtime import node_gate
 from skellytracker.core.pipelines._runtime.context import FrameContext
-from skellytracker.core.pipelines.config import FlagWhenParams
+from skellytracker.core.pipelines.params import FlagWhenParams
 from skellytracker.core.pipelines.values import PortInfo
 
 # The node runs with an empty `value`: the mode `is_empty` tests for it (Behaviour step 1).

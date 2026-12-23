@@ -24,13 +24,9 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from skellytracker.core.pipelines.config import (
-    FRAME,
-    PORT_REF,
-    RESERVED_NODE_ID,
-    PipelineConfig,
-    input_items,
-)
+from skellytracker.core.pipelines.config import PipelineConfig
+from skellytracker.core.pipelines.node_types import input_items
+from skellytracker.core.pipelines.params import FRAME, PORT_REF, RESERVED_NODE_ID
 
 TIMING_SCHEMA = "skellytracker.timing/1"
 EVENT_FIELDS = ("images", "node_id", "span", "batch_size", "start_ns", "end_ns")

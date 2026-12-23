@@ -27,7 +27,7 @@ from skellytracker.core.pipelines._runtime import (
     node_smooth_keypoints,
 )
 from skellytracker.core.pipelines._runtime.context import FrameContext
-from skellytracker.core.pipelines.config import (
+from skellytracker.core.pipelines.params import (
     AssignKeypointsParams,
     BoxesFromPointsParams,
     FlagWhenParams,

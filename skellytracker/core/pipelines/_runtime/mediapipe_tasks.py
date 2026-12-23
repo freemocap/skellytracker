@@ -21,7 +21,7 @@ from skellytracker.core.pipelines._runtime.context import (
     TIMESTAMP_RULE,
     TimestampOrderError,
 )
-from skellytracker.core.pipelines.config import MediapipeTasksParams
+from skellytracker.core.pipelines.params import MediapipeTasksParams
 from skellytracker.core.pipelines.values import Group, InstanceKeypoints, PortInfo
 
 READS_EMPTY: frozenset[str] = frozenset()

@@ -16,7 +16,7 @@ from skellytracker.core.model_spec import (
 )
 from skellytracker.core.model_spec.landmark_schemas import check_landmark_schema
 from skellytracker.core.model_spec.loader import FIELD_TYPE
-from skellytracker.core.model_spec.rules import PLACEHOLDER_SHA256
+from skellytracker.core.model_spec.rules.values import PLACEHOLDER_SHA256
 from skellytracker.core.model_spec.spdx import (
     has_license_ref,
     is_spdx_expression,

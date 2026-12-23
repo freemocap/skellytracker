@@ -11,7 +11,7 @@ import math
 from typing import Any
 
 from skellytracker.core.pipelines._runtime.context import FrameContext
-from skellytracker.core.pipelines.config import FitnessCheck, RedetectTriggerParams
+from skellytracker.core.pipelines.params import FitnessCheck, RedetectTriggerParams
 from skellytracker.core.pipelines.values import PortInfo
 
 # The node has no required input, so it runs on each frame (Behaviour step 1).

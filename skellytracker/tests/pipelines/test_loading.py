@@ -10,12 +10,13 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from skellytracker.core.pipelines.config import PipelineConfig, SmoothBoxesParams
+from skellytracker.core.pipelines.config import PipelineConfig
 from skellytracker.core.pipelines.loading import (
     IMPLEMENTED_VERSIONS,
     export_pipeline,
     load_pipeline,
 )
+from skellytracker.core.pipelines.params import SmoothBoxesParams
 
 BASE: dict[str, Any] = {
     "schema_version": "2.0.0",
