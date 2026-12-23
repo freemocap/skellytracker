@@ -283,3 +283,11 @@ def test_the_plan_gives_no_address_for_a_folder_and_the_pinned_commit_of_prod_fo
     address, sizes = model_download._place(builtin, found)
     prod = found["prod"]
     assert address == f"{sources.HUGGING_FACE}{prod.repository}/resolve/{prod.revision}/" and sizes == prod.files != {}
+
+
+def test_a_refresh_after_a_rename_of_only_the_case_keeps_the_file(root: Path) -> None:
+    source = add_model_source("lab-hf", repository="owner/name", user_root=root)
+    refresh_model_source("lab-hf", root, get=FakeRepository({"A/Model.yaml": b"a: 1\n"}))
+    for path in ("A/model.yaml", "a/model.yaml"):
+        result = refresh_model_source("lab-hf", root, get=FakeRepository({path: b"a: 1\n"}))
+        assert [file.relative_to(source.root).as_posix() for file in source.root.rglob("*.yaml")] == [path] == list(result.downloaded)

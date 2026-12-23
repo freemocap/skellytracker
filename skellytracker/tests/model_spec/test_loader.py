@@ -228,3 +228,13 @@ def test_a_text_that_is_not_an_spdx_expression(expression: str) -> None:
 def test_the_spdx_list_is_pinned_and_a_license_ref_is_found() -> None:
     assert spdx_license_list_version() == "3.29.0"
     assert has_license_ref("CC-BY-4.0 AND LicenseRef-COCO-Images") and not has_license_ref("MIT")
+
+
+def test_a_number_that_is_larger_than_each_float_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(SidecarValidationError):
+        load(tmp_path, changed(BASES["nms"](), {"object.decode.min_score": 10**400}))
+
+
+def test_a_schema_name_that_the_registry_does_not_hold_is_a_value_error() -> None:
+    with pytest.raises(ValueError, match="'Missing' is not usable"):
+        load_landmark_schema_registry()["Missing"]

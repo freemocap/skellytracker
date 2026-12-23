@@ -449,6 +449,20 @@ def test_a_child_that_hangs_after_its_result_keeps_the_result(monkeypatch):
     assert result["ok"] is False and result["exit_reason_code"] is None and "did not end in 1 s" in result["reason"]
 
 
+@pytest.mark.parametrize(("child", "level"), [(child_fakes.crash, "L2"), (child_fakes.crash_in_l3, "L3")])
+def test_a_crash_has_the_level_that_the_child_did_not_finish(monkeypatch, child, level):
+    """A failed L2 makes the pack `not_ready`, so `recommend()` does not choose an EP whose library crashes at its load."""
+    monkeypatch.setattr(_verify_child, "main", child)
+    result = verification.run_child({"level": "L3"})
+    assert (result["level"], result["ok"], result["reason_code"], result["exit_code"]) == (level, False, "crashed", 5)
+
+
+def test_the_intra_op_threads_of_a_gpu_session(gpu_host):
+    for count, expected in ((None, 1), (0, 0), (4, 4)):
+        eps.build_session(b"model", execution_provider="cuda", intra_op_num_threads=count)
+        assert FakeSession.created[-1][0].intra_op_num_threads == expected
+
+
 def exit_with_127(job, connection):
     import os
 

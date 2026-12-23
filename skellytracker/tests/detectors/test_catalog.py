@@ -26,7 +26,13 @@ from skellytracker.core.detectors.catalog import (
     resolve_user_root,
     scan_sidecar_roots,
 )
-from skellytracker.core.model_spec import artifacts
+from skellytracker.core.model_spec import (
+    SidecarParseError,
+    SidecarSpec,
+    artifacts,
+)
+from skellytracker.core.model_spec.resolution import read_yaml
+from skellytracker.core.model_spec.sections import unimplemented_sections
 from skellytracker.tests.model_spec.sidecars import (
     BASES,
     MISSING,
@@ -435,3 +441,65 @@ def test_an_onnx_file_of_the_bundled_folder_is_used_when_no_file_is_beside_the_s
     file.write_bytes(b"other bytes")  # a wrong file of the bundled folder is a fault, as a wrong file beside the sidecar
     artifact = onnx_entries(root)[0].artifact("n", "fp32")
     assert not artifact.available and "the sidecar has" in artifact.unavailable_reason
+
+
+# ---------------------------------------------------------------------------------------------
+# One bad file
+# ---------------------------------------------------------------------------------------------
+
+_HEAD = "schema_version: '2.0.0'\nmodel_id: bad\n"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a: 2021-13-45\n",
+        "a: !!bool x\n",
+        "a: " + "[" * 200_000 + "]" * 200_000 + "\n",
+        "a0: &a0 {x: 1}\n" + "".join(f"a{i}: &a{i} {{<<: [*a{i - 1}, *a{i - 1}]}}\n" for i in range(1, 40)),
+        _HEAD + "a0: &a0 [x, x]\n" + "".join(f"a{i}: &a{i} [*a{i - 1}, *a{i - 1}]\n" for i in range(1, 40)),
+        _HEAD + "a: &a [*a]\n",
+    ],
+    ids=["date", "tag", "depth", "merge-aliases", "aliases", "loop"],
+)
+def test_a_yaml_file_that_does_not_parse_leaves_the_other_sidecars_in_the_catalog(root: Path, text: str) -> None:
+    put(root, BASES["nms"]())
+    (root / "bad.yaml").write_bytes(text.encode())
+    with pytest.raises(SidecarParseError):
+        read_yaml(text, root / "bad.yaml")
+    (entry,) = onnx_entries(root)
+    assert entry.key == KEY and entry.available
+
+
+def test_a_bad_landmark_schema_fails_only_the_models_that_name_it(root: Path) -> None:
+    put(root, BASES["nms"]())
+    put(root, BASES["simcc"](), "detectors/keypoint_detectors/demo/body/demo-body.yaml")
+    write_yaml(root / "landmark_schemas" / "Other.yaml", {"name": "Other"})
+    write_yaml(root / "landmark_schemas" / "Demo3.yaml", {"name": "Demo3", "source": "test", "groups": []})
+    by_id = {entry.key.partition("@")[0]: entry for entry in onnx_entries(root)}
+    assert by_id["demo"].available
+    assert "V-post.keypoint.landmark_schema-2" in by_id["demo-body"].unavailable_reason
+    write_yaml(root / "landmark_schemas" / "Demo3.yaml", {"name": "Demo3", "source": "test", "groups": [{"name": "body", "points": ["a", "b", "c"]}]})
+    assert all(entry.available for entry in onnx_entries(root))
+
+
+def test_get_detector_hashes_only_the_files_of_its_model(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("one", "two"):
+        sidecar = BASES["nms"]()
+        sidecar["source"]["name"] = name
+        put(root, sidecar, f"detectors/object_detectors/{name}/demo.yaml")
+    hashed, file_sha256 = [], artifacts.file_sha256
+    monkeypatch.setattr(artifacts, "file_sha256", lambda path: (hashed.append(path.parent.name), file_sha256(path))[1])
+    assert get_detector("demo@two==0.1.0", root, full_hash=True).available and hashed == ["two"]
+
+
+@pytest.mark.parametrize(
+    ("base", "expected"),
+    [
+        ("nms", ()),
+        ("simcc", ()),
+        ("packed", ("post.object.selection.none", "post.keypoint.decode.coordinate", "post.keypoint.bottom_up")),
+    ],
+)
+def test_the_capability_check_names_the_sections_that_the_package_does_not_run(base: str, expected: tuple[str, ...]) -> None:
+    assert unimplemented_sections(SidecarSpec.model_validate(BASES[base]())) == expected

@@ -455,6 +455,57 @@ def test_two_installers_wait_for_the_store_lock():
     assert order == ["first in", "first out", "second in"]
 
 
+def test_the_store_lock_is_free_during_a_download(fake_pack, monkeypatch):
+    """`status()` and the start of a session take the store lock, and a download can take many minutes."""
+    free, real = [], _download.fetch
+
+    def take_the_lock():
+        with store.store_lock():
+            free.append(True)
+
+    def fetch_and_try(*args, **kwargs):
+        thread = threading.Thread(target=take_the_lock, daemon=True)
+        thread.start()
+        thread.join(5)
+        assert not thread.is_alive()
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(_download, "fetch", fetch_and_try)
+    assert installer.install(fake_pack(), verify=False).ok == ("cuda",) and free == [True, True]  # two wheels
+
+
+def test_a_second_install_waits_for_the_first_and_a_cancel_ends_the_wait(fake_pack, server, ep_store):
+    """Two installs use the same partial files, so they must not download at the same time."""
+    plan, cancel, results = fake_pack(), threading.Event(), []
+    ep_store.mkdir(parents=True, exist_ok=True)
+    with _download.file_lock(ep_store / ".install.lock"):
+        thread = threading.Thread(target=lambda: results.append(installer.install(plan, verify=False, cancel=cancel)))
+        thread.start()
+        thread.join(0.5)
+        assert thread.is_alive() and not (ep_store / ".partial").exists()
+        cancel.set()
+        thread.join(5)
+    assert results[0].cancelled == ("cuda",) and results[0].ok == ()
+    assert installer.install(plan, verify=False).ok == ("cuda",)
+
+
+def test_an_install_replaces_a_pack_with_no_manifest(fake_pack, ep_store):
+    plan = fake_pack()
+    installer.install(plan, verify=False)
+    (ep_store / "cuda-cu13" / "0.2.0" / "pack.json").unlink()
+    assert installer.install(plan, verify=False).ok == ("cuda",) and store.read_manifest("cuda-cu13", "0.2.0") is not None
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses to move the folder of an open file")
+def test_a_removal_with_an_open_file_fails_and_the_pack_stays(fake_pack, ep_store):
+    installer.install(fake_pack(), verify=False)
+    manifest = ep_store / "cuda-cu13" / "0.2.0" / "pack.json"
+    with manifest.open("rb"):
+        result = installer.remove("cuda-cu13")
+        assert (result.removed, result.failed) == ((), (("cuda-cu13", "package-in-use"),)) and manifest.exists()
+    assert installer.remove("cuda-cu13").failed == () and not manifest.exists()
+
+
 def test_path_guard():
     assert store.path_guard(store.store_root() / "p" / "1", ["a.dll"]) is None
     reason = store.path_guard(store.store_root() / "p" / "1", ["d/" + "x" * store.PATH_LIMIT])
