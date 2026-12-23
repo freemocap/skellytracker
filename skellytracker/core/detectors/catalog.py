@@ -494,12 +494,23 @@ def _select(key: str, candidates: Sequence[Any], sha256: str | None = None) -> A
     )
 
 
+def _selected(key: str, user_root: Path | str | None, full_hash: bool) -> tuple[DetectorEntry, SidecarModel | None]:
+    """Return the entry of a reference and its sidecar model. It builds only this entry, so it hashes only the files of this model."""
+    found = _select(key, [*scan_sidecar_roots(user_root), *_static_entries()])
+    if isinstance(found, DetectorEntry):
+        return found, None
+    cache = HashCache(full_hash=full_hash)
+    entry = _entry(found, cache)
+    cache.save()
+    return entry, found.model
+
+
 def get_detector(key: str, user_root: Path | str | None = None, *, full_hash: bool = False) -> DetectorEntry:
     """Return the entry of `<key>` (the newest version of the channels `builtin` and `prod`) or of the pin `<key>==<version>`.
 
     Raise `DetectorNotFoundError` when the catalog does not have it.
     """
-    return _select(key, list_detectors(user_root, full_hash=full_hash))
+    return _selected(key, user_root, full_hash)[0]
 
 
 def load_detector_sidecar(key: str, user_root: Path | str | None = None) -> SidecarModel:
@@ -540,14 +551,7 @@ def describe_detector(key: str, user_root: Path | str | None = None, *, full_has
     `key` is `<key>` or the pin `<key>==<version>`. `entry.sidecar_sha256` is the SHA-256 of the
     sidecar file. Raise `DetectorNotFoundError` when the catalog does not have the key.
     """
-    cache = HashCache(full_hash=full_hash)
-    sidecars = scan_sidecar_roots(user_root)
-    found = _select(key, [*sidecars, *_static_entries()])
-    if isinstance(found, DetectorEntry):
-        return DetectorDescription(found)
-    entry = _entry(found, cache)
-    cache.save()
-    model = found.model
+    entry, model = _selected(key, user_root, full_hash)
     if model is None:
         return DetectorDescription(entry)
     params: dict[str, Any] = {"size": model.default_size}
