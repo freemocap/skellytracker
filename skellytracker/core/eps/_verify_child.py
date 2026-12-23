@@ -21,8 +21,11 @@ def judge(ops_by_ep: dict[str, set[str]], ep_name: str, max_abs_diff: float | No
     return None
 
 
-def run(job: dict) -> dict:
-    """Level L2: the EP registers and lists the device. Level L3: a trial session on the probe model."""
+def run(job: dict, passed=lambda level: None) -> dict:
+    """Level L2: the EP registers and lists the device. Level L3: a trial session on the probe model.
+
+    `passed("L2")` tells the parent that a later crash is a failure of L3 and not of L2.
+    """
     result = {"level": "L2", "ok": False, "reason": None, "max_abs_diff": None}
     try:
         import onnxruntime
@@ -42,6 +45,7 @@ def run(job: dict) -> dict:
         result["ok"] = True
         if job["level"] == "L2":
             return result
+        passed("L2")
         result.update(level="L3", ok=False)
         model, x = _probe_model.model_bytes(), _probe_model.probe_input()
         reference = onnxruntime.InferenceSession(model, providers=["CPUExecutionProvider"]).run(None, {"x": x})
@@ -64,6 +68,6 @@ def main(job: dict, connection) -> None:
     from skellytracker.core.eps import gate
 
     with gate.probe_run():  # the probe runs the EP before the EP has a result
-        result = run(job)
+        result = run(job, connection.send)
     connection.send(result)
     connection.close()

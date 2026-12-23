@@ -12,7 +12,8 @@ folder `<pack_id>/<pack_ver>/` does not change after its install.
     <root>/field-test.json                  the opt-in to each `field-test` EP key (ADR-Z5X7)
     <root>/quick-checks.json                the EPs that failed on this PC (`gate.py`)
     <root>/windows-ml.json                  each EP key that this store installed from the Windows ML catalog (ADR-XSE7)
-    <root>/.lock                            the lock between processes
+    <root>/.lock                            the lock between processes; it is held only for a short time
+    <root>/.install.lock                    held by one `install()` from its first download to its last file
     <root>/.partial/                        downloads that are not complete, kept for a resume
     <root>/.staging/, <root>/.trash/        an install in progress, and deletes that wait
 
@@ -147,7 +148,7 @@ def store_lock():
         if sys.platform == "win32":
             import msvcrt
 
-            while True:  # LK_LOCK stops after 10 s, and an install can hold the lock for longer
+            while True:  # LK_LOCK stops after 10 s
                 try:
                     handle.seek(0)
                     msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)

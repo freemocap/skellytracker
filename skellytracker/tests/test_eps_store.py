@@ -290,8 +290,10 @@ def test_install_from_a_local_index(fake_pack, ep_store):
     assert store.pack_state(catalog, "cuda", gpu(), "gpu:10de:2484:0")[0] == "installed_unverified"
     (folder / manifest["library"]).write_bytes(b"changed size")
     assert store.pack_state(catalog, "cuda", gpu(), "gpu:10de:2484:0")[:2] == ("not_ready", "files")
-    assert installer.install(plan, verify=False).ok == ("cuda",)  # an installed pack folder is not written again
-    assert (folder / manifest["library"]).read_bytes() == b"changed size"
+    assert installer.install(plan, verify=False).ok == ("cuda",)  # it replaces a damaged pack
+    assert (folder / manifest["library"]).read_bytes() == b"plugin"
+    (folder / "mark").touch()
+    assert installer.install(plan, verify=False).ok == ("cuda",) and (folder / "mark").exists()  # a good pack folder is not written again
 
 
 def test_install_from_a_folder_with_no_network(fake_pack, server, ep_store, tmp_path):

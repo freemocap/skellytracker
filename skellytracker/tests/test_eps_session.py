@@ -537,7 +537,7 @@ def test_the_check_rule_refuses_a_run_and_a_session_and_the_probe_passes_it(dml_
     with pytest.raises(EpUnavailableError):
         eps.build_session(b"model", execution_provider="directml")  # the rule is back after the block
     seen = []
-    monkeypatch.setattr(_verify_child, "run", lambda job: seen.append(gate.rule_passes(catalog, "directml", INTEL_DXGI, "Windows")) or {})
+    monkeypatch.setattr(_verify_child, "run", lambda job, passed: seen.append(gate.rule_passes(catalog, "directml", INTEL_DXGI, "Windows")) or {})
     _verify_child.main({}, types.SimpleNamespace(send=lambda result: None, close=lambda: None))
     assert seen == [True]  # the child of the probe runs with the rule off
     path = store.store_root() / "quick-checks.json"

@@ -5,6 +5,8 @@ function here starts one in the background. An EP flow has no licence accept ste
 plan shows a plain licence link.
 """
 
+import contextlib
+import dataclasses
 import errno
 import fnmatch
 import hashlib
@@ -172,10 +174,19 @@ def _unpack(wheel: Path, filename: str, staging: Path, files: list, excludes: Se
 
 
 def _install_pack(catalog: EpCatalog, planned: PlannedPack, progress, cancel, from_dir: Path | None) -> bool:
-    """Put the pack in the store. False when it was there before."""
+    """Put the pack in the store. False when it was there before. A pack of the store with a missing or changed file is replaced.
+
+    The caller holds the install lock, so no other install uses the partial files. The store lock is held only for the check
+    and for the move: `status()` and the start of a session take it, and a download can take many minutes.
+    """
     root, final = store.store_root(), store.pack_dir(planned.pack_id, planned.version)
-    if (final / "pack.json").exists():
-        return False  # a pack folder does not change after its install
+    with store.store_lock():
+        if final.is_dir():
+            manifest = store.read_json(final / "pack.json")
+            damage = ("files", "") if manifest is None else store.files_reason(final, manifest, planned.pack_id)
+            if store.pack_place(planned.pack_id, planned.version) == "bundled" or damage is None or damage[0] != "files":
+                return False  # a pack folder does not change after its install
+            _trash(final)
     lock = catalog.pack_lock(planned.pack_id) or {}
     done = 0
     wheels = []
@@ -219,8 +230,9 @@ def _install_pack(catalog: EpCatalog, planned: PlannedPack, progress, cancel, fr
             "preload": lock.get("preload", []), "preload_ort_core": bool(pack.get("preload_ort_core")), "wheels": [[w.filename, w.sha256] for w in planned.wheels], "files": files,
             "installed_at": int(time.time()),
         })
-        final.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(staging, final)  # the one move: a reader sees no pack or the whole pack
+        with store.store_lock():
+            final.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(staging, final)  # the one move: a reader sees no pack or the whole pack
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     if from_dir is None:
@@ -253,7 +265,8 @@ def install(plan: InstallPlan, *, progress: Callable[[InstallProgress], None] | 
 
     After the install of a pack, `verify` runs the verification levels L2 and L3 in a child process.
     A pack that fails the verification stays in the store, with the error code `verify-failed`. After a cancel,
-    also during the verification, the store does not keep the new pack.
+    also during the verification, the store does not keep the new pack. One install runs at a time in a store: a second
+    one waits, and a cancel ends its wait.
 
     `from_dir` installs from a folder that holds the wheels of the lock, with no network. The sha256
     of each wheel must be the sha256 of the lock. `InstallResult.failed` holds `(key, error code,
@@ -287,7 +300,8 @@ def install(plan: InstallPlan, *, progress: Callable[[InstallProgress], None] | 
         else:
             new = False
             try:
-                with store.store_lock():
+                store.store_root().mkdir(parents=True, exist_ok=True)
+                with _download.file_lock(store.store_root() / ".install.lock", cancel):
                     new = _install_pack(catalog, planned, progress, cancel, from_dir)
                 reason = _verify(key, progress, cancel) if verify else None
                 if reason is None:
@@ -296,8 +310,8 @@ def install(plan: InstallPlan, *, progress: Callable[[InstallProgress], None] | 
                     failed.append((key, "verify-failed", reason))
             except _download.CancelledError:
                 if new:
-                    with store.store_lock():
-                        _trash(store.pack_dir(planned.pack_id, planned.version), [])
+                    with store.store_lock(), contextlib.suppress(OSError):
+                        _trash(store.pack_dir(planned.pack_id, planned.version))
                 cancelled.append(key)
             except _download.DownloadError as error:
                 failed.append((key, error.code, str(error)))
@@ -333,16 +347,23 @@ def download(keys: Sequence[str], platform: str, dest: Path) -> Path:
     return dest
 
 
-def _trash(path: Path, deferred: list[str]) -> None:
-    """Move a folder to `.trash/` and delete it. A file that a process holds stays in `.trash/` for the next `gc()`."""
+def _trash(path: Path) -> bool:
+    """Move a folder to `.trash/` and delete it. False when a file that a process holds stays in `.trash/` for the next `gc()`.
+
+    It raises `OSError` when the folder does not move and stays where it is: on Windows, an open file stops the move.
+    """
     trash = store.store_root() / ".trash"
     trash.mkdir(parents=True, exist_ok=True)
+    target = trash / uuid.uuid4().hex
     try:
-        target = trash / uuid.uuid4().hex
         os.replace(path, target)
+    except PermissionError as error:
+        raise PermissionError("an open application uses the files of the pack: close it, then try again") from error
+    try:
         shutil.rmtree(target)
     except OSError:
-        deferred.append(path.name)
+        return False
+    return True
 
 
 def remove(pack_id: str | None = None, *, consumer: str | None = None, execution_provider: str | None = None) -> RemoveResult:
@@ -352,9 +373,10 @@ def remove(pack_id: str | None = None, *, consumer: str | None = None, execution
     this EP store installed (`windows_ml.remove()`), and never a package that was on the PC before. For each other
     plugin EP, it removes the pack of that key from the store, and `removed` holds the pack id when the store had
     it. A built-in EP and an unknown key raise
-    `EpRequestError`.
+    `EpRequestError`. `failed` holds the pack id of each pack that stays in the store, with `package-in-use` when an open
+    application uses its files, else `package-not-removed`.
     """
-    result, root = RemoveResult(), store.store_root()
+    result, root, failed = RemoveResult(), store.store_root(), []
     if execution_provider is not None:
         catalog = load_catalog()
         if catalog.windows_ml(execution_provider):
@@ -373,8 +395,11 @@ def remove(pack_id: str | None = None, *, consumer: str | None = None, execution
         folders = [p for p in root.iterdir() if p.is_dir() and not p.name.startswith(".") and p.name != "refs"]
         for folder in folders if pack_id == "all" else [root / pack_id] if pack_id else []:
             if folder.is_dir() and folder.parent == root:
-                _trash(folder, [])
-    return result
+                try:
+                    _trash(folder)
+                except OSError as error:
+                    failed.append((folder.name, "package-in-use" if isinstance(error, PermissionError) else "package-not-removed"))
+    return dataclasses.replace(result, removed=(), failed=tuple(failed)) if failed else result
 
 
 def consumer_ref(catalog: EpCatalog) -> tuple[str, dict]:
@@ -416,14 +441,19 @@ def gc(*, force: bool = False, cache: bool = False, now: float | None = None) ->
                 name = f"{folder.name}/{version.name}"
                 used = version.stat().st_mtime  # `register_pack()` sets it
                 if (folder.name, version.name) not in named and (force or now - used > UNUSED_DAYS * DAY):
-                    _trash(version, deferred)
-                    removed_packs.append(name)
+                    try:
+                        if not _trash(version):
+                            deferred.append(version.name)
+                        removed_packs.append(name)
+                    except OSError:
+                        deferred.append(version.name)
         for leftover in (root / ".trash").glob("*"):
             shutil.rmtree(leftover, ignore_errors=True)
         for part in (root / ".partial").glob("*"):
             if now - part.stat().st_mtime > PARTIAL_DAYS * DAY:
-                part.unlink()
-                partials += 1
+                with contextlib.suppress(OSError):  # an install that resumes it now holds it
+                    part.unlink()
+                    partials += 1
         if cache:
             host = probe_host()
             current = {str(host.os_build), *(str(gpu.driver_version) for gpu in host.gpus)}

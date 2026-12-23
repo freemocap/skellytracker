@@ -351,12 +351,12 @@ class SelftestResult:
 
 @dataclass(frozen=True)
 class RemoveResult:
-    """The result of `remove(execution_provider=KEY)` for an EP of the Windows ML catalog. It is empty for a pack.
+    """The result of `remove()`.
 
-    `removed` holds the full name of each package that the call removed. `failed` holds `(package full
-    name or None, reason code)`. `was_present` is true when the package was on the PC before the install of
+    `removed` holds the full name of each Windows ML package that the call removed, or the pack id of the EP pack of
+    `execution_provider`. `failed` holds `(package full name, pack id or None, reason code)`. `was_present` is true when the package was on the PC before the install of
     this EP store: the call never removes such a package. The reason code `package-in-use` tells that a running
-    process uses the package, for example the process of the install. Close that application, then run the removal again.
+    process uses the package or the pack, for example the process of the install. Close that application, then run the removal again.
     """
 
     removed: tuple[str, ...] = ()

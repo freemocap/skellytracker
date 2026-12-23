@@ -302,9 +302,10 @@ def cmd_remove(args) -> int:
     for package in result.removed:
         print(f"{key}: removed {package}")
     for package, code in result.failed:
-        print(f"{key}: not removed" + (f" {package}" if package else "") + f" ({code})", file=sys.stderr)
+        print(f"{key or package}: not removed" + (f" {package}" if package else "") + f" ({code})", file=sys.stderr)
     if any(code == "package-in-use" for _, code in result.failed):
-        print(f"{key}: an application that is open uses the Windows ML package. Close the application, "
+        what = "Windows ML package" if key and load_catalog().windows_ml(key) else "pack"
+        print(f"{key or 'remove'}: an application that is open uses the {what}. Close the application, "
               f"then run the removal again.", file=sys.stderr)
     if result.was_present:
         print(f"{key}: the Windows ML package was on this system before the install, so it stays.")

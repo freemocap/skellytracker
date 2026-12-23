@@ -1,4 +1,4 @@
-"""The download engine of the EP store. It uses only the standard library.
+"""The download engine of the EP store. It uses the standard library, and `filelock` for `file_lock()`.
 
 - Only `https`. `http` is accepted only for the loopback host, for a local index of a test. A
   redirect obeys the same rule, and a redirect from `https` to an other scheme is an error.
@@ -11,6 +11,7 @@
 - The proxy is the system proxy setting that `urllib` reads. There is no PAC file support.
 """
 
+import contextlib
 import errno
 import hashlib
 import http.client
@@ -23,6 +24,8 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
+
+from filelock import FileLock, Timeout
 
 from skellytracker.core.eps import store
 from skellytracker.core.eps.records import InstallErrorCode
@@ -47,6 +50,22 @@ class DownloadError(Exception):
 
 class CancelledError(Exception):
     """The caller set the cancel event. The partial file stays for a resume."""
+
+
+@contextlib.contextmanager
+def file_lock(path: Path, cancel=None):
+    """Hold the lock on `path` between threads and processes. It waits until the lock is free; a set `cancel` raises `CancelledError`."""
+    if cancel is not None and cancel.is_set():
+        raise CancelledError(path.name)
+    lock = FileLock(path)
+    try:
+        lock.acquire(cancel_check=None if cancel is None else cancel.is_set)
+    except Timeout as error:  # there is no time limit: only `cancel` ends the wait
+        raise CancelledError(path.name) from error
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 def trust_store_source(environ=os.environ, exists=os.path.exists) -> tuple[str, str | None]:

@@ -125,7 +125,10 @@ def spawn_child(target, args: tuple, *, timeout: float, grace: float = EXIT_GRAC
                 if not receiver.poll(0):
                     break
                 message = receiver.recv()
-                result = message if isinstance(message, dict) else None
+                if isinstance(message, dict):
+                    result = message
+                elif progress is not None:
+                    progress(message)
             except (EOFError, OSError):
                 break
     finally:
@@ -143,15 +146,17 @@ def spawn_child(target, args: tuple, *, timeout: float, grace: float = EXIT_GRAC
 def run_child(job: dict, *, timeout: float = TIMEOUT_SECONDS, grace: float = EXIT_GRACE_SECONDS, cancel=None) -> dict:
     """Run one verification job in a `spawn` child. A child that ends with no result gives a failed result.
 
-    That failed result has `reason_code` (`timed-out`, `cancelled`, `crashed` or `no-result`) and `exit_code`.
+    That failed result has `reason_code` (`timed-out`, `cancelled`, `crashed` or `no-result`) and `exit_code`. Its level is
+    `L2` when the child did not finish L2: `store.pack_state()` then gives `not_ready`, so no run starts on the pack.
     A child that gave its result and then did not exit cleanly keeps the result, and `exit_reason_code` is
     `hung-at-exit` or `crashed`. Else `exit_reason_code` is None. `cancel` is as for `spawn_child()`.
     """
-    result, problem, exit_code = spawn_child(_verify_child.main, (job,), timeout=timeout, grace=grace, cancel=cancel)
+    passed: list[str] = []  # the levels that the child finished
+    result, problem, exit_code = spawn_child(_verify_child.main, (job,), timeout=timeout, grace=grace, cancel=cancel, progress=passed.append)
     if result is None:
         reason = "the verification was cancelled" if problem == "cancelled" else child_failure_reason(
             None if problem == "timed-out" else exit_code, timeout)
-        return {"level": job["level"], "ok": False, "reason": reason, "max_abs_diff": None, "exit_reason_code": None,
+        return {"level": "L3" if "L2" in passed else "L2", "ok": False, "reason": reason, "max_abs_diff": None, "exit_reason_code": None,
                 "reason_code": problem, "exit_code": exit_code}
     return {**result, "exit_reason_code": problem}
 
