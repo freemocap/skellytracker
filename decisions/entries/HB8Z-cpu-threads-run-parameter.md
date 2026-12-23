@@ -7,7 +7,7 @@
 1. **Parameter.** `start_pipeline` takes the keyword parameter `cpu_threads: int | None = None`,
    after `fps`. It is the intra-op thread count of each session of the run on the built-in CPU EP
    `cpu`. Such a session has one inter-op thread. This adds a parameter to the signature of
-   [ADR-W5QD](W5QD-pipeline-entries-consolidation.md) item 3. It changes no other rule of that
+   [ADR-W5QD](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/W5QD-pipeline-entries-consolidation.md) item 3. It changes no other rule of that
    entry.
 2. **Default.** With None, the count is half of the physical cores of the host, at least 1:
    `max(1, physical // 2)`. `physical_cores()` of `core/system/host.py` reads the physical cores as

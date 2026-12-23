@@ -23,7 +23,7 @@
    much information as possible, and the remove and certify buttons. This package gives each fact
    through `status()`. freemocap holds no EP fact of its own: the row `core/eps/` of
    [Layout](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/skellytracker/AGENTS.md#layout)
-   ([ADR-1GGP](1GGP-ep-api-gives-an-application-each-ep-fact.md)). Not built here:
+   ([ADR-1GGP](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/1GGP-ep-api-gives-an-application-each-ep-fact.md)). Not built here:
    - progress and cancel for an install from the Windows ML catalog;
    - a remove call and a command of `skellytracker-eps` for a catalog package that this package
      installed. The freemocap remove button uses the same call. It never removes a package that was

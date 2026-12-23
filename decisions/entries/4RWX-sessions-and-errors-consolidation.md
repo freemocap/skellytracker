@@ -4,7 +4,7 @@
 
 ## Decision
 
-This entry supersedes [ADR-D8DH](D8DH-sessions-errors-and-the-ready-rule.md) in full. It changes
+This entry supersedes [ADR-D8DH](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/D8DH-sessions-errors-and-the-ready-rule.md) in full. It changes
 no decision. It keeps the item numbers of D8DH. Each item links the absorb documents of its kept
 rules, and writes the text of a kept rule that no absorb document states.
 
@@ -37,7 +37,7 @@ rules, and writes the text of a kept rule that no absorb document states.
 11. **Probe.** Text: `build_session()` calls the cached `probe_host()` only for a GPU EP, never
     for `cpu`.
 13. **Old session code.** [ONNX Runtime](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/skellytracker/AGENTS.md#onnx-runtime), with the
-    exception of [ADR-92BE](92BE-legacy-path-for-the-freemocap-metrics-stage.md). The same applies
+    exception of [ADR-92BE](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/92BE-legacy-path-for-the-freemocap-metrics-stage.md). The same applies
     to item 15.
 14. **Guard test.** [ONNX Runtime](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/skellytracker/AGENTS.md#onnx-runtime),
     [Freeze rules](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/skellytracker/AGENTS.md#freeze-rules) and

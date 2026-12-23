@@ -4,7 +4,7 @@
 
 ## Decision
 
-This entry supersedes [ADR-246B](246B-ep-catalog-store-and-install.md) in full. It keeps the item
+This entry supersedes [ADR-246B](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/246B-ep-catalog-store-and-install.md) in full. It keeps the item
 numbers of 246B. Item 9 replaces 246B item 9. Items 12 to 18 are new. 246B keeps the reasons for
 the items that stay.
 
@@ -75,7 +75,7 @@ Code facts: `core/eps/certification.py`; `core/eps/evidence.py`; the `certificat
 
 - **skellypings**, the usage ping of freemocap. Nobody can review its data.
 - **A GitHub issue with a login.** The user wants no login.
-- **Test images in this repository.** [ADR-9VN4](9VN4-no-camera-recordings-or-frames-in-git.md)
+- **Test images in this repository.** [ADR-9VN4](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/9VN4-no-camera-recordings-or-frames-in-git.md)
   refuses camera frames.
 - **Expected values in the repository.** The CPU EP of the same host is the reference.
 

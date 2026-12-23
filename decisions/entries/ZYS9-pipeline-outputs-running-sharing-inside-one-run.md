@@ -1,10 +1,10 @@
 # ZYS9 — Pipeline outputs with an instance dimension; running modes; batch k × cameras; session sharing only inside one run; load checks; the default EP
 
-**Status:** superseded by [W5QD](W5QD-pipeline-entries-consolidation.md), 2026-11-12 (user; PR: pending).
+**Status:** superseded by [W5QD](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/W5QD-pipeline-entries-consolidation.md), 2026-11-12 (user; PR: pending).
 
 ## Decision
 
-This entry supersedes [ADR-0WJB](0WJB-pipeline-outputs-running-no-session-sharing.md) in full.
+This entry supersedes [ADR-0WJB](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/0WJB-pipeline-outputs-running-no-session-sharing.md) in full.
 Items 1 to 5, 7 and 8 restate 0WJB. Item 6 replaces 0WJB item 6.
 
 1. **Output format.** One format with an instance dimension. `I = max_instances` is fixed for the
@@ -41,7 +41,7 @@ Items 1 to 5, 7 and 8 restate 0WJB. Item 6 replaces 0WJB item 6.
    `mediapipe_tasks` in VIDEO mode. A temporal node with no detector downstream does not count. In
    `video` mode a stateful pipeline runs at batch = camera count. There is no user toggle. The run
    logs one line that names the nodes, and gives the warning `batch_limited_by_state`
-   ([ADR-48PG](48PG-pipeline-api-ep-options-and-warnings.md)).
+   ([ADR-48PG](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/48PG-pipeline-api-ep-options-and-warnings.md)).
 6. **Session sharing only inside one run.** A run owns its inference sessions. In one run, the
    nodes with the same artifact `sha256`, batch, EP key, EP options and device share one session.
    The file says nothing about it. No session is shared between runs: two runs are two sets of

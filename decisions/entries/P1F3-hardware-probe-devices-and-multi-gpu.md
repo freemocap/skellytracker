@@ -66,7 +66,7 @@
 
 ## Evidence
 
-[ADR-V9NK](V9NK-ep-device-checks-evidence.md): on the GTX 1650 (CC 7.5), the `cuda` pack below R580
+[ADR-V9NK](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/V9NK-ep-device-checks-evidence.md): on the GTX 1650 (CC 7.5), the `cuda` pack below R580
 registers and lists no device, with no crash and no CPU fallback. It passes on R580 and later. Both
 `trt-rtx` packs register and list no device on CC 7.5.
 

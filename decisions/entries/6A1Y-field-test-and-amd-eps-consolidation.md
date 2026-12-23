@@ -66,8 +66,8 @@ kept rule that no absorb document states.
 - Z5X7 item 4, `install_hint` after the opt-in: the check rule of
   [ADR-ER5X](ER5X-check-rule-unclean-exits-and-coreml.md) gives the quick-check command.
 - Z5X7 item 7, section 4 and the `record-only` result:
-  [ADR-SP4Z](SP4Z-certify-suite-calls-the-full-level.md) items 1 and 5.
-- Z5X7 item 8, the first sentence: [ADR-P0JZ](P0JZ-certify-contract-in-each-package.md) item 5.
+  [ADR-SP4Z](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/SP4Z-certify-suite-calls-the-full-level.md) items 1 and 5.
+- Z5X7 item 8, the first sentence: [ADR-P0JZ](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/P0JZ-certify-contract-in-each-package.md) item 5.
 - XSE7 item 4, "No command removes the package":
   [ADR-K8Q0](K8Q0-platform-rulings-of-2026-11-19.md) item 4. `eps.remove(execution_provider=...)`
   and `skellytracker-eps remove --windows-ml KEY` remove it.

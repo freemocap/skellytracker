@@ -12,7 +12,7 @@
    `tools/run_checks.py`. The dev group pins `pytest-xdist`.
 3. `test_mediapipe_detectors.py` runs in its own process, with no workers, in CI and in
    `tools/run_checks.py`. It is the canary of the MediaPipe hang
-   ([ADR-R3F1](R3F1-mediapipe-check-time-limit.md)).
+   ([ADR-R3F1](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/R3F1-mediapipe-check-time-limit.md)).
 4. A MediaPipe model download writes a temporary file with the process id in its name, so that two
    workers do not write one file.
 

@@ -5,10 +5,10 @@
 ## Decision
 
 1. **Where.** The pipeline spec is in `specs/pipeline/`, with `README.md` as its one entry point: a
-   JSON Schema, `V-` rules, the examples of [ADR-8NVD](8NVD-pipeline-api-warnings-and-catalog.md),
+   JSON Schema, `V-` rules, the examples of [ADR-8NVD](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/8NVD-pipeline-api-warnings-and-catalog.md),
    the node tables, and the reference implementations in `specs/pipeline/reference/`.
    `schema_version` uses SemVer and follows skellytracker
-   ([ADR-6GE2](6GE2-spec-version-follows-skellytracker.md)).
+   ([ADR-6GE2](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/6GE2-spec-version-follows-skellytracker.md)).
 2. **Sections.** The section IDs are `pipeline.<area>` (`pipeline.file`, `pipeline.graph`,
    `pipeline.outputs`, `pipeline.running`, `pipeline.timing`, `pipeline.taps`) and `node.<type>`,
    one section for each node type. Rule IDs are `V-<section-id>-<n>`. Each rule goes in the section
@@ -25,7 +25,7 @@
    `tools/make_vectors.py` routes each section ID that starts with `node.` to the `vectors/` and
    `reference/` folders of `specs/pipeline/`, with tests. Its generate and `--check` modes make and
    check these files. `fill` refuses a path in the checkout
-   ([ADR-AD33](AD33-bundles-are-untrusted-input.md)), so it is only for an outside bundle. A case of
+   ([ADR-AD33](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/AD33-bundles-are-untrusted-input.md)), so it is only for an outside bundle. A case of
    `test_keypoint_bbox_detector.py` or `test_detection_stage_hierarchy.py` seeds a `roi_from_points`
    case only when its meaning is the same
    ([ADR-7NY2](7NY2-pipeline-form-graph-and-nodes.md) item 13).

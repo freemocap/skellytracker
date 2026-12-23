@@ -1,6 +1,6 @@
 # 7NY2 — Pipeline config: one Pydantic model from a YAML file; a flat node graph with `@prev`; detector, `mediapipe_tasks` and a closed set of glue nodes
 
-**Status:** superseded by [W5QD](W5QD-pipeline-entries-consolidation.md), 2026-11-12 (user; PR: pending).
+**Status:** superseded by [W5QD](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/W5QD-pipeline-entries-consolidation.md), 2026-11-12 (user; PR: pending).
 
 ## Decision
 
@@ -9,7 +9,7 @@
 2. **Form.** One Pydantic model `PipelineConfig`. A YAML file `<pipeline_id>.pipeline.yaml`, a JSON
    file or a dict gives it. The loader uses `yaml.safe_load`, a duplicate-key check and strict
    validation. Discovery reads `*.pipeline.yaml` in `core/model_zoo/pipelines/` and in
-   `<user root>/pipelines/` ([ADR-AQR4](AQR4-detectors-and-pipelines-entry-points.md)).
+   `<user root>/pipelines/` ([ADR-AQR4](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/AQR4-detectors-and-pipelines-entry-points.md)).
 3. **Built-ins are files.** No Python builder remains. `export_pipeline(config, resolved=False)`
    writes the config as written; `resolved=True` writes each param. A config refers to a sidecar and
    never copies its content.
@@ -19,7 +19,7 @@
 5. **Detector node.** One ONNX model with its sidecar preprocessing and postprocessing (crop,
    decode, NMS). There are no step nodes for pre, infer, decode or NMS.
 6. **Glue nodes.** A closed set that the pipeline spec defines. A pipeline file runs no user code
-   ([ADR-AD33](AD33-bundles-are-untrusted-input.md)). A new node type is a spec change. A node that
+   ([ADR-AD33](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/AD33-bundles-are-untrusted-input.md)). A new node type is a spec change. A node that
    gets an empty required input does not run and gives an empty output. An empty optional input
    does not stop a node. In the whole graph, a point name has the id of its node as a prefix. v1:
    - `roi_from_points`: keypoints → ROIs. Point names with aliases, the sidecar derived points,
@@ -59,7 +59,7 @@
     does not reproduce it: `keypoint_bbox` takes the mean of its centre points, the largest distance
     of several point pairs times a scale, a square box and a minimum size in pixels.
     `roi_from_points` keeps the MediaPipe-style params of item 6. `precomputed` becomes a `replay`
-    tap ([ADR-Q59W](Q59W-pipeline-timing-and-taps.md)).
+    tap ([ADR-Q59W](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/Q59W-pipeline-timing-and-taps.md)).
 
 ## Reason
 

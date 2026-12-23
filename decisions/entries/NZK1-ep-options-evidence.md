@@ -1,6 +1,6 @@
 # NZK1 — EP option measurements: option checks, TF32 and the options of the CUDA and TensorRT RTX packs
 
-**Status:** evidence; used by [246B](246B-ep-catalog-store-and-install.md), 2026-11-12 (measurements of the hardware and EP track; PR: pending).
+**Status:** evidence; used by [246B](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/246B-ep-catalog-store-and-install.md), 2026-11-12 (measurements of the hardware and EP track; PR: pending).
 
 ## Decision
 

@@ -93,7 +93,7 @@ class MediapipeTasksRunner:
     ``video`` and ``live`` give ``VIDEO``. ``node_id`` is the group name of the variants ``body``,
     ``hand`` and ``face``. Without it, the group has the name of the variant. Call ``close()``. A
     runner that the garbage collector frees closes its landmarker on a separate thread (ADR-X6S9).
-    The runner has no reset and no back-off (ADR-6JWJ).
+    The runner has no reset and no back-off (skellyspecs ADR-6JWJ).
     """
 
     def __init__(self, params: MediapipeTasksParams, running_mode: str, node_id: str | None = None) -> None:

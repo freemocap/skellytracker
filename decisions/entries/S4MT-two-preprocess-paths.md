@@ -28,7 +28,7 @@
   form of input, so unfortunately I think we're going to need two separate preprocessor paths". The
   user also wants a certify run on an AMD system to show if the graph is faster there with
   DirectML.
-- The numbers are in [ADR-4JFP](4JFP-preprocess-paths-timing.md). With JPEG input
+- The numbers are in [ADR-4JFP](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/4JFP-preprocess-paths-timing.md). With JPEG input
   on `trt-rtx`, the graph path was 3.5 to 9.1 ms faster for one call. With arrays, the reused batch
   with an upload was equal to the graph within 1.3 ms for the two package models. On the CPU, the
   reused batch was faster than each graph for each resize method.
@@ -40,7 +40,7 @@
 
 - Items 2 and 3 are not built. Today, the preprocess place `auto` uses the graph on `cuda` and
   `trt-rtx` also for a decoded array
-  ([ADR-W4NW](W4NW-gpu-preprocess-of-a-model-node-and-its-cpu-warning.md) item 1). The change needs
+  ([ADR-W4NW](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/W4NW-gpu-preprocess-of-a-model-node-and-its-cpu-warning.md) item 1). The change needs
   a change of the pipeline spec.
 - For the resize methods `stretch`, `fit` and `none`, the graph on `trt-rtx` was 2 to 6 times faster
   than the reused batch. With item 3, a decoded array of a model with such a method uses the slower

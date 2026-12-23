@@ -35,13 +35,13 @@
    or `directml` raises `EpRequestError`. A request for `cuda` runs on `cuda`. Only
    `suggest_execution_provider()` reads the table.
 
-This entry adds to [ADR-1GGP](1GGP-ep-api-gives-an-application-each-ep-fact.md). That entry does not
+This entry adds to [ADR-1GGP](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/1GGP-ep-api-gives-an-application-each-ep-fact.md). That entry does not
 change.
 
 ## Reason
 
 - An application must hold no EP key and no EP fact
-  ([ADR-1GGP](1GGP-ep-api-gives-an-application-each-ep-fact.md)). A table of old keys in freemocap
+  ([ADR-1GGP](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/1GGP-ep-api-gives-an-application-each-ep-fact.md)). A table of old keys in freemocap
   is an EP fact.
 - freemocap has settings files of releases before skellytracker 2.0. A saved `trt` cannot run in
   2.0: the key is reserved.

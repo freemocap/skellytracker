@@ -10,13 +10,13 @@ other entries of this log come from the working branch
 Where they differ from this entry, this entry applies here.
 
 1. **Beside the old tracker.** The code of `Tracker` and its tests stay. This replaces the merge with `ours` of
-   [6Z51](6Z51-working-branch-upstream-merge-and-old-tracker.md).
+   [6Z51](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/6Z51-working-branch-upstream-merge-and-old-tracker.md).
 2. **`cuda` of the old tracker.** `OnnxSession` with `cuda` runs on the EP pack `cuda` when ONNX Runtime has no built-in
    CUDA EP. It takes no `device_id`: a request for one raises an error. The classic `trt` EP is not available, because
    its last ONNX Runtime release needs CUDA 12.
 3. **Decoded frames only.** `Frame.image` is a BGR array, and each preprocess runs on the CPU. There is no JPEG decode,
    no GPU preprocess, no parameter `preprocess` and no pack `gpu-jpeg-cu13`. The entries for them do not apply:
-   [W4NW](W4NW-gpu-preprocess-of-a-model-node-and-its-cpu-warning.md), [88ZB](88ZB-gpu-jpeg-decoder-component-of-the-ep-catalog.md) and
+   [W4NW](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/W4NW-gpu-preprocess-of-a-model-node-and-its-cpu-warning.md), [88ZB](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/88ZB-gpu-jpeg-decoder-component-of-the-ep-catalog.md) and
    the later entries that change them.
 4. **No certify.** `skellytracker.certify()` and its suite are not in this branch.
 5. **The check rule is off by default.** An EP runs on each GPU that the EP catalog permits, with no reviewed row

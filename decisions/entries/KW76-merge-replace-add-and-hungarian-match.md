@@ -36,8 +36,8 @@
    heading "Ideas", with no stage, with an adapter to the OpenPose `POSE_KEYPOINT` form for ComfyUI.
 
 This changes the text "`merge` keeps its named tests until the change of `merge` lands" of
-[ADR-Y753](Y753-pipeline-templates-glue-vectors-and-taps-flag.md) item 4: that change is this entry.
-It changes items 2, 4 and 8 of [ADR-4MP6](4MP6-pipeline-point-groups-and-canonical-form.md). Item
+[ADR-Y753](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/Y753-pipeline-templates-glue-vectors-and-taps-flag.md) item 4: that change is this entry.
+It changes items 2, 4 and 8 of [ADR-4MP6](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/4MP6-pipeline-point-groups-and-canonical-form.md). Item
 2: a `merge` output has the groups of `target`, then one group for each adding slot. Item 4: a
 replacing slot makes no group, so `V-pipeline.graph-10` does not count it. Item 8: only an adding
 slot adds the columns `<slot>/<point>`, and the other rules of `merge` change here.
@@ -53,12 +53,12 @@ slot adds the columns `<slot>/<point>`, and the other rules of `merge` change he
   required limit makes the author select it.
 - The first point of hand21 is `root` (`hand21_tracked_points.yaml`), so `hand/wrist` was not a
   point of the source.
-- One source for each case ([ADR-8DSW](8DSW-vector-files-are-the-case-source.md)).
+- One source for each case ([ADR-8DSW](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/8DSW-vector-files-are-the-case-source.md)).
 
 ## Alternatives rejected
 
 - **A `region` field on a slot.** The slot name already gives the group, as the node id does
-  ([ADR-4MP6](4MP6-pipeline-point-groups-and-canonical-form.md) item 5).
+  ([ADR-4MP6](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/4MP6-pipeline-point-groups-and-canonical-form.md) item 5).
 - **Keep the target points of a replaced group in a row with no matched source row.** One column
   then holds the points of two models. A later filter cannot tell them apart, and each change of
   model is a step in position that is not motion. An adding slot keeps the two groups apart.

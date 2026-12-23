@@ -4,7 +4,7 @@
 
 ## Decision
 
-[ADR-P0JZ](P0JZ-certify-contract-in-each-package.md) holds the contract, the validity and the two
+[ADR-P0JZ](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/P0JZ-certify-contract-in-each-package.md) holds the contract, the validity and the two
 layers. Built today: the quick level of `skellytracker.certify()` (`skellytracker/certification.py`)
 with items 1 and 2, but not the flags of `PackStatus` and `recommend()`. A child that hangs after its
 result keeps the result, with `hung-at-exit`. The other parts are not built.

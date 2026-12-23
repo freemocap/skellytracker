@@ -70,7 +70,7 @@
 - **A list of allowed CPU op types for each EP.** It refuses a model with another op type, and a
   count reports the cost.
 - **A warning for a whole-EP failure** (`ep_fallback` of
-  [ADR-8NVD](8NVD-pipeline-api-warnings-and-catalog.md) item 6). The user wants no run on another
+  [ADR-8NVD](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/8NVD-pipeline-api-warnings-and-catalog.md) item 6). The user wants no run on another
   EP.
 - **CPU nodes in the report only, with no warning.** The user chose the warning: a count in a report
   is easy to miss.

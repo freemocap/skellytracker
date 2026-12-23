@@ -4,7 +4,7 @@
 
 ## Decision
 
-This entry supersedes [ADR-W5QD](W5QD-pipeline-entries-consolidation.md) in full. It changes no
+This entry supersedes [ADR-W5QD](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/W5QD-pipeline-entries-consolidation.md) in full. It changes no
 decision. It keeps the item numbers of W5QD. Each item links the absorb documents of its kept
 rules, and writes the text of a kept rule that no absorb document states.
 
@@ -65,16 +65,16 @@ rules, and writes the text of a kept rule that no absorb document states.
 
 ### Rules that do not stay
 
-- Item 2, `by_track()`: [ADR-JHB3](JHB3-keypoints-xy-and-z-and-image-width-and-height.md) item 2.
+- Item 2, `by_track()`: [ADR-JHB3](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/JHB3-keypoints-xy-and-z-and-image-width-and-height.md) item 2.
 - Item 3, the old signature of `start_pipeline`: `execution_provider=None`
-  ([ADR-9PDQ](9PDQ-pipeline-renames-and-the-run-ep.md) item 4), `cpu_threads`
+  ([ADR-9PDQ](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/9PDQ-pipeline-renames-and-the-run-ep.md) item 4), `cpu_threads`
   ([ADR-HB8Z](HB8Z-cpu-threads-run-parameter.md) item 1), and `fps` and `preprocess` (`run.py`).
-  `PipelineRun.set_params` ([ADR-N5BM](N5BM-set-during-run-and-set-params.md)).
+  `PipelineRun.set_params` ([ADR-N5BM](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/N5BM-set-during-run-and-set-params.md)).
 - Item 3, "YOLOX with `post_nms_top_k: 1`, then RTMW":
   [ADR-RA0E](RA0E-built-in-box-behaviour-of-sfn26.md) item 9.
 - Items 1, 2 and 3, the glue nodes, the trigger, the `outputs` block, the port types and the
   annotator: [ADR-9HTX](9HTX-pipeline-node-and-port-redesign.md). The point names:
-  [ADR-4MP6](4MP6-pipeline-point-groups-and-canonical-form.md) item 1. The linked headings state
+  [ADR-4MP6](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/4MP6-pipeline-point-groups-and-canonical-form.md) item 1. The linked headings state
   the new rules.
 - Item 3, "`mediapipe-holistic-tasks` replaces both old MediaPipe demo builders": it is open work
   ([ADR-4JAW](4JAW-rulings-of-2026-11-23-on-sessions-the-certify-prompt-and-linux.md) item 5).

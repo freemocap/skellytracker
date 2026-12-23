@@ -12,7 +12,7 @@
    [ADR-ER5X](ER5X-check-rule-unclean-exits-and-coreml.md), where a row counted for each version set.
 3. **Quick skips each reviewed pair,** also when the caller names the EP or the GPU. The pair has no
    check. It has a summary item with the result `skipped` and the reason `reviewed`. This changes
-   item 1 of [ADR-R53H](R53H-quick-check-default-eps-and-each-gpu.md), where only the default
+   item 1 of [ADR-R53H](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/R53H-quick-check-default-eps-and-each-gpu.md), where only the default
    selection left out a reviewed pair.
 4. **One check for each test.** Each test has its own check. The check `<label>` of an EP on a GPU is
    a roll-up check: it runs no test, and it passes only when `<label>:probe`, `<label>:video` and
@@ -26,7 +26,7 @@
 7. **The test frames in git.** `skellytracker/core/model_zoo/test_media/quick_frames.zip` holds 30
    JPEG frames of the public freemocap sample recording: camera 3, frames 499 to 528. `GOLDEN_PATHS`
    of `tools/check_camera_media.py` is `("skellytracker/core/model_zoo/test_media/",)`. This changes
-   item 3 of [ADR-9VN4](9VN4-no-camera-recordings-or-frames-in-git.md). Each other rule of that
+   item 3 of [ADR-9VN4](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/9VN4-no-camera-recordings-or-frames-in-git.md). Each other rule of that
    entry stays.
 8. **The plan.** `certify_plan()` gives `total`, the count of the checks that the run will do, and
    `risks`. Its `details.os_known` tells if the evidence file has a reviewed pass for the OS of this

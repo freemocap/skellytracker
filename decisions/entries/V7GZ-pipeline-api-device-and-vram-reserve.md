@@ -1,10 +1,10 @@
 # V7GZ — Pipeline API with `device` and `vram_reserve_bytes`; built-ins; warnings; Holistic; node catalog
 
-**Status:** superseded by [W5QD](W5QD-pipeline-entries-consolidation.md), 2026-11-12 (user; PR: pending).
+**Status:** superseded by [W5QD](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/W5QD-pipeline-entries-consolidation.md), 2026-11-12 (user; PR: pending).
 
 ## Decision
 
-This entry supersedes [ADR-48PG](48PG-pipeline-api-ep-options-and-warnings.md) in full. It keeps
+This entry supersedes [ADR-48PG](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/48PG-pipeline-api-ep-options-and-warnings.md) in full. It keeps
 the item numbers of 48PG. Item 1 changes: `start_pipeline` takes `device` and `vram_reserve_bytes`,
 and the CLI takes `--device`. The other items restate 48PG: a link for each rule that a heading
 states, and text for each other rule.
@@ -17,7 +17,7 @@ states, and text for each other rule.
    `output_schema`, `process`, `process_batch`, `warnings` and `close`. `ep_options`:
    [ADR-9NW0](9NW0-ep-keys-options-and-failures.md) item 2. The private runtime is
    `core/pipelines/_runtime/`. `core/tracker/` is not renamed. The old run code is deleted later
-   ([ADR-NHM3](NHM3-phases-to-the-exporter-checkpoint.md)). With no arguments,
+   ([ADR-NHM3](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/NHM3-phases-to-the-exporter-checkpoint.md)). With no arguments,
    `python -m skellytracker` starts the webcam demo.
    - `device` takes one GPU key or a list of GPU keys. The run then uses exactly those GPUs. With
      `device=None`, the run uses each GPU that qualifies
@@ -72,7 +72,7 @@ states, and text for each other rule.
 - One warning type gives freemocap one channel for each condition that it shows to the user.
 - Holistic does the hand and face crops itself. It found a small face on the full frame where
   `FaceLandmarker` found none. Its 478 face points hold each point of the 136-point face contour
-  subset ([ADR-MSH0](MSH0-supported-platforms-v2.md)).
+  subset ([ADR-MSH0](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/MSH0-supported-platforms-v2.md)).
 
 ## Alternatives rejected
 

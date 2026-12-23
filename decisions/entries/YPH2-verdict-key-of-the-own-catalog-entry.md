@@ -37,7 +37,7 @@
 
 - The Consequences of [ADR-Z5X7](Z5X7-field-test-state-and-directml.md) say that a catalog change
   gives each stored L3 verdict an other key. The Consequences of
-  [ADR-1GGP](1GGP-ep-api-gives-an-application-each-ep-fact.md) and
+  [ADR-1GGP](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/1GGP-ep-api-gives-an-application-each-ep-fact.md) and
   [ADR-4CB1](4CB1-suggested-ep-for-a-saved-key-of-an-older-release.md) say the same. That statement
   no longer holds. It is not a decision of those entries, so this entry supersedes none of them.
 - An edit of a text field of the own EP row, for example `description`, also gives a new key. A list

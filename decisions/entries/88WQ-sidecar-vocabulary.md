@@ -66,7 +66,7 @@ released, so the old names go, with no alias and no legacy reader.
 - About 50 files of the sidecar spec change, with the tools, the vectors and the pipeline spec.
   The vector `expect` values do not change. The changelog fingerprint changes.
 - The old package code under `skellytracker/` reads the old names. It does not change: it is
-  replaced ([ADR-AMJ8](AMJ8-replace-package-onnx-detectors.md)).
+  replaced ([ADR-AMJ8](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/AMJ8-replace-package-onnx-detectors.md)).
 
 ## Alternatives rejected
 

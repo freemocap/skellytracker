@@ -37,7 +37,7 @@ Built today: each item. No Mac ran item 6: a test with a fake host covers it.
    in when a newer such report of the same EP and GPU exists. It keeps each report with a failure and
    each report that the user handed in.
 8. **Kept.** The check names `<key>@<device>` on each host, and one local result for two GPUs of one
-   model ([ADR-R53H](R53H-quick-check-default-eps-and-each-gpu.md)).
+   model ([ADR-R53H](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/R53H-quick-check-default-eps-and-each-gpu.md)).
 
 ## Reason
 

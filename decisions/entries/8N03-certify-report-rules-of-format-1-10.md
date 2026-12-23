@@ -38,7 +38,7 @@
    check ends when the pipeline spec states what a run must do with a cut JPEG. A node placement
    check ends when a reviewed report for the EP shows 0 CPU nodes: it then passes only with 0. The
    check `<check>:exit` ends when the exit hang of the CUDA EP plugin
-   ([ADR-C6A5](C6A5-exit-hang-of-the-cuda-ep-plugin.md)) has a fix or a workaround.
+   ([ADR-C6A5](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/C6A5-exit-hang-of-the-cuda-ep-plugin.md)) has a fix or a workaround.
 
 ## Reason
 

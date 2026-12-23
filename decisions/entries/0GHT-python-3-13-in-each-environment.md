@@ -13,7 +13,7 @@
 3. **`fill`.** `fill` of `tools/make_vectors.py` requires `--root`, the hand-over folder
    `intakes/`. It refuses a vector file and a reference folder in that folder. It still refuses a
    folder of its own checkout and a folder that is not `<payload>/reference` of the vector file.
-   This adds to item 5 of [ADR-AD33](AD33-bundles-are-untrusted-input.md).
+   This adds to item 5 of [ADR-AD33](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/AD33-bundles-are-untrusted-input.md).
 4. **Patch scope.** `pack` checks a patch with the scope `skellytracker/`. This default is a name
    of the bundle format, as the patch file name `skellytracker.patch` is. `verify` of the gate tool
    gives the scope as a parameter.
@@ -23,7 +23,7 @@
 - Item 1: the user ruled it on 2026-11-23: "We must use the same python 3.13 across the board, 3.9
   and 3.10 are ancient." A path for an old Python is code that no CI job runs.
 - Item 3: after the move of the spec tools
-  ([ADR-2DJ8](2DJ8-spec-tools-with-no-package-import.md)), "a folder of this checkout" no longer
+  ([ADR-2DJ8](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/2DJ8-spec-tools-with-no-package-import.md)), "a folder of this checkout" no longer
   holds `intakes/`. Without `--root`, `fill` can run the code of a bundle there.
 
 ## Evidence

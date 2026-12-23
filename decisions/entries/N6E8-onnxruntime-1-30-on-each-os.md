@@ -4,7 +4,7 @@
 
 ## Decision
 
-This entry supersedes [ADR-M2C6](M2C6-exact-pins-and-one-python-patch-release.md) in full. It keeps
+This entry supersedes [ADR-M2C6](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/M2C6-exact-pins-and-one-python-patch-release.md) in full. It keeps
 the item numbers of M2C6. Items 2 and 3 replace M2C6 items 2 and 3. Item 9 is new. M2C6 keeps the
 reasons and the evidence of the items that stay.
 
@@ -36,7 +36,7 @@ reasons and the evidence of the items that stay.
    wheel is missing.
 7. **When.** The gates of M2C6 item 7 stay.
 8. **Timestamps.** The timestamp guard of the MediaPipe detectors stays
-   ([ADR-NHM3](NHM3-phases-to-the-exporter-checkpoint.md) item 9).
+   ([ADR-NHM3](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/NHM3-phases-to-the-exporter-checkpoint.md) item 9).
 9. **Linux gate.** Items 2 and 3 land only after `scripts/n6e8_ort_1_30/linux_ep_gate.sh` passes on
    bare-metal Ubuntu 24.04 with an NVIDIA driver of 590.48.01 or later. WSL2 is not a valid host.
 
@@ -55,7 +55,7 @@ reasons and the evidence of the items that stay.
 - `windowsml` 2.6.74rc0 is a release candidate.
 - The Windows ML build prints `Init provider bridge failed.` at each import of `onnxruntime`.
 - The `trt-rtx` pack is no longer `untested-ort`: NVIDIA tested it with ONNX Runtime 1.30.
-- The fp16 difference of [ADR-4KW6](4KW6-onnxruntime-1-31-for-the-cpu-check.md) is not measured on
+- The fp16 difference of [ADR-4KW6](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/4KW6-onnxruntime-1-31-for-the-cpu-check.md) is not measured on
   1.30.0. If check V5 fails at random, try a fixed thread count for that check first.
 - No Linux host ran the preload lists before the gate of item 9.
 

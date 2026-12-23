@@ -5,8 +5,8 @@
 ## Decision
 
 This entry supersedes no entry. It adds one key to the selection case form of
-[ADR-8DSW](8DSW-vector-files-are-the-case-source.md) item 2. Each rule of
-[ADR-8DSW](8DSW-vector-files-are-the-case-source.md) stays.
+[ADR-8DSW](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/8DSW-vector-files-are-the-case-source.md) item 2. Each rule of
+[ADR-8DSW](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/8DSW-vector-files-are-the-case-source.md) stays.
 
 1. **The flag.** Each case of `specs/model-sidecar/vectors/post.det.selection.nms.yaml`,
    `post.det.selection.top_k.yaml` and `post.det.selection.none.yaml` must give
@@ -41,7 +41,7 @@ This entry supersedes no entry. It adds one key to the selection case form of
   example: a 1920x1080 frame, a 512x512 model input and a centered letterbox. The model gives
   `[100, 150, 200, 250]` in model-input pixels. After the unprojection and the clamp, the box is
   `[375, 142.5, 750, 517.5]` in source pixels.
-- The end-to-end cases pin the order of [ADR-17KN](17KN-one-selection-pipeline.md): NMS,
+- The end-to-end cases pin the order of [ADR-17KN](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/17KN-one-selection-pipeline.md): NMS,
   `post_nms_top_k` and `top_k` come before the clamp and the size filter. Only a case that does
   steps 3 to 5 can show this order. Its boxes are in source pixels.
 - Each shared step and each mode step is a host step. The model gives only the candidate rows, in
@@ -49,7 +49,7 @@ This entry supersedes no entry. It adds one key to the selection case form of
   does them. Thus, one `boxes_xyxy` key has two possible stop points. The flag names the stop
   point, so a host never compares boxes in the wrong space.
 - `boxes_xyxy` stays in each case. Thus the sentence "A selection case always gives `boxes_xyxy`"
-  of [ADR-8DSW](8DSW-vector-files-are-the-case-source.md) item 2 stays true.
+  of [ADR-8DSW](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/8DSW-vector-files-are-the-case-source.md) item 2 stays true.
 
 ## Consequences
 
@@ -70,13 +70,13 @@ This entry supersedes no entry. It adds one key to the selection case form of
 ## Alternatives rejected
 
 - A separate key `boxes_source_xyxy` in the `source` cases: it breaks
-  [ADR-8DSW](8DSW-vector-files-are-the-case-source.md) item 2, so it needs an entry that supersedes
-  [ADR-8DSW](8DSW-vector-files-are-the-case-source.md) in full. The user first chose this key, then
+  [ADR-8DSW](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/8DSW-vector-files-are-the-case-source.md) item 2, so it needs an entry that supersedes
+  [ADR-8DSW](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/8DSW-vector-files-are-the-case-source.md) in full. The user first chose this key, then
   rejected it for this reason.
 - The flag only in the `source` cases, with `model_input` as the default: a host must then know the
   default. The user chose the flag in every case.
 - No boxes in the end-to-end cases: the case `nms-comes-before-the-clamp` then cannot show that the
   clamp gives the two kept rows the same box. It also breaks
-  [ADR-8DSW](8DSW-vector-files-are-the-case-source.md) item 2.
+  [ADR-8DSW](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/8DSW-vector-files-are-the-case-source.md) item 2.
 
 _Edited 2026-11-11 (this PR): link repair._

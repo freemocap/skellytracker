@@ -7,7 +7,7 @@
 This entry supersedes [ADR-MF2R](MF2R-ep-store-install-and-certification.md) in full. It changes
 no decision, and keeps the item numbers of MF2R. Each item links the documents that state its kept
 rules. Its text gives each kept rule that no document states, also the rules of
-[ADR-246B](246B-ep-catalog-store-and-install.md) that MF2R kept by reference.
+[ADR-246B](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/246B-ep-catalog-store-and-install.md) that MF2R kept by reference.
 
 1. **Catalog files.** [ONNX Runtime](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/skellytracker/AGENTS.md#onnx-runtime),
    [`catalog.py`](../../skellytracker/core/eps/catalog.py) and
@@ -71,10 +71,10 @@ rules. Its text gives each kept rule that no document states, also the rules of
 
 - [ADR-X7WD](X7WD-certify-levels-rulings-of-2026-11-20.md) item 9: `certify.json` (item 6),
   `certify_offers` (item 13), and `certify()` with `dismiss_certification()` (item 14).
-- Item 14, the time: [ADR-P0JZ](P0JZ-certify-contract-in-each-package.md) item 5. "Later":
+- Item 14, the time: [ADR-P0JZ](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/P0JZ-certify-contract-in-each-package.md) item 5. "Later":
   [ADR-21BK](21BK-quick-check-local-pass-and-hand-in.md) item 2.
 - Item 15: ADR-21BK items 1 and 2,
-  [ADR-R0EB](R0EB-quick-check-runs-a-video-and-a-live-session.md) and ADR-X7WD items 6, 7 and 9.
+  [ADR-R0EB](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/R0EB-quick-check-runs-a-video-and-a-live-session.md) and ADR-X7WD items 6, 7 and 9.
 - Item 16, the later frames: ADR-R0EB item 3.
 - Item 17, the JSON form, the open folder and "Nothing leaves the host": ADR-X7WD items 9 and 12,
   ADR-21BK item 5.

@@ -25,7 +25,7 @@
 8. **Points and crop.** The pipeline does not set a low-score point to NaN. The crop takes its
    margin from the full frame.
 9. **Older text.** This changes the text "`yolox-rtmw-wholebody` (YOLOX with `post_nms_top_k: 1`,
-   then RTMW)" of [ADR-W5QD](W5QD-pipeline-entries-consolidation.md) item 3: the built-in is now a
+   then RTMW)" of [ADR-W5QD](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/W5QD-pipeline-entries-consolidation.md) item 3: the built-in is now a
    stateful pipeline.
 
 Each new default keeps the old behaviour of a node. Each other example file stays unchanged.

@@ -49,19 +49,19 @@ with a default. The build stages of the proposal write the rules into the spec a
     the reader of Core wait for the pipeline-metrics stage of freemocap.
 
 This entry amends:
-[ADR-W5QD](W5QD-pipeline-entries-consolidation.md) items 1, 2 and 3 (the glue nodes, the trigger,
+[ADR-W5QD](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/W5QD-pipeline-entries-consolidation.md) items 1, 2 and 3 (the glue nodes, the trigger,
 the `outputs` block, the port types, the annotator);
 [ADR-4WR9](4WR9-params-schema-in-the-node-catalog.md) item 3 (`any`);
-[ADR-2RWC](2RWC-one-boxes-port-type-and-node-descriptions.md) item 6 (the box outputs);
+[ADR-2RWC](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/2RWC-one-boxes-port-type-and-node-descriptions.md) item 6 (the box outputs);
 [ADR-97X9](97X9-pipeline-instance-rows-prev-types-and-refused-calls.md) items 1, 5 and 6 (`concat`,
 `any`, `@prev`);
-[ADR-4MP6](4MP6-pipeline-point-groups-and-canonical-form.md) items 2, 3, 5 and 7 (groups, output
+[ADR-4MP6](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/4MP6-pipeline-point-groups-and-canonical-form.md) items 2, 3, 5 and 7 (groups, output
 schema, hand side, canonical conversion);
-[ADR-PX6Z](PX6Z-keypoint-raw-score-in-the-pipeline-result.md) item 2 (`raw_score` in the result);
+[ADR-PX6Z](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/PX6Z-keypoint-raw-score-in-the-pipeline-result.md) item 2 (`raw_score` in the result);
 [ADR-RA0E](RA0E-built-in-box-behaviour-of-sfn26.md) items 4 and 6 (the trigger, the drawn box);
 [ADR-KW76](KW76-merge-replace-add-and-hungarian-match.md), each item (the name `assign_keypoints`);
-[ADR-Q5BN](Q5BN-node-ran-in-the-camera-result.md) item 5 (reserved output names);
-[ADR-Q59W](Q59W-pipeline-timing-and-taps.md) (the tap forms);
+[ADR-Q5BN](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/Q5BN-node-ran-in-the-camera-result.md) item 5 (reserved output names);
+[ADR-Q59W](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/Q59W-pipeline-timing-and-taps.md) (the tap forms);
 [ADR-6DKT](https://github.com/domisjustanumber/skellyspecs/blob/1e971bf9a5eb1920d55557f20016cc67285690be/tracker-pipelines/decisions/entries/6DKT-instance-rows-carry-class-and-score.md)
 item 5 (`concat`).
 
@@ -76,7 +76,7 @@ its rules yet.
 
 - The node count goes from 11 to 12. The port type count goes from 5 to 4.
 - The tracking of `yolox-rtmw-wholebody` is meant to stay equal. This rests on reasoning until the
-  box parity test of [ADR-7E4Z](7E4Z-box-parity-of-the-built-in-with-sfn26.md) runs.
+  box parity test of [ADR-7E4Z](https://github.com/domisjustanumber/skellytracker/blob/bfa18c86500a244cb8bb5bf21f65eade9575ab2f/decisions/entries/7E4Z-box-parity-of-the-built-in-with-sfn26.md) runs.
 - A pre-release file with `concat` or today's `merge` must change after the pre-release.
 
 ## Alternatives rejected
