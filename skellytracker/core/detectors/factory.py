@@ -45,9 +45,9 @@ from typing import Any
 
 from skellytracker.core.detectors.catalog import (
     DetectorUnavailableError,
-    _select,
-    _static_entries,
+    select_entry,
     split_key,
+    static_entries,
 )
 
 CALIBRATION_OPTIONS: dict[str, tuple[str, ...]] = {
@@ -58,14 +58,14 @@ CALIBRATION_OPTIONS: dict[str, tuple[str, ...]] = {
 
 def create_detector(key: str, **options: Any) -> Any:
     """Return the detector of the catalog entry `<key>` or `<key>==<version>`. The module docstring gives the options."""
-    static = _static_entries()
+    static = static_entries()
     if split_key(key)[0] not in {entry.key for entry in static}:
         from skellytracker.core.detectors.generic.session import (
             create_detector as create_generic_detector,
         )
 
         return create_generic_detector(key, **options)
-    entry = _select(key, static)
+    entry = select_entry(key, static)
     if not entry.available:
         raise DetectorUnavailableError(f"{entry.key} is unavailable: {entry.unavailable_reason}")
     if entry.category != "calibration":

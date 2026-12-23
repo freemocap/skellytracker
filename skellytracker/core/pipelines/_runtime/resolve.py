@@ -28,11 +28,11 @@ from pydantic import ValidationError
 from skellytracker.core.detectors.catalog import (
     DetectorEntry,
     DetectorNotFoundError,
-    _entry,
-    _select,
     model_ports,
     resolve_user_root,
     scan_sidecar_roots,
+    select_entry,
+    sidecar_entry,
 )
 from skellytracker.core.model_spec.artifacts import HashCache
 from skellytracker.core.model_spec.errors import SidecarError
@@ -209,7 +209,7 @@ class _Resolver:
         if self._sidecars is None:
             self._sidecars = scan_sidecar_roots(self.user_root)
         try:
-            found = _select(params.key, self._sidecars, params.sidecar_sha256)
+            found = select_entry(params.key, self._sidecars, params.sidecar_sha256)
         except DetectorNotFoundError as exc:
             pinned = f"{rule}1: " if params.sidecar_sha256 is not None and "SHA-256" in exc.args[0] else ""
             raise ValueError(f"{pinned}{node.id}: key {params.key!r}: {exc.args[0]}") from None
@@ -258,7 +258,7 @@ class _Resolver:
             kind = "bottom_up" if sidecar.keypoint.estimator_type == "bottom_up" else "top_down"
 
         cache = HashCache()
-        entry = _entry(found, cache)
+        entry = sidecar_entry(found, cache)
         cache.save()
         # with no `precision`, the load warns only when no artifact of the size is usable (pipeline.running, Behaviour item 8)
         wanted = [entry.artifact(params.size, precision) for precision in ([params.precision] if params.precision else precisions)]
@@ -504,7 +504,7 @@ def sidecar_hashes(config: PipelineConfig, user_root: Path | str | None = None) 
     found: dict[str, str] = {}
     for node in nodes:
         try:
-            found[node.id] = _select(node.params.key, sidecars, node.params.sidecar_sha256).sha256
+            found[node.id] = select_entry(node.params.key, sidecars, node.params.sidecar_sha256).sha256
         except DetectorNotFoundError as exc:
             raise ValueError(f"{node.id}: key {node.params.key!r}: {exc.args[0]}") from None
     return found

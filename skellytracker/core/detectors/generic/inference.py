@@ -1,11 +1,15 @@
-"""The batch loop of the generic detectors: N input tensors through a session with any batch form."""
+"""The run of the generic detectors: the preprocess, the batch loop through a session with any batch form, and the decode."""
 from __future__ import annotations
 
-from collections.abc import Sequence
+import threading
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
+from skellytracker.core.detectors.processing.pre.preprocess import BatchPreprocessor
 from skellytracker.core.eps.session import run_session
 from skellytracker.core.model_spec.model import SidecarModel
 
@@ -41,6 +45,59 @@ def run_batches(session: Any, sidecar: SidecarModel, tensors: Sequence[np.ndarra
             group = np.concatenate([group, np.zeros((batch - count, *group.shape[1:]), dtype=group.dtype)])
         parts.append([output[:count] for output in run_session(session, names, {sidecar.input.name: group})])
     return _joined(names, parts)
+
+
+@dataclass
+class GenericDetector:
+    """The parts that the generic object detector and the generic keypoint detector share: the model, its session and the run.
+
+    `sidecar`, `size` and `precision` give each parameter. `session` is an ONNX Runtime session of
+    the artifact of that size and precision, with any batch. The result of a call does not depend
+    on an earlier call. The detector uses one input batch again at each call (`BatchPreprocessor`),
+    so its preprocess and its model run are one call at a time.
+    """
+
+    sidecar: SidecarModel
+    size: str
+    precision: str
+    session: Any
+    _preprocessor: Any = field(default=None, init=False, repr=False, compare=False)
+    _lock: Any = field(default_factory=threading.Lock, init=False, repr=False, compare=False)
+
+    def _run(
+        self, images: Sequence[np.ndarray], rois: Sequence[Sequence[Any]] | None, decode: Callable[[Any, list[Any]], Any],
+        timer: Callable[[str, int, int], None] | None,
+    ) -> Any:
+        """Return `decode(outputs, geometries)` of the images. With no image, the model does not run: it is `decode(None, [])`.
+
+        `timer` gets `(span, start_ns, end_ns)` for the spans `preprocess`, `inference` and
+        `postprocess` of a call that runs the model, on the clock `perf_counter_ns`.
+        """
+        # A local reference: a `close` from an other thread does not stop a call that started.
+        session = self.session
+        if session is None:
+            raise RuntimeError(f"the detector of {self.sidecar.model_id} is closed")
+        if not images:
+            return decode(None, [])
+        clock = time.perf_counter_ns
+        with self._lock:  # the next call writes into the batch: the model run ends in the lock
+            marks = [clock()]
+            if self._preprocessor is None:
+                self._preprocessor = BatchPreprocessor(self.sidecar, self.size, self.precision)
+            batch, geometries = self._preprocessor.preprocess(images, rois)
+            marks.append(clock())
+            outputs = run_batches(session, self.sidecar, batch)
+            marks.append(clock())
+        found = decode(outputs, geometries)
+        marks.append(clock())
+        if timer is not None:
+            for index, span in enumerate(("preprocess", "inference", "postprocess")):
+                timer(span, marks[index], marks[index + 1])
+        return found
+
+    def close(self) -> None:
+        """Release the session. A `detect` call that runs on an other thread ends normally. A later call raises `RuntimeError`."""
+        self.session = None
 
 
 def _joined(names: list[str], parts: list[list[np.ndarray]]) -> dict[str, np.ndarray]:

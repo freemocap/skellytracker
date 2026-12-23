@@ -1,23 +1,18 @@
 """The generic object detector: one object model of the sidecar spec, on a batch of images."""
 from __future__ import annotations
 
-import threading
-import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass
+from typing import Any  # noqa: F401 - beartype reads the inherited hints here
 
 import numpy as np
 
-from skellytracker.core.detectors.generic.inference import run_batches
+from skellytracker.core.detectors.generic.inference import GenericDetector
 from skellytracker.core.detectors.processing.post.object_selection_nms import decode_nms
 from skellytracker.core.detectors.processing.post.object_selection_top_k import (
     decode_top_k,
 )
-from skellytracker.core.detectors.processing.pre.preprocess import (
-    BatchPreprocessor,
-    ResizeGeometry,
-)
+from skellytracker.core.detectors.processing.pre.preprocess import ResizeGeometry
 from skellytracker.core.model_spec.model import ObjectDecodeSpec, SidecarModel
 
 _PRIMARY = ("packed_detections", "boxes")
@@ -104,23 +99,13 @@ def decode_objects(
 
 
 @dataclass
-class GenericObjectDetector:
-    """One object model: the sidecar preprocessing, the inference and the sidecar decode.
+class GenericObjectDetector(GenericDetector):
+    """One object model: the sidecar preprocessing, the inference and the sidecar decode (`GenericDetector`).
 
-    `sidecar`, `size` and `precision` give each parameter. `session` is an ONNX Runtime session of
-    the artifact of that size and precision, with any batch. `decode` replaces
-    `object.decode` of the sidecar when the caller changes fields of it. The result of a call does
-    not depend on an earlier call. The detector uses one input batch again at each call
-    (`BatchPreprocessor`), so its preprocess and its model run are one call at a time.
+    `decode` replaces `object.decode` of the sidecar when the caller changes fields of it.
     """
 
-    sidecar: SidecarModel
-    size: str
-    precision: str
-    session: Any
     decode: ObjectDecodeSpec | None = None
-    _preprocessor: Any = field(default=None, init=False, repr=False, compare=False)
-    _lock: Any = field(default_factory=threading.Lock, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if "object_detector" not in self.sidecar.role or self.sidecar.object is None:
@@ -143,37 +128,8 @@ class GenericObjectDetector:
     ) -> list[ObjectDetections]:
         """Return the detections of each image. An image is a host frame: uint8, BGR, (H, W, 3).
 
-        `min_score` replaces `object.decode.min_score` in the last filter.
-
-        `timer` gets `(span, start_ns, end_ns)` for the spans `preprocess`, `inference` and
-        `postprocess` of a call that runs the model, on the clock `perf_counter_ns`.
+        `min_score` replaces `object.decode.min_score` in the last filter. `timer` is the argument of `GenericDetector._run`.
         """
-        session = self._open_session()
-        if not images:
-            return []
-        clock = time.perf_counter_ns
-        with self._lock:  # the next call writes into the batch: the model run ends in the lock
-            marks = [clock()]
-            if self._preprocessor is None:
-                self._preprocessor = BatchPreprocessor(self.sidecar, self.size, self.precision)
-            batch, geometries = self._preprocessor.preprocess(images)
-            marks.append(clock())
-            outputs = run_batches(session, self.sidecar, batch)
-            marks.append(clock())
-        found = decode_objects(outputs, self.sidecar, self.decode, geometries, min_score)
-        marks.append(clock())
-        if timer is not None:
-            for index, span in enumerate(("preprocess", "inference", "postprocess")):
-                timer(span, marks[index], marks[index + 1])
-        return found
-
-    def _open_session(self) -> Any:
-        # A local reference: a `close` from an other thread does not stop a call that started.
-        session = self.session
-        if session is None:
-            raise RuntimeError(f"the detector of {self.sidecar.model_id} is closed")
-        return session
-
-    def close(self) -> None:
-        """Release the session. A `detect` call that runs on an other thread ends normally. A later call raises `RuntimeError`."""
-        self.session = None
+        return self._run(
+            images, None, lambda outputs, geometries: decode_objects(outputs, self.sidecar, self.decode, geometries, min_score) if geometries else [], timer
+        )

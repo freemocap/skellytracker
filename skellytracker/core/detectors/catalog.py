@@ -195,7 +195,8 @@ def _missing_extra(category: Category) -> str | None:
     return None
 
 
-def _static_entries() -> list[DetectorEntry]:
+def static_entries() -> list[DetectorEntry]:
+    """Return the entries with no sidecar."""
     entries = []
     for static in STATIC_DETECTORS:
         reason = _missing_extra(static.category)
@@ -258,19 +259,20 @@ class _Sidecar:
     channel: str = "builtin"
 
 
-def _text(value: Any, default: str) -> str:
+def text_or(value: Any, default: str) -> str:
+    """Return a field of a file that no rule checked yet, or `default` when it is not a text."""
     return value if isinstance(value, str) and value else default
 
 
 def _read_sidecar(path: Path, top: dict[Any, Any], data: bytes, root: Path, schemas: LandmarkSchemaRegistry, is_package_root: bool) -> _Sidecar:
     source = top.get("source") if isinstance(top.get("source"), dict) else {}
-    source_name = _text(source.get("name"), "unknown")
+    source_name = text_or(source.get("name"), "unknown")
     found = _Sidecar(
         path=path,
         root=root,
         key=f"{top['model_id']}@{source_name}",
-        version=_text(source.get("version"), "unknown"),
-        display_name=_text(top.get("display_name"), str(top["model_id"])),
+        version=text_or(source.get("version"), "unknown"),
+        display_name=text_or(top.get("display_name"), str(top["model_id"])),
         sha256=hashlib.sha256(data).hexdigest(),
     )
     if source_name == RESERVED_SOURCE and not is_package_root:
@@ -406,7 +408,8 @@ def _artifacts(found: _Sidecar, cache: HashCache) -> tuple[ArtifactEntry, ...]:
     return tuple(entries)
 
 
-def _entry(found: _Sidecar, cache: HashCache) -> DetectorEntry:
+def sidecar_entry(found: _Sidecar, cache: HashCache) -> DetectorEntry:
+    """Return the entry of a sidecar of `scan_sidecar_roots`. It checks the hash of each ONNX file that is present."""
     artifacts = () if found.model is None else _artifacts(found, cache)
     reason = found.reason
     if reason is None and not any(artifact.available for artifact in artifacts):
@@ -438,9 +441,9 @@ def list_detectors(user_root: Path | str | None = None, *, full_hash: bool = Fal
     the hash check cache. A superseded version of a key is in the list, with `superseded=True`.
     """
     cache = HashCache(full_hash=full_hash)
-    entries = [_entry(found, cache) for found in scan_sidecar_roots(user_root)]
+    entries = [sidecar_entry(found, cache) for found in scan_sidecar_roots(user_root)]
     cache.save()
-    return entries + _static_entries()
+    return entries + static_entries()
 
 
 def split_key(key: str) -> tuple[str, str | None]:
@@ -460,7 +463,7 @@ DEFAULT_CHANNELS = ("builtin", "prod")
 """The channels of a reference with no version and no hash (format.file_layout, Selection step 3)."""
 
 
-def _select(key: str, candidates: Sequence[Any], sha256: str | None = None) -> Any:
+def select_entry(key: str, candidates: Sequence[Any], sha256: str | None = None) -> Any:
     """Return the item of `candidates` that a reference names (format.file_layout, Selection).
 
     An item has `key`, `version` and `channel`, and the items of one key are in the order newest
@@ -496,11 +499,11 @@ def _select(key: str, candidates: Sequence[Any], sha256: str | None = None) -> A
 
 def _selected(key: str, user_root: Path | str | None, full_hash: bool) -> tuple[DetectorEntry, SidecarModel | None]:
     """Return the entry of a reference and its sidecar model. It builds only this entry, so it hashes only the files of this model."""
-    found = _select(key, [*scan_sidecar_roots(user_root), *_static_entries()])
+    found = select_entry(key, [*scan_sidecar_roots(user_root), *static_entries()])
     if isinstance(found, DetectorEntry):
         return found, None
     cache = HashCache(full_hash=full_hash)
-    entry = _entry(found, cache)
+    entry = sidecar_entry(found, cache)
     cache.save()
     return entry, found.model
 
@@ -519,7 +522,7 @@ def load_detector_sidecar(key: str, user_root: Path | str | None = None) -> Side
     Raise `DetectorUnavailableError` when the sidecar is not usable. The message names the section,
     the version or the rule. Raise `DetectorNotFoundError` when no sidecar has the key.
     """
-    found = _select(key, scan_sidecar_roots(user_root))
+    found = select_entry(key, scan_sidecar_roots(user_root))
     if found.reason is not None:
         raise DetectorUnavailableError(f"{found.key} is unavailable: {found.reason}")
     return found.model
@@ -581,4 +584,8 @@ __all__ = [
     "load_detector_sidecar",
     "resolve_user_root",
     "scan_sidecar_roots",
+    "select_entry",
+    "sidecar_entry",
+    "static_entries",
+    "text_or",
 ]

@@ -1,15 +1,13 @@
 """The generic keypoint detector: one keypoint model of the sidecar spec, on a batch of crops or images."""
 from __future__ import annotations
 
-import threading
-import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
-from skellytracker.core.detectors.generic.inference import run_batches
+from skellytracker.core.detectors.generic.inference import GenericDetector
 from skellytracker.core.detectors.generic.overlay import OverlayGroup, overlay_groups
 from skellytracker.core.detectors.processing.post.keypoint_decode_simcc import (
     decode_simcc,
@@ -20,11 +18,7 @@ from skellytracker.core.detectors.processing.post.keypoint_schema import (
 )
 from skellytracker.core.detectors.processing.post.keypoint_score_map import map_scores
 from skellytracker.core.detectors.processing.post.unprojection import resize_inverse
-from skellytracker.core.detectors.processing.pre.preprocess import (
-    BatchPreprocessor,
-    ResizeGeometry,
-)
-from skellytracker.core.model_spec.model import SidecarModel
+from skellytracker.core.detectors.processing.pre.preprocess import ResizeGeometry
 
 
 @dataclass(frozen=True)
@@ -46,23 +40,11 @@ class KeypointDetections:
     raw_scores: np.ndarray
 
 
-@dataclass
-class GenericKeypointDetector:
-    """One keypoint model: the sidecar preprocessing, the inference and the sidecar decode.
+class GenericKeypointDetector(GenericDetector):
+    """One keypoint model: the sidecar preprocessing, the inference and the sidecar decode (`GenericDetector`).
 
-    `sidecar`, `size` and `precision` give each parameter. `session` is an ONNX Runtime session of
-    the artifact of that size and precision, with any batch. The detector has no score threshold:
-    it applies only the rule of a missing keypoint. The result of a call does not depend on an
-    earlier call. The detector uses one input batch again at each call (`BatchPreprocessor`), so
-    its preprocess and its model run are one call at a time.
+    The detector has no score threshold: it applies only the rule of a missing keypoint.
     """
-
-    sidecar: SidecarModel
-    size: str
-    precision: str
-    session: Any
-    _preprocessor: Any = field(default=None, init=False, repr=False, compare=False)
-    _lock: Any = field(default_factory=threading.Lock, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         keypoint = self.sidecar.keypoint
@@ -105,33 +87,13 @@ class GenericKeypointDetector:
 
         An image is a host frame: uint8, BGR, (H, W, 3). For a top-down model, `rois[i]` is the ROI
         `(c_x, c_y, w, h, rotation)` in the pixels of `images[i]`, so an image with two ROIs is in
-        `images` two times. A `bottom_up` model takes no `rois`.
-
-        `timer` gets `(span, start_ns, end_ns)` for the spans `preprocess`, `inference` and
-        `postprocess` of a call that runs the model, on the clock `perf_counter_ns`.
+        `images` two times. A `bottom_up` model takes no `rois`. `timer` is the argument of `GenericDetector._run`.
         """
         if self.takes_crops != (rois is not None):
             raise ValueError(f"an estimator_type {self.sidecar.keypoint.estimator_type} model {'needs' if self.takes_crops else 'takes no'} rois")
         if rois is not None and len(rois) != len(images):
             raise ValueError(f"images and rois need one length: {len(images)} and {len(rois)}")
-        session = self._open_session()
-        if not images:
-            return self.decode_outputs(None, [])
-        clock = time.perf_counter_ns
-        with self._lock:  # the next call writes into the batch: the model run ends in the lock
-            marks = [clock()]
-            if self._preprocessor is None:
-                self._preprocessor = BatchPreprocessor(self.sidecar, self.size, self.precision)
-            batch, geometries = self._preprocessor.preprocess(images, rois)
-            marks.append(clock())
-            outputs = run_batches(session, self.sidecar, batch)
-            marks.append(clock())
-        found = self.decode_outputs(outputs, geometries)
-        if timer is not None:
-            marks.append(clock())
-            for index, span in enumerate(("preprocess", "inference", "postprocess")):
-                timer(span, marks[index], marks[index + 1])
-        return found
+        return self._run(images, rois, self.decode_outputs, timer)
 
     def decode_outputs(self, outputs: Mapping[str, np.ndarray] | None, geometries: Sequence[ResizeGeometry]) -> KeypointDetections:
         """Decode the model outputs of N crops or images. `geometries` holds the resize geometry of each, from `resize_geometry`.
@@ -154,14 +116,3 @@ class GenericKeypointDetector:
         scores = map_scores(raw_scores, self.sidecar.sizes[self.size].score_map, self.sidecar.point_groups)
         derived, derived_scores = derived_points(points, scores, keypoint.point_names, keypoint.derived_points, present=raw_scores > 0)
         return KeypointDetections(points, scores, derived, derived_scores, raw_scores)
-
-    def _open_session(self) -> Any:
-        # A local reference: a `close` from an other thread does not stop a call that started.
-        session = self.session
-        if session is None:
-            raise RuntimeError(f"the detector of {self.sidecar.model_id} is closed")
-        return session
-
-    def close(self) -> None:
-        """Release the session. A `detect` call that runs on an other thread ends normally. A later call raises `RuntimeError`."""
-        self.session = None

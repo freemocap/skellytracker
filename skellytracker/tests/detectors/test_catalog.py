@@ -339,7 +339,7 @@ def test_a_snapshot_of_symlinks_is_a_root(tmp_path: Path, root: Path, all_sectio
             pytest.skip("this host cannot make a symlink")
     (found,) = scan_sidecar_roots(root, package_root=tmp_path / "empty", other_roots=[snapshot])
     assert found.reason is None and found.path == snapshot / DEMO and found.root == snapshot
-    assert catalog._entry(found, artifacts.HashCache()).available
+    assert catalog.sidecar_entry(found, artifacts.HashCache()).available
 
 
 def test_a_long_path_with_non_ascii_characters_works_with_onnx_runtime(tmp_path: Path, all_sections: None) -> None:

@@ -32,9 +32,9 @@ from skellytracker.core.detectors.catalog import (
     DEFAULT_CHANNELS,
     RESERVED_SOURCE,
     DetectorNotFoundError,
-    _select,
-    _text,
     resolve_user_root,
+    select_entry,
+    text_or,
 )
 from skellytracker.core.model_spec.landmark_schemas import PACKAGE_SIDECAR_ROOT
 from skellytracker.core.model_spec.resolution import SAFE_LOADER, lexical_path
@@ -108,11 +108,11 @@ def _read(path: Path, is_package_root: bool) -> PipelineEntry | None:
         logger.warning("the pipeline catalog does not list %s: it has no plain parse with a `pipeline_id`", path)
         return None
     source: dict[Any, Any] = top["source"] if isinstance(top.get("source"), dict) else {}
-    source_name, version = _text(source.get("name"), "unknown"), _text(source.get("version"), "unknown")
+    source_name, version = text_or(source.get("name"), "unknown"), text_or(source.get("version"), "unknown")
     reason = None
     if source_name == RESERVED_SOURCE and not is_package_root:
         reason = f"the source name `{RESERVED_SOURCE}` is reserved for the package root; this file is in {path.parent}"
-    return PipelineEntry(f"{top['pipeline_id']}@{source_name}", version, path, _text(top.get("description"), ""), reason is None, reason, name=_text(top.get("name"), ""))
+    return PipelineEntry(f"{top['pipeline_id']}@{source_name}", version, path, text_or(top.get("description"), ""), reason is None, reason, name=text_or(top.get("name"), ""))
 
 
 def _check(entry: PipelineEntry, user_root: Path) -> PipelineEntry:
@@ -174,7 +174,7 @@ def get_pipeline(key: str, user_root: Path | str | None = None) -> PipelineEntry
     """
     entries = _scan(user_root)
     try:
-        found: PipelineEntry = _select(key, entries)
+        found: PipelineEntry = select_entry(key, entries)
     except DetectorNotFoundError as exc:
         raise PipelineNotFoundError(*exc.args) from None
     same = [entry for entry in entries if (entry.key, entry.version) == (found.key, found.version)]
