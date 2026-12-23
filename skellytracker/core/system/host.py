@@ -85,7 +85,7 @@ def rocm_version(path: str = ROCM_VERSION_FILE) -> str | None:
 
 
 # the form of `driver_version` of each stack
-DRIVER_FORMS = {"nvidia": r"\d{3}\.\d{2}(\.\d{2})?", "wddm": r"\d{1,5}(\.\d{1,5}){3}", "rocm": r"\d{1,3}\.\d{1,3}(\.\d{1,3})?",
+DRIVER_FORMS = {"nvidia": r"\d{3}\.\d{1,3}(\.\d{1,2})?", "wddm": r"\d{1,5}(\.\d{1,5}){3}", "rocm": r"\d{1,3}\.\d{1,3}(\.\d{1,3})?",
                 "apple": r"\d{1,3}(\.\d{1,3}){0,2}"}
 
 
