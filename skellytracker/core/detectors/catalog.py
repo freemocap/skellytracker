@@ -33,19 +33,23 @@ from pathlib import Path
 from typing import Any, Literal
 
 import platformdirs
-import yaml
 from packaging.version import InvalidVersion, Version
 
 from skellytracker.core.detectors import sources
 from skellytracker.core.model_spec import artifacts
 from skellytracker.core.model_spec.artifacts import HashCache, check_artifact_hash
 from skellytracker.core.model_spec.errors import SidecarError
-from skellytracker.core.model_spec.landmark_schemas import PACKAGE_SIDECAR_ROOT
+from skellytracker.core.model_spec.landmark_schemas import (
+    PACKAGE_SIDECAR_ROOT,
+    LandmarkSchemaRegistry,
+    load_landmark_schema_registry,
+)
 from skellytracker.core.model_spec.loader import load_sidecar
 from skellytracker.core.model_spec.model import SidecarModel
 from skellytracker.core.model_spec.resolution import (
-    SAFE_LOADER,
     lexical_path,
+    read_file,
+    read_yaml,
     resolve_sidecar_composition,
 )
 from skellytracker.core.model_spec.sections import (
@@ -233,9 +237,9 @@ def discover_sidecars(sidecar_root: Path) -> list[tuple[Path, dict[Any, Any], by
     found = []
     for path in sorted(sidecar_root.rglob("*.yaml")):
         try:
-            data = path.read_bytes()
-            top = yaml.load(data, Loader=SAFE_LOADER)  # noqa: S506 (a safe loader)
-        except (OSError, yaml.YAMLError):
+            data = read_file(path)
+            top = read_yaml(data, path)
+        except SidecarError:
             continue
         if isinstance(top, dict) and "schema_version" in top and top.get("model_id") == path.stem:
             found.append((path, top, data))
@@ -264,7 +268,7 @@ def _text(value: Any, default: str) -> str:
     return value if isinstance(value, str) and value else default
 
 
-def _read_sidecar(path: Path, top: dict[Any, Any], data: bytes, root: Path, user_root: Path, is_package_root: bool) -> _Sidecar:
+def _read_sidecar(path: Path, top: dict[Any, Any], data: bytes, root: Path, schemas: LandmarkSchemaRegistry, is_package_root: bool) -> _Sidecar:
     source = top.get("source") if isinstance(top.get("source"), dict) else {}
     source_name = _text(source.get("name"), "unknown")
     found = _Sidecar(
@@ -279,7 +283,7 @@ def _read_sidecar(path: Path, top: dict[Any, Any], data: bytes, root: Path, user
         found.reason = f"the source name `{RESERVED_SOURCE}` is reserved for the package root; this sidecar is in {root}"
         return found
     try:
-        found.model = load_sidecar(path, root, user_root)
+        found.model = load_sidecar(path, root, landmark_schemas=schemas)
     except SidecarError as exc:
         found.reason = str(exc)
         return found
@@ -327,12 +331,13 @@ def scan_sidecar_roots(
                  tuple((root, place, _yaml_stats(root)) for root, place in places.items()))
     if (cached := _SCANS.get(cache_key)) is not None:
         return list(cached)
+    schemas = load_landmark_schema_registry(user)
     by_version: dict[tuple[str, str], list[_Sidecar]] = {}
     for root, (source_name, channel) in places.items():
         if not root.is_dir():
             continue
         for path, top, data in discover_sidecars(root):
-            found = _read_sidecar(path, top, data, root, user, is_package_root=root == lexical_path(package_root))
+            found = _read_sidecar(path, top, data, root, schemas, is_package_root=root == lexical_path(package_root))
             found.source, found.channel = source_name, channel
             by_version.setdefault((found.key, found.version), []).append(found)
 
@@ -366,10 +371,10 @@ _SCANS: dict[tuple[Any, ...], list[_Sidecar]] = {}
 
 
 def _yaml_stats(root: Path) -> tuple[tuple[str, int, int], ...]:
-    """The path, the modification time in ns and the size of each `.yaml` file of a root."""
+    """The path, the modification time in ns and the size of each `.yaml` file of a root, but not of a link with no target."""
     if not root.is_dir():
         return ()
-    return tuple(sorted((str(path), stat.st_mtime_ns, stat.st_size) for path in root.rglob("*.yaml") for stat in (path.stat(),)))
+    return tuple(sorted((str(path), stat.st_mtime_ns, stat.st_size) for path in root.rglob("*.yaml") if path.exists() for stat in (path.stat(),)))
 
 
 # ---------------------------------------------------------------------------------------------

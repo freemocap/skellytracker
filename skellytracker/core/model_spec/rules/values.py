@@ -5,8 +5,8 @@ value when its form is valid, and an empty value or None when it is not.
 """
 from __future__ import annotations
 
-import math
 import re
+import sys
 from typing import Any
 
 from skellytracker.core.model_spec.resolution import HEX64
@@ -46,7 +46,8 @@ def is_int(value: Any) -> bool:
 
 
 def is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    # Not `math.isfinite`: it raises OverflowError for an int that is larger than each float.
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) <= sys.float_info.max
 
 
 def is_text(value: Any) -> bool:

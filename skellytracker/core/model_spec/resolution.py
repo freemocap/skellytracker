@@ -23,6 +23,9 @@ _REF = "$ref"
 _BOM = b"\xef\xbb\xbf"
 # The libyaml parser of the PyYAML wheel, about 9 times faster than the Python parser (ADR-PX16)
 SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+MAX_DEPTH = 64
+MAX_NODES = 100_000
+"""The limits of one YAML file: the nested levels, and the nodes with the target of each alias counted again."""
 
 
 class _UniqueKeyLoader(SAFE_LOADER):
@@ -49,6 +52,45 @@ def lexical_path(path: Path | str) -> Path:
     return Path(os.path.abspath(path))
 
 
+def read_yaml(data: bytes | str, path: Path, loader: type = SAFE_LOADER) -> Any:
+    """Parse the content of one YAML file with a safe loader. Raise `SidecarParseError` for each parse failure."""
+    try:
+        _check_growth(data)
+        return yaml.load(data, Loader=loader)  # noqa: S506 (`SAFE_LOADER` or a subclass)
+    except Exception as exc:  # a value that does not fit its tag raises ValueError, KeyError, IndexError or AttributeError
+        message = " ".join(str(exc).split())
+        rules = ("V-format.composition-6",) if "V-format.composition-6" in message else ()
+        raise SidecarParseError(f"cannot parse the YAML: {message}", path, rules) from exc
+
+
+def _check_growth(data: bytes | str) -> None:
+    """Refuse a file that is over `MAX_DEPTH` or `MAX_NODES`.
+
+    `yaml.load` is too late for this check: libyaml overflows the C stack of the process on a deep
+    file, and a merge key copies its target for each alias.
+    """
+    done: dict[str | None, tuple[int, int]] = {}  # anchor -> the nodes and the levels of its complete node
+    stack: list[list[Any]] = [[None, 0, 0]]  # the file, then each open node: the anchor, the nodes and the levels
+    for event in yaml.parse(data, Loader=SAFE_LOADER):
+        nodes = levels = 0
+        if isinstance(event, yaml.CollectionStartEvent):
+            stack.append([event.anchor, 1, 1])
+        elif isinstance(event, yaml.CollectionEndEvent):
+            anchor, nodes, levels = stack.pop()
+            done[anchor] = nodes, levels
+        elif isinstance(event, yaml.ScalarEvent):
+            nodes = 1
+            done[event.anchor] = 1, 0
+        elif isinstance(event, yaml.AliasEvent):
+            if event.anchor not in done:
+                raise ValueError(f"the alias *{event.anchor} names a node that contains it, or no node")
+            nodes, levels = done[event.anchor]
+        parent = stack[-1]
+        parent[1:] = parent[1] + nodes, max(parent[2], levels + 1)
+        if len(stack) - 1 + levels > MAX_DEPTH or parent[1] > MAX_NODES:
+            raise ValueError(f"the file has more than {MAX_DEPTH} nested levels, or more than {MAX_NODES} nodes with each alias as a copy of its target")
+
+
 def parse_yaml_bytes(data: bytes, path: Path) -> Any:
     """Check the bytes of one file and parse them.
 
@@ -66,12 +108,7 @@ def parse_yaml_bytes(data: bytes, path: Path) -> Any:
         raise SidecarParseError(f"{rule}: the file is not valid UTF-8: {exc}", path, (rule,)) from exc
     if "\r" in text:
         raise SidecarParseError(f"{rule}: the file has CRLF line endings; it must have LF line endings", path, (rule,))
-    try:
-        return yaml.load(text, Loader=_UniqueKeyLoader)  # noqa: S506 (a subclass of SafeLoader)
-    except yaml.YAMLError as exc:
-        message = " ".join(str(exc).split())
-        rules = ("V-format.composition-6",) if "V-format.composition-6" in message else ()
-        raise SidecarParseError(f"cannot parse the YAML: {message}", path, rules) from exc
+    return read_yaml(text, path, _UniqueKeyLoader)
 
 
 def resolve_sidecar_composition(path: Path | str, sidecar_root: Path | str) -> Any:
@@ -87,10 +124,13 @@ def resolve_sidecar_composition(path: Path | str, sidecar_root: Path | str) -> A
         raise SidecarRefError(f"the file is outside the sidecar root {root}", path)
     if not path.is_file():
         raise SidecarParseError("file not found", path)
-    return _resolve(_read(path), path, root, (path,))
+    try:
+        return _resolve(read_file(path), path, root, (path,))
+    except RecursionError as exc:
+        raise SidecarRefError("the `$ref` files of the sidecar nest too deep", path) from exc
 
 
-def _read(path: Path) -> bytes:
+def read_file(path: Path) -> bytes:
     try:
         return path.read_bytes()
     except OSError as exc:
@@ -127,7 +167,7 @@ def _resolve_node(node: Any, path: Path, root: Path, stack: tuple[Path, ...]) ->
         raise refuse("V-format.composition-1", f"cycle in the composition: {cycle}")
     if not target.is_file():
         raise refuse("V-format.composition-1", f"the target {target} does not exist")
-    data = _read(target)
+    data = read_file(target)
     found = hashlib.sha256(data).hexdigest()
     if found != expected:
         raise refuse("V-format.composition-2", f"`sha256` does not match the target {target} (the file has {found}, the directive has {expected})")

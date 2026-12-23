@@ -8,12 +8,17 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from skellytracker.core.model_spec.errors import Failure, SidecarValidationError
-from skellytracker.core.model_spec.resolution import parse_yaml_bytes
+from skellytracker.core.model_spec.errors import (
+    Failure,
+    SidecarError,
+    SidecarValidationError,
+)
+from skellytracker.core.model_spec.resolution import parse_yaml_bytes, read_file
 
 PACKAGE_SIDECAR_ROOT = Path(__file__).resolve().parents[1] / "model_zoo"
 SCHEMA_FOLDER = "landmark_schemas"
@@ -40,7 +45,7 @@ def weights_sum_to_one(weights: Any) -> bool:
     if not (isinstance(weights, dict) and weights):
         return False
     values = list(weights.values())
-    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in values):
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) <= sys.float_info.max for v in values):
         return False
     return all(_is_name(k) for k in weights) and abs(math.fsum(values) - 1.0) <= WEIGHT_TOLERANCE
 
@@ -165,7 +170,7 @@ def load_landmark_schema(path: Path) -> LandmarkSchema:
 
     Implements: post.keypoint.landmark_schema
     """
-    data = parse_yaml_bytes(path.read_bytes(), path)
+    data = parse_yaml_bytes(read_file(path), path)
     failures = check_landmark_schema(data, path.stem)
     if failures:
         raise SidecarValidationError(failures, file_path=path)
@@ -178,25 +183,44 @@ def load_landmark_schema(path: Path) -> LandmarkSchema:
     )
 
 
+class LandmarkSchemaRegistry(dict[str, LandmarkSchema]):
+    """The usable schemas, by name. `failures` holds the error of each name whose file or files are not usable."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.failures: dict[str, SidecarError] = {}
+
+    def __missing__(self, name: str) -> LandmarkSchema:
+        # The load checks of a pipeline refuse a config with a `ValueError`; a `KeyError` stops the pipeline catalog.
+        raise ValueError(f"the landmark schema {name!r} is not usable: {self.failures.get(name, 'it is not in the registry')}")
+
+
 def load_landmark_schema_registry(
     user_root: Path | None = None, package_root: Path = PACKAGE_SIDECAR_ROOT
-) -> dict[str, LandmarkSchema]:
+) -> LandmarkSchemaRegistry:
     """Return the schemas of the registry, by name.
 
     Implements: post.keypoint.landmark_schema
 
-    The registry reads `landmark_schemas/*.yaml` of the package root and of the user root. Two files
-    with the same `name` are an error that names both paths (V-post.keypoint.landmark_schema-4).
+    The registry reads `landmark_schemas/*.yaml` of the package root and of the user root. A file
+    that fails a rule, and a `name` in two files (V-post.keypoint.landmark_schema-4), are an error
+    only for a sidecar that names this schema: `failures` holds the error by schema name.
     """
-    registry: dict[str, LandmarkSchema] = {}
+    registry = LandmarkSchemaRegistry()
+    paths: dict[str, Path] = {}
     for root in (package_root, user_root):
         folder = None if root is None else Path(root) / SCHEMA_FOLDER
         if folder is None or not folder.is_dir():
             continue
         for path in sorted(folder.glob("*.yaml")):
-            schema = load_landmark_schema(path)
-            if schema.name in registry:
-                failure = Failure(_L + "4", f"the schema name {schema.name!r} is in two files: {registry[schema.name].path} and {path}")
-                raise SidecarValidationError([failure], file_path=path)
-            registry[schema.name] = schema
+            name = path.stem  # the `name` of a schema is its file name (V-post.keypoint.landmark_schema-1)
+            if (first := paths.setdefault(name, path)) is not path:
+                failure = Failure(_L + "4", f"the schema name {name!r} is in two files: {first} and {path}")
+                registry.failures[name] = SidecarValidationError([failure], file_path=path)
+                registry.pop(name, None)
+                continue
+            try:
+                registry[name] = load_landmark_schema(path)
+            except SidecarError as exc:
+                registry.failures[name] = exc
     return registry

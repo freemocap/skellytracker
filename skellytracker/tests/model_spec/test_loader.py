@@ -169,25 +169,24 @@ def test_a_changed_schema_fails_its_rule(rule: str, changes: dict[str, Any]) -> 
     assert rule in {failure.rule for failure in check_landmark_schema(changed(SCHEMA, changes), "Demo")}
 
 
-def test_the_registry_reads_the_user_root_and_refuses_a_name_in_two_files(tmp_path: Path) -> None:
+def test_the_registry_reads_the_user_root_and_gives_a_failure_for_a_name_in_two_files(tmp_path: Path) -> None:
     package, user = tmp_path / "package", tmp_path / "user"
     write_yaml(package / "landmark_schemas" / "Demo.yaml", SCHEMA)
     write_yaml(user / "landmark_schemas" / "Mine.yaml", {**SCHEMA, "name": "Mine"})
     write_yaml(user / "landmark_schemas" / "deeper" / "Skipped.yaml", {"not": "a schema"})
     assert sorted(load_landmark_schema_registry(user, package)) == ["Demo", "Mine"]
     write_yaml(user / "landmark_schemas" / "Demo.yaml", SCHEMA)
-    with pytest.raises(SidecarValidationError) as info:
-        load_landmark_schema_registry(user, package)
-    assert info.value.rules == ("V-post.keypoint.landmark_schema-4",)
-    assert str(package / "landmark_schemas" / "Demo.yaml") in str(info.value)
+    registry = load_landmark_schema_registry(user, package)
+    assert sorted(registry) == ["Mine"] and sorted(registry.failures) == ["Demo"]
+    assert registry.failures["Demo"].rules == ("V-post.keypoint.landmark_schema-4",)
+    assert str(package / "landmark_schemas" / "Demo.yaml") in str(registry.failures["Demo"])
 
 
 def test_a_schema_file_with_a_duplicate_key_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "landmark_schemas" / "Demo.yaml"
     path.parent.mkdir()
     path.write_bytes(b"name: Demo\nname: Demo\nsource: x\ngroups: []\n")
-    with pytest.raises(Exception, match="duplicate key"):
-        load_landmark_schema_registry(None, tmp_path)
+    assert "duplicate key" in str(load_landmark_schema_registry(None, tmp_path).failures["Demo"])
 
 
 def test_a_keypoint_sidecar_names_a_schema_of_the_registry(tmp_path: Path) -> None:
