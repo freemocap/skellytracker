@@ -18,7 +18,7 @@ names, geometries, instance sources, ``max_instances`` limits) are not in these 
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -78,3 +78,23 @@ class PipelineConfig(Strict):
     def _structure(self) -> PipelineConfig:
         check_structure(self)
         return self
+
+
+def written_form(config: PipelineConfig) -> dict[str, Any]:
+    """Return the plain mapping of `config` with only the keys that it gives.
+
+    The mapping loads again. A dump with each default does not (ADR-97X9 item 10). A value that the
+    caller changed after the load is a value that the config gives.
+    """
+    # pydantic does not mark a change inside a default value, for example in the default `params`
+    # of a node. The second dump holds each value that is not the default.
+    return _union(config.model_dump(mode="json", exclude_unset=True), config.model_dump(mode="json", exclude_defaults=True))
+
+
+def _union(written: Any, changed: Any) -> Any:
+    """Return `written` with each key that only `changed` has, at each level."""
+    if isinstance(written, dict) and isinstance(changed, dict):
+        return {**changed, **{key: _union(value, changed[key]) if key in changed else value for key, value in written.items()}}
+    if isinstance(written, list) and isinstance(changed, list) and len(written) == len(changed):
+        return [_union(*pair) for pair in zip(written, changed, strict=True)]
+    return written

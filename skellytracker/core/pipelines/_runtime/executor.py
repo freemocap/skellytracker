@@ -50,8 +50,7 @@ from skellytracker.core.pipelines._runtime.resolve import (
     resolve,
 )
 from skellytracker.core.pipelines.canonical import to_canonical, to_hand_keypoints
-from skellytracker.core.pipelines.config import PipelineConfig
-from skellytracker.core.pipelines.loading import _union
+from skellytracker.core.pipelines.config import PipelineConfig, written_form
 from skellytracker.core.pipelines.node_types import BY_TYPE
 from skellytracker.core.pipelines.params import FRAME, RESERVED_NODE_ID
 from skellytracker.core.pipelines.values import PortInfo, is_empty, to_output_boxes
@@ -519,8 +518,7 @@ class Executor:
                 f"{rule}: after the first call, a run takes set_params only in `live` and with no record tap; "
                 f"this run is in `{self.running_mode}` and has {len(self.records)} record taps"
             )
-        # The form as written: a dump with each default does not load again (ADR-97X9 item 10).
-        data = _union(self.config.model_dump(mode="json", exclude_unset=True), self.config.model_dump(mode="json", exclude_defaults=True))
+        data = written_form(self.config)
         next(item for item in data["nodes"] if item["id"] == node_id).setdefault("params", {}).update(given)
         try:  # the whole config, as the load checks it: the type, the range and the rules of the params
             changed = resolve(PipelineConfig.model_validate(data), self.resolved.user_root)

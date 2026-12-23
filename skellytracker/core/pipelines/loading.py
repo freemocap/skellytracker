@@ -30,7 +30,7 @@ import yaml
 
 from skellytracker.core.model_spec.resolution import _UniqueKeyLoader, lexical_path
 from skellytracker.core.pipelines._runtime.resolve import resolve, sidecar_hashes
-from skellytracker.core.pipelines.config import PipelineConfig
+from skellytracker.core.pipelines.config import PipelineConfig, written_form
 from skellytracker.core.pipelines.warnings import PipelineWarning
 
 IMPLEMENTED_VERSIONS: tuple[str, ...] = ("2.0.0", "2.0.0-alpha.1", "2.0.0-alpha.2")
@@ -177,27 +177,13 @@ def export_pipeline(config: PipelineConfig, resolved: bool = False, *, user_root
     `key` resolves, when the config does not give it (ADR-7NY2 item 10). `user_root` is the user
     root of the catalog. Raise `ValueError` when the catalog does not have the key.
     """
-    if resolved:
-        data = config.model_dump(mode="json")
-    else:
-        # pydantic does not mark a change inside a default value, for example in the default `params`
-        # of a node. The second dump holds each value that is not the default.
-        data = _union(config.model_dump(mode="json", exclude_unset=True), config.model_dump(mode="json", exclude_defaults=True))
+    data = config.model_dump(mode="json") if resolved else written_form(config)
     if any(node.type == "onnx_model" and node.params.sidecar_sha256 is None for node in config.nodes):
         hashes = sidecar_hashes(config, user_root)
         for node, written in zip(config.nodes, data["nodes"], strict=True):
             if node.id in hashes and node.params.sidecar_sha256 is None:
                 written["params"]["sidecar_sha256"] = hashes[node.id]
     return data
-
-
-def _union(written: Any, changed: Any) -> Any:
-    """Return `written` with each key that only `changed` has, at each level."""
-    if isinstance(written, dict) and isinstance(changed, dict):
-        return {**changed, **{key: _union(value, changed[key]) if key in changed else value for key, value in written.items()}}
-    if isinstance(written, list) and isinstance(changed, list) and len(written) == len(changed):
-        return [_union(*pair) for pair in zip(written, changed, strict=True)]
-    return written
 
 
 __all__ = [

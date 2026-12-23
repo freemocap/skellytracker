@@ -64,7 +64,7 @@ from skellytracker.core.pipelines._runtime import (
     node_smooth_boxes,
     node_smooth_keypoints,
 )
-from skellytracker.core.pipelines.config import PipelineConfig
+from skellytracker.core.pipelines.config import PipelineConfig, written_form
 from skellytracker.core.pipelines.node_types import input_items
 from skellytracker.core.pipelines.params import FRAME, PORT_REF, VARIADIC
 from skellytracker.core.pipelines.structure import ref_type
@@ -581,16 +581,19 @@ def _unresolved(node_ids: list[str]) -> str:
 
 
 def resolve(config: PipelineConfig, user_root: Path | str | None = None) -> ResolvedPipeline:
-    """Do each load check of `config` that needs the sidecars, the registry or the MediaPipe assets.
+    """Do each load check of `config`. The result holds its own copy of the config.
 
     Implements: node.onnx_model
     Implements: pipeline.graph
     Implements: pipeline.outputs
 
+    A caller can change a `PipelineConfig` after its load. The copy goes through the checks of the
+    model again, and a later change of `config` does not change a run.
+
     `user_root` is the user root of the catalog. Raise `ValueError` for a config that fails a rule.
     The message starts with the rule ID, or names the node when no rule has the check.
     """
-    return _Resolver(config, resolve_user_root(user_root)).run()
+    return _Resolver(PipelineConfig.model_validate(written_form(config)), resolve_user_root(user_root)).run()
 
 
 def sidecar_hashes(config: PipelineConfig, user_root: Path | str | None = None) -> dict[str, str]:
