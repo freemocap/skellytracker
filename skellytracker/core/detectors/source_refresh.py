@@ -20,7 +20,6 @@ import os
 import re
 import tempfile
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -28,6 +27,7 @@ from pathlib import Path, PurePosixPath
 
 from skellytracker.core.detectors import sources
 from skellytracker.core.detectors.sources import ModelSource, ModelSourceError
+from skellytracker.core.eps._download import DownloadError, https_opener
 
 MAX_FILE_BYTES = 1 << 20
 """A `.yaml` file of a repository that is larger is refused: no sidecar and no pipeline file is that large."""
@@ -53,9 +53,12 @@ def http_get(url: str) -> tuple[bytes, str | None]:
     """Return the body of an https address and the address of the next page of a list, or None."""
     if not url.startswith(sources.HUGGING_FACE):
         raise ModelSourceError(f"not an address of Hugging Face: {url}")
-    with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 - https only, checked above
-        following = _NEXT.search(response.headers.get("Link") or "")
-        return response.read(MAX_FILE_BYTES * 8 + 1), following.group(1) if following else None
+    try:
+        with https_opener().open(url, timeout=60) as response:
+            following = _NEXT.search(response.headers.get("Link") or "")
+            return response.read(MAX_FILE_BYTES * 8 + 1), following.group(1) if following else None
+    except DownloadError as error:  # a redirect to an address that is not https
+        raise ModelSourceError(str(error)) from error
 
 
 def blob_id(data: bytes) -> str:

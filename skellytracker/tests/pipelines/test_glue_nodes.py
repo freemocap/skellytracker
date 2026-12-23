@@ -1,4 +1,4 @@
-"""Tests for the glue node types of the pipeline spec (stage 1.10 of the implementation plan).
+"""Tests for the glue node types of the pipeline spec.
 
 The vector cases of each node run in the suite ``tracker-pipelines`` (``skellytracker/tests/test_skellyspecs.py``). These tests check the load
 rules of ``output_info``, the fixed shapes and the padding rows, the ``instance_score`` copy rules

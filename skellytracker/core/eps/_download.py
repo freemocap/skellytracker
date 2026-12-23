@@ -73,6 +73,11 @@ def check_url(url: str) -> None:
         raise DownloadError("http-error", f"the URL is not https: {parts.scheme}://{parts.hostname}")
 
 
+def https_opener() -> urllib.request.OpenerDirector:
+    """An opener with the trust store of `ssl_context()` that follows only the redirects that `check_url` accepts."""
+    return urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl_context()), HttpsRedirectHandler())
+
+
 class HttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
     """A redirect must go to an URL that `check_url` accepts, and never from `https` to an other scheme."""
 
@@ -159,7 +164,7 @@ def fetch(url: str, sha256: str, part: Path, *, cancel=None,
     check_url(url)
     part.parent.mkdir(parents=True, exist_ok=True)
     if opener is None:
-        opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl_context()), HttpsRedirectHandler())
+        opener = https_opener()
     failures, mismatches = 0, 0
     while True:
         try:

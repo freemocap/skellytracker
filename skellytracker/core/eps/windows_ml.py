@@ -1,11 +1,9 @@
-"""The EPs of the Windows ML catalog on Windows: find, install, register and remove (ADR-XSE7).
+"""The EPs of the Windows ML catalog on Windows: install, register and remove (ADR-XSE7).
 
 Only this module imports `windowsml`, and only in a function. An EP key whose `windows_ml` row names
 this platform (`EpCatalog.windows_ml()`) has no pack here. Windows installs its package, and the EP
 store keeps one record for each such key in `windows-ml.json`.
 
-- `find_eps()` lists the EPs that the catalog offers for this system, with their ready state. It
-  downloads nothing.
 - `install(key, progress=..., cancel=...)` makes the package of the EP ready (`ensure_ready_async`).
   For a package that is not on the PC, Windows downloads and installs it. Call it only after the
   opt-in and the consent of the user. The API gives a value from 0 to 100, with no bytes. `progress` gets it as a fraction from 0 to 1. The record holds `was_present` (the catalog state before the call, or a package of the
@@ -192,12 +190,6 @@ def remove(key: str) -> RemoveResult:
     return RemoveResult(tuple(row["package"] for row in rows if row["result"] == "pass"), failed, bool(record.get("was_present")))
 
 
-def find_eps() -> dict[str, str]:
-    """The ready state (`Ready`, `NotReady` or `NotPresent`) of each EP name that the catalog offers for this system."""
-    with _lock:
-        return {provider.name: provider.ready_state.name for provider in _open().find_all_providers()}
-
-
 def _write_record(key: str, record: dict) -> None:
     with store.store_lock():
         store.write_json(store.store_root() / "windows-ml.json", {**store.windows_ml_installs(), key: record})
@@ -270,7 +262,7 @@ def install(key: str, *, progress: Callable[[InstallProgress], None] | None = No
         try:
             before = installed_packages()  # all packages: the catalog gives the family only after `ensure_ready`
         except (OSError, subprocess.SubprocessError) as error:
-            raise EpUnavailableError(f"The packages of this system are not known, so the suite cannot remove the package later: "
+            raise EpUnavailableError(f"The packages of this system are not known, so `remove()` could not remove the package later: "
                                      f"{sanitize_text(str(error))[:200]}") from error
         if cancel is not None and cancel.is_set():
             raise _download.CancelledError(key)

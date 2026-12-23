@@ -347,10 +347,9 @@ def cmd_doctor(args) -> int:
                        for wheel in (pack, *pack.get("dependency_wheels", ())) if wheel["index"] == name)
         page = url + package + "/"
         try:
-            opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=_download.ssl_context()))
-            with opener.open(page, timeout=20) as response:
+            with _download.https_opener().open(page, timeout=20) as response:
                 print(f"Index {name}: reachable (HTTP {response.status})")
-        except OSError as error:
+        except (OSError, _download.DownloadError) as error:
             ok = False
             print(f"Index {name}: not reachable: {error}")
     if args.full:

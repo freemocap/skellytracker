@@ -217,7 +217,6 @@ def test_windows_ml_install_records_whether_the_package_was_on_the_pc(monkeypatc
     on(monkeypatch, "win_amd64", host(RADEON))
     fake_windowsml["m"] = FakeProvider("MIGraphXExecutionProvider", "NotReady")
     fake_windowsml["a"] = FakeProvider("AMDGPUExecutionProvider", "NotPresent", "")
-    assert windows_ml.find_eps() == {"MIGraphXExecutionProvider": "NotReady", "AMDGPUExecutionProvider": "NotPresent"}
     assert windows_ml.install("migraphx")["was_present"] is True
     assert windows_ml.install("amdgpu")["was_present"] is False and fake_windowsml["a"].ensured == 1
     assert set(store.windows_ml_installs()) == {"migraphx", "amdgpu"}

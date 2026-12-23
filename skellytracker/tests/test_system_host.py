@@ -425,7 +425,7 @@ def test_linux_is_integrated_is_none_when_no_driver_states_it(tmp_path, monkeypa
 
 
 def test_the_rocm_target_of_an_amd_gpu_comes_from_the_kfd_topology(tmp_path):
-    """Step 9 of stage 2.6: `gfx_target_version` is `major * 10000 + minor * 100 + stepping`; a node with no SIMD is a CPU."""
+    """`gfx_target_version` is `major * 10000 + minor * 100 + stepping`; a node with no SIMD is a CPU."""
     root = linux_root(tmp_path)
     assert linux.gfx_targets(root) == {} and linux.gpus(root)[0].amd_gfx_target is None  # no KFD topology
     nodes = root / "sys/class/kfd/kfd/topology/nodes"

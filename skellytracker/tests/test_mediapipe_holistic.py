@@ -1,4 +1,4 @@
-"""Tests for the MediaPipe Holistic runner (stage 1.8 of the implementation plan)."""
+"""Tests for the MediaPipe Holistic runner."""
 from __future__ import annotations
 
 import pathlib

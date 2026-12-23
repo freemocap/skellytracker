@@ -8,10 +8,7 @@ sidecars the section applies to. This module holds the two pure functions that a
 - ``matches(selector, normalized)`` and ``applies(kind, selectors, normalized)`` match selectors
   against the normalized dict.
 
-The module is written to move into ``skellytracker/core/sidecar/`` without a change. It uses only the
-standard library and imports nothing from ``tools/``. The trace tool imports it today. The runtime
-capability check (``decisions/entries/0016-sidecar-catalogs.md``) will use the same functions, so the
-rules are read in one place only.
+`sections.py` uses it for the capability check of a resolved sidecar.
 
 Selector syntax
 ---------------

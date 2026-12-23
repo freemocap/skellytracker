@@ -52,9 +52,10 @@ def hard_nms(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float | int) 
     """
     order = np.lexsort((np.arange(scores.size), -scores))
     kept: list[int] = []
-    for position in order:
-        if not kept or not np.any(box_iou(boxes[position], boxes[kept]) > iou_threshold):
-            kept.append(int(position))
+    while order.size:
+        first, rest = order[0], order[1:]
+        kept.append(int(first))
+        order = rest[~(box_iou(boxes[first], boxes[rest]) > iou_threshold)]  # one array step for each kept box, not for each candidate
     return np.asarray(kept, np.int64)
 
 

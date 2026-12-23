@@ -16,15 +16,11 @@ holds an `OutputBoxes` value. Without an `associate` node, a row has no identity
 
 A plain import of this package loads no `onnxruntime` and no `mediapipe`.
 
-The names of this API follow the group "Public names" of `skellytracker/AGENTS.md`. These names
-are fixed: `list_pipelines`, `get_pipeline`, `load_pipeline`, `check_pipeline` with its result
+These names are fixed: `list_pipelines`, `get_pipeline`, `load_pipeline`, `check_pipeline` with its result
 `PipelineCheck`, `export_pipeline`, `start_pipeline`, `PipelineRun` with `models`, `Frame`,
 `annotate`, `to_canonical` with `CanonicalKeypoints.point_names`, `OutputBoxes` with `xyxy` and `detector_ran`,
 `PipelineEntry.needs_execution_provider`, and the errors `CallRefusedError`,
 `SetParamsRefusedError` and `RunClosedError`. No name has an alias.
-
-`describe_port` is temporary: it serves only the legacy path of the freemocap metrics stage, and
-stage 2.4 of the implementation plan deletes it (ADR-C3A4).
 """
 from skellytracker.core.errors import (
     CallRefusedError,
@@ -49,7 +45,6 @@ from skellytracker.core.pipelines.config import PipelineConfig
 from skellytracker.core.pipelines.loading import (
     PipelineCheck,
     check_pipeline,
-    describe_port,
     export_pipeline,
     load_pipeline,
     plan_pipeline_download,
@@ -83,7 +78,6 @@ __all__ = [
     "SetParamsRefusedError",
     "annotate",
     "check_pipeline",
-    "describe_port",
     "export_pipeline",
     "get_pipeline",
     "list_node_types",

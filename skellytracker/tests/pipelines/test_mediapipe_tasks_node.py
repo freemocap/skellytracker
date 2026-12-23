@@ -1,4 +1,4 @@
-"""Tests for the node type ``mediapipe_tasks`` (stage 1.10 of the implementation plan)."""
+"""Tests for the node type ``mediapipe_tasks``."""
 from __future__ import annotations
 
 import subprocess
