@@ -24,7 +24,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-import yaml
 from packaging.version import InvalidVersion, Version
 
 from skellytracker.core.detectors import sources
@@ -36,8 +35,9 @@ from skellytracker.core.detectors.catalog import (
     select_entry,
     text_or,
 )
+from skellytracker.core.model_spec.errors import SidecarParseError
 from skellytracker.core.model_spec.landmark_schemas import PACKAGE_SIDECAR_ROOT
-from skellytracker.core.model_spec.resolution import SAFE_LOADER, lexical_path
+from skellytracker.core.model_spec.resolution import lexical_path, read_yaml
 from skellytracker.core.pipelines._runtime.resolve import MISSING_DEPENDENCY, resolve
 from skellytracker.core.pipelines.loading import load_pipeline_file
 from skellytracker.core.pipelines.warnings import PipelineWarning
@@ -101,8 +101,8 @@ def _version_order(entry: PipelineEntry) -> tuple[int, Version]:
 def _read(path: Path, is_package_root: bool) -> PipelineEntry | None:
     """Return the entry of a file from a plain parse, before its load checks (`_check`), or None for a file with no `pipeline_id`."""
     try:
-        top = yaml.load(path.read_bytes(), Loader=SAFE_LOADER)  # noqa: S506 (a safe loader)
-    except (OSError, yaml.YAMLError) as exc:
+        top = read_yaml(path.read_bytes(), path)
+    except (OSError, SidecarParseError) as exc:
         top = exc
     if not isinstance(top, dict) or not isinstance(top.get("pipeline_id"), str):
         logger.warning("the pipeline catalog does not list %s: it has no plain parse with a `pipeline_id`", path)

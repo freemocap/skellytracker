@@ -35,7 +35,6 @@ from skellytracker.core.detectors.catalog import (
     sidecar_entry,
 )
 from skellytracker.core.model_spec.artifacts import HashCache
-from skellytracker.core.model_spec.errors import SidecarError
 from skellytracker.core.model_spec.landmark_schemas import (
     LandmarkSchema,
     load_landmark_schema_registry,
@@ -189,10 +188,7 @@ class _Resolver:
     @property
     def registry(self) -> dict[str, LandmarkSchema]:
         if self._registry is None:
-            try:
-                self._registry = load_landmark_schema_registry(self.user_root)
-            except SidecarError as exc:
-                raise ValueError(f"the landmark schema registry does not load: {exc}") from exc
+            self._registry = load_landmark_schema_registry(self.user_root)
         return self._registry
 
     # ---- the onnx_model nodes ------------------------------------------------------------

@@ -26,9 +26,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import yaml
-
-from skellytracker.core.model_spec.resolution import _UniqueKeyLoader, lexical_path
+from skellytracker.core.model_spec.errors import SidecarParseError
+from skellytracker.core.model_spec.resolution import (
+    _UniqueKeyLoader,
+    lexical_path,
+    read_yaml,
+)
 from skellytracker.core.pipelines._runtime.resolve import resolve, sidecar_hashes
 from skellytracker.core.pipelines.config import PipelineConfig, written_form
 from skellytracker.core.pipelines.warnings import PipelineWarning
@@ -63,9 +66,9 @@ def read_pipeline_file(path: Path | str) -> Any:
     try:
         if path.suffix.lower() == ".json":
             return json.loads(text, object_pairs_hook=_unique)
-        return yaml.load(text, Loader=_UniqueKeyLoader)  # noqa: S506 (a subclass of SafeLoader)
-    except (yaml.YAMLError, json.JSONDecodeError) as exc:
-        message = " ".join(str(exc).split())
+        return read_yaml(text, path, _UniqueKeyLoader)
+    except (SidecarParseError, json.JSONDecodeError, RecursionError) as exc:  # json raises `RecursionError` for a deep file
+        message = " ".join(str(exc.__cause__ or exc).split())
         if "duplicate key" in message:  # the sidecar loader names its own rule ID
             raise ValueError(f"{_DUPLICATE}: {path.name}: {message.replace('V-format.composition-6: ', '')}") from exc
         raise ValueError(f"cannot parse {path.name}: {message}") from exc
