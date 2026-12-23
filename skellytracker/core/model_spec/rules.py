@@ -605,6 +605,8 @@ class _Checker:
             if found := present("pad_value", "pad_position", "rounding", "crop_policy", "compute_dtype"):
                 self.fail(rule, f"a none resize must not declare {found}")
 
+        if method in ("fit", "affine_crop") and resize.get("interpolation") == "area":
+            self.fail("V-pre.resize.interpolation-3", f"a {method} resize must not declare interpolation: area, because cv2.warpAffine runs it as linear")
         policy = _dict(resize.get("crop_policy"))
         if "crop_policy" in resize:
             rule = "V-pre.resize.affine_crop-1"

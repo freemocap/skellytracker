@@ -159,6 +159,8 @@ CASES: list[tuple[str, str, dict[str, Any]]] = [
     ("V-pre.resize.interpolation-2", "nms", {"input.resize.pad_value": -1}),
     ("V-pre.resize.interpolation-2", "nms", {"input.resize.pad_value": 114.5, "input.resize.compute_dtype": "uint8"}),
     ("V-pre.resize.interpolation-2", "simcc", {"input.resize.crop_policy": {"pad_value": [0.5, 0, 0]}}),
+    ("V-pre.resize.interpolation-3", "simcc", {"input.resize.interpolation": "area"}),
+    ("V-pre.resize.interpolation-3", "top_k", {"input.resize": {"method": "fit", "pad_value": 114, "interpolation": "area"}}),
     ("V-pre.normalize-1", "nms", {"input.normalization": MISSING}),
     ("V-pre.normalize-1", "nms", {"input.normalization": "imagenet_bgr"}),
     ("V-pre.normalize-1", "nms", {"input.color_format": MISSING}),

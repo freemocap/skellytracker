@@ -272,7 +272,7 @@ benchmark-reference = { cmd = "python -m skellytracker.tests.benchmark_providers
 # `repository` becomes the address of the freemocap organization when the repository is published there.
 [tool.skellyspecs]
 repository = "https://github.com/domisjustanumber/skellyspecs"
-commit = "3b5a3380010ae56a92099babfe8483643e83bce3"
+commit = "29f43c95d6677e24f7ff77dae0d9b5ed844f30cf"
 
 [[tool.skellyspecs.suite]]
 name = "model-sidecars"
