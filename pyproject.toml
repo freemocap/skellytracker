@@ -267,3 +267,41 @@ test      = { cmd = "pytest", help = "Run full test suite" }
 test-fast = { cmd = "pytest -m 'not video'", help = "Run tests excluding slow video tests" }
 test-reference = { cmd = "pytest skellytracker/tests/test_rtmpose_video.py skellytracker/tests/test_yolox_video.py skellytracker/tests/test_mediapipe_video.py skellytracker/tests/test_mediapipe_detectors.py -v --fail-on-skip -p no:cacheprovider", env = { SKELLYTRACKER_TEST_PROVIDERS = "cpu,cuda" }, help = "Validate reference data on CPU and CUDA, plus MediaPipe" }
 benchmark-reference = { cmd = "python -m skellytracker.tests.benchmark_providers", help = "Benchmark CPU and CUDA on all reference cameras; save results under .test-artifacts" }
+
+# The conformance suites of skellyspecs that this package runs (implementer-guide.md of skellyspecs).
+# `repository` becomes the address of the freemocap organization when the repository is published there.
+[tool.skellyspecs]
+repository = "https://github.com/domisjustanumber/skellyspecs"
+commit = "ec074dd4c59df866139b3a4b57b618a41907ef7f"
+
+[[tool.skellyspecs.suite]]
+name = "model-sidecars"
+path = "model-sidecars/tests/conformance"
+adapter = "skellytracker.tests.spec.spec_adapter"
+expected = "skellytracker/tests/spec/spec_expected.toml"
+
+[[tool.skellyspecs.suite]]
+name = "model-sidecars-old-resize"
+path = "model-sidecars/tests/conformance"
+adapter = "skellytracker.tests.spec.spec_adapter_old_resize"
+expected = "skellytracker/tests/spec/spec_expected_old_resize.toml"
+pytest_args = ["-k", "pre.resize.letterbox or pre.resize.fit"]
+
+[[tool.skellyspecs.suite]]
+name = "tracker-pipelines"
+path = "tracker-pipelines/tests/conformance"
+adapter = "skellytracker.tests.spec.spec_adapter"
+
+# The exporters write the sidecars, so model-sidecars has no `writes`.
+[[tool.skellyspecs.format]]
+id = "model-sidecars"
+reads = [2]
+
+[[tool.skellyspecs.format]]
+id = "tracker-pipelines"
+writes = "2.0.0-alpha.2"
+reads = [2]
+written_in = [
+    "skellytracker/core/pipelines/loading.py",
+    "skellytracker/core/model_zoo/pipelines/yolox-rtmw-wholebody.pipeline.yaml",
+]

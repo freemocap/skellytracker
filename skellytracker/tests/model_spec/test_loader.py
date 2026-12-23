@@ -79,13 +79,18 @@ def test_the_sizes_keep_the_order_of_the_file(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("version", "rule"),
-    [("3.0.0", "V-format.versioning-2"), ("2.0.0-rc.1", "V-format.versioning-2"), ("v2024.09.1019", "V-format.versioning-1"), (2.0, "V-format.versioning-1")],
+    [("3.0.0", "V-format.versioning-2"), ("2.0.0-rc.1", "V-format.versioning-2"), ("2.0.0-alpha.2", "V-format.versioning-2"), ("v2024.09.1019", "V-format.versioning-1"), (2.0, "V-format.versioning-1")],
 )
 def test_a_version_that_the_release_does_not_implement_is_refused_by_name(tmp_path: Path, version: Any, rule: str) -> None:
     with pytest.raises(SidecarSchemaVersionError, match=str(version).replace(".", r"\.")) as info:
         load(tmp_path, changed(BASES["nms"](), {"schema_version": version}))
     assert info.value.rules == (rule,)
-    assert IMPLEMENTED_SCHEMA_VERSIONS == ("2.0.0",)
+
+
+def test_the_release_loads_each_version_that_it_implements(tmp_path: Path) -> None:
+    assert IMPLEMENTED_SCHEMA_VERSIONS == ("2.0.0", "2.0.0-alpha.1")
+    for version in IMPLEMENTED_SCHEMA_VERSIONS:
+        assert load(tmp_path, changed(BASES["nms"](), {"schema_version": version})).schema_version == version
 
 
 def test_a_sidecar_that_fails_rules_names_each_rule(tmp_path: Path) -> None:

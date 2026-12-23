@@ -1,0 +1,27 @@
+# The results of the old resize functions (`spec_adapter_old_resize.py`) that differ from the spec, each with its reason.
+# A test with no row must pass. The first row that matches applies. `*` matches any text.
+
+[[result]]
+test = "test_vector[pre.resize.letterbox:*-inverse]"
+outcome = "skip"
+reason = "`letterbox_preprocess` has no Inverse."
+
+[[result]]
+test = "test_vector[pre.resize.letterbox:center-*"
+outcome = "skip"
+reason = "`letterbox_preprocess` has no centre padding."
+
+[[result]]
+test = "test_vector[pre.resize.letterbox:top-left-rounding-tie-half-up]"
+outcome = "fail"
+reason = "`letterbox_preprocess` cuts the fraction of a size and does not round it."
+
+[[result]]
+test = "test_vector[pre.resize.letterbox:top-left-fraction-above-half]"
+outcome = "fail"
+reason = "`letterbox_preprocess` cuts the fraction of a size and does not round it."
+
+[[result]]
+test = "test_vector[pre.resize.letterbox:top-left-float-noise-below-integer]"
+outcome = "fail"
+reason = "`letterbox_preprocess` cuts the fraction of a size and does not round it."

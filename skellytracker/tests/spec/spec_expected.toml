@@ -1,0 +1,12 @@
+# The tests of the suite `model-sidecars` of skellyspecs that this package does not pass, each with its reason.
+# A test with no row must pass. The first row that matches applies. `*` matches any text.
+
+[[result]]
+test = "test_vector[post.object.selection.none:*"
+outcome = "skip"
+reason = "The package has no processing module for this section."
+
+[[result]]
+test = "test_vector[pre.normalize:uint8-resize-pixels-are-integers]"
+outcome = "skip"
+reason = "The input pixels have fractions, and `normalize` takes an 8-bit image."
