@@ -8,8 +8,9 @@ Implements: pipeline.timing
 The executor has no lock. `PipelineRun` of `core/pipelines/run.py` makes its calls serial.
 
 One call runs each node in the same-frame order. An inference node runs one time for the cameras
-of the call. A glue node runs for each camera. A call commits the new node states and the new
-`@prev` values of its cameras only when each node ran: a refused call changes nothing.
+of the call, on each GPU at the same time. A glue node runs for each camera. A call commits the new
+node states and the new `@prev` values of its cameras only when each node ran: a refused call changes
+nothing.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any
 
@@ -209,6 +211,8 @@ class Executor:
         self.device_of = sessions.split_cameras(self.camera_ids, weights)
 
         image_list = None if self.image_ids is None else timing_module.image_list_sha256(self.image_ids)
+        # One thread for each GPU of a run on two or more GPUs. A run on one device uses the thread of the caller.
+        self.workers = [ThreadPoolExecutor(1, f"skellytracker-{key}") for key in self.devices] if len(self.devices) > 1 else []
         self.sessions = sessions.RunSessions(self.cpu_threads)
         self.reports: dict[str, list[Any]] = {}  # node id -> the `SessionReport` of its session on each device
         self.models: dict[str, onnx_model.OnnxModelRunner] = {}
@@ -492,20 +496,34 @@ class Executor:
         self, node: ResolvedNode, ready: Mapping[Any, Any], frames: Mapping[Any, Any], values: Mapping[Any, dict[Port, Any]],
         events: list[dict[str, Any]],
     ) -> None:
-        """Run an `onnx_model` node for the cameras of the call that it runs for: one inference call for each device."""
-        runner = self.models[node.id]
-        for index in range(len(self.devices)):
-            cameras = [camera_id for camera_id in ready if self.device_of[camera_id] == index]
-            if not cameras:
-                continue
-            # A partial, not a nested def: `beartype_this_package` decorates a nested def again on each call.
-            timer = None if self.writer is None else functools.partial(
-                self._add_span, events, node.id, [(frames[camera_id].frame_index, camera_id) for camera_id in cameras],
-            )
-            boxes = [ready[camera_id]["boxes"] for camera_id in cameras] if runner.kind == "top_down" else None
-            found = runner.run(index, [ready[camera_id]["image"] for camera_id in cameras], boxes, timer)
+        """Run an `onnx_model` node for the cameras of the call that it runs for: one inference call for each device.
+
+        The devices work at the same time, each on its own thread. Only this thread changes `values` and `events`.
+        """
+        groups = [[camera_id for camera_id in ready if self.device_of[camera_id] == index] for index in range(len(self.devices))]
+        work = [(node, index, cameras, ready, frames) for index, cameras in enumerate(groups) if cameras]
+        if self.workers:
+            futures = [self.workers[item[1]].submit(self._run_device, *item) for item in work]
+            wait(futures)  # also when one fails: no thread works on after the call
+            done = [future.result() for future in futures]
+        else:
+            done = [self._run_device(*item) for item in work]
+        for (_, _, cameras, _, _), (found, spans) in zip(work, done, strict=True):
+            events += spans
             for camera_id, outputs in zip(cameras, found, strict=True):
                 values[camera_id].update({(node.id, port): value for port, value in outputs.items()})
+
+    def _run_device(
+        self, node: ResolvedNode, index: int, cameras: list[Any], ready: Mapping[Any, Any], frames: Mapping[Any, Any],
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """Run an `onnx_model` node on one device. Return the outputs of each camera and the events."""
+        runner, events = self.models[node.id], []
+        # A partial, not a nested def: `beartype_this_package` decorates a nested def again on each call.
+        timer = None if self.writer is None else functools.partial(
+            self._add_span, events, node.id, [(frames[camera_id].frame_index, camera_id) for camera_id in cameras],
+        )
+        boxes = [ready[camera_id]["boxes"] for camera_id in cameras] if runner.kind == "top_down" else None
+        return runner.run(index, [ready[camera_id]["image"] for camera_id in cameras], boxes, timer), events
 
     def _add_span(self, events: list[dict[str, Any]], node_id: str, images: list[tuple[int, Any]], span: str, start_ns: int, end_ns: int) -> None:
         """Add the event of one span of an `onnx_model` node when the span is on."""
@@ -553,7 +571,8 @@ class Executor:
         if self.closed:
             return
         self.closed = True
-        closes: list[Callable[[], None]] = [
+        closes: list[Callable[[], None]] = [worker.shutdown for worker in self.workers]  # first: a thread can use a session
+        closes += [
             functools.partial(self._close_record, record) if write_taps else record.discard for record in self.records
         ]
         if self.writer is not None:
