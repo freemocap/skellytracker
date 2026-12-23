@@ -16,9 +16,12 @@ more, else it raises `SessionCreationError`. Each session sets
 the strict probe of `verify()` (ADR-9NW0 items 1, 2, 4 and 5).
 """
 
+import hashlib
 import os
+import shutil
 import time
 from collections.abc import Mapping
+from pathlib import Path
 
 import numpy as np
 
@@ -74,6 +77,22 @@ def cpu_thread_count(cpu_threads: int | None = None) -> int:
     return cpu_threads
 
 
+def model_cache(catalog: EpCatalog, key: str, model: str | bytes, gpu=None) -> Path:
+    """The folder of the compiled copies of one model on one EP. A new EP version, GPU driver or OS version gets a new folder.
+
+    The folder is named from the model content: Core ML and MIGraphX find a copy by the names in
+    the graph, so they would use the copy of another model with the same names, for example new weights.
+    """
+    if isinstance(model, bytes):
+        digest = hashlib.sha256(model)
+    else:
+        with open(model, "rb") as file:
+            digest = hashlib.file_digest(file, "sha256")
+    pack = catalog.pack(key)
+    system = probe_host().os_build if gpu is None else gpu.driver_version
+    return store.cache_root() / key / (pack["version"] if pack else catalog.ort_version) / str(system) / digest.hexdigest()[:16]
+
+
 def open_session(model, catalog: EpCatalog, key: str, options: Mapping[str, str], gpu=None, device_key: str | None = None,
                  strict: bool = False, cpu_threads: int | None = None):
     """Register the EP and create the session with no retry on the CPU. `strict` refuses each node on the CPU EP.
@@ -84,7 +103,7 @@ def open_session(model, catalog: EpCatalog, key: str, options: Mapping[str, str]
     """
     import onnxruntime
 
-    row, pack = catalog.ep(key), catalog.pack(key)
+    model = model if isinstance(model, bytes) else os.fspath(model)
     ep_name = registration.ensure_registered(key).ep_name
     session_options = onnxruntime.SessionOptions()
     session_options.log_severity_level = 3
@@ -93,6 +112,11 @@ def open_session(model, catalog: EpCatalog, key: str, options: Mapping[str, str]
     if strict and ep_name != CPU_EP:
         session_options.add_session_config_entry("session.disable_cpu_ep_fallback", "1")
     options = dict(options)
+    cache, cache_option = None, catalog.ep(key)["options"].get("cache_path_option")
+    if cache_option:
+        cache = model_cache(catalog, key, model, gpu)
+        cache.mkdir(parents=True, exist_ok=True)
+        options[cache_option] = str(cache)
     providers, ep_device_id = None, None
     if gpu is None:
         providers = [(ep_name, options)]
@@ -102,18 +126,18 @@ def open_session(model, catalog: EpCatalog, key: str, options: Mapping[str, str]
     else:
         session_options.intra_op_num_threads = 1  # attributes: a session config entry has no effect for them
         session_options.inter_op_num_threads = 1
-        cache_option = row["options"].get("cache_path_option")
-        if cache_option:
-            cache = store.cache_root() / key / pack["version"] / str(gpu.driver_version)
-            cache.mkdir(parents=True, exist_ok=True)
-            options[cache_option] = str(cache)
         device = registration.ort_device(ep_name, gpu, int(device_key.rsplit(":", 1)[1]))
         if device is None:
             raise EpUnavailableError(f"The EP '{key}' lists no device for the GPU {device_key}.", install_hint(key))
         ep_device_id = dict(device.ep_options).get("device_id")
         session_options.add_provider_for_devices([device], options)  # never `providers=[name]` for a plugin EP
-    model = model if isinstance(model, bytes) else os.fspath(model)
-    return onnxruntime.InferenceSession(model, sess_options=session_options, providers=providers, enable_fallback=0), ep_name, ep_device_id
+    try:
+        session = onnxruntime.InferenceSession(model, sess_options=session_options, providers=providers, enable_fallback=0)
+    except Exception:
+        if cache is not None:  # Core ML reuses a copy that a stopped build left incomplete, so each later start would fail too
+            shutil.rmtree(cache, ignore_errors=True)
+        raise
+    return session, ep_name, ep_device_id
 
 
 def _is_out_of_memory(text: str) -> bool:

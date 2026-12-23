@@ -95,6 +95,7 @@ eps:
     options:
       allowed: {MLComputeUnits: [ALL, CPUAndGPU, CPUAndNeuralEngine, CPUOnly]}
       defaults: {}
+      cache_path_option: ModelCacheDirectory
   amdgpu:
     kind: plugin
     gpu: true
@@ -107,7 +108,7 @@ eps:
     status: field-test
     precision_order: [fp16, fp32]
     l3_atol: 1.5e-2
-    options: {allowed: {}, defaults: {}}
+    options: {allowed: {}, defaults: {}, cache_path_option: cache_dir}
   migraphx:
     kind: plugin
     gpu: true
@@ -120,7 +121,7 @@ eps:
     status: field-test
     precision_order: [fp16, fp32]
     l3_atol: 1.5e-2
-    options: {allowed: {}, defaults: {}}
+    options: {allowed: {}, defaults: {}, cache_path_option: cache_dir}
     packs:
       # One ROCm release has a pack (ADR-X08T item 1). AMD tested the pack with ONNX Runtime 1.29 only
       # (`Requires-Dist: onnxruntime~=1.29.0`). On 1.30.0 it is `untested-ort`.

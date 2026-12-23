@@ -394,7 +394,7 @@ def gc(*, force: bool = False, cache: bool = False, now: float | None = None) ->
     or whose environment no longer exists. It deletes each pack that no ref names and that no
     process registered for 30 days (`force` ignores the 30 days), each partial download that is
     older than 7 days, and the content of `.trash/`. `cache` also deletes the EP cache folders of an
-    other driver version.
+    other driver version or OS version.
     """
     if multiprocessing.parent_process() is not None:
         raise RuntimeError("gc() runs only in the main process")
@@ -425,8 +425,9 @@ def gc(*, force: bool = False, cache: bool = False, now: float | None = None) ->
                 part.unlink()
                 partials += 1
         if cache:
-            drivers = {gpu.driver_version for gpu in probe_host().gpus}
+            host = probe_host()
+            current = {str(host.os_build), *(str(gpu.driver_version) for gpu in host.gpus)}
             for folder in store.cache_root().glob("*/*/*"):
-                if folder.is_dir() and folder.name not in drivers:
+                if folder.is_dir() and folder.name not in current:
                     shutil.rmtree(folder, ignore_errors=True)
     return GcResult(tuple(removed_packs), tuple(removed_refs), partials, tuple(deferred))

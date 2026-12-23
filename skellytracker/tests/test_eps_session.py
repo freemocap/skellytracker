@@ -1,6 +1,7 @@
 """`ensure_registered()`, `build_session()` and `verify()`: fakes for the GPU EPs, and real CPU sessions on generated models."""
 
 import dataclasses
+import hashlib
 import logging
 import os
 import pickle
@@ -288,9 +289,30 @@ def test_trt_rtx_gets_the_catalog_cache_path_and_the_report_holds_no_path(gpu_ho
         _, report = eps.build_session(b"model", execution_provider="trt-rtx", ep_options={"enable_cuda_graph": "0"})
     assert "untested-ort" in caplog.text
     options = FakeSession.created[0][0].provider_options
-    assert options == {"enable_cuda_graph": "0", "nv_runtime_cache_path": str(tmp_path / "ep-cache" / "trt-rtx" / "0.5.0" / "610.88")}
+    assert options == {"enable_cuda_graph": "0", "nv_runtime_cache_path": str(tmp_path / "ep-cache/trt-rtx/0.5.0/610.88" / hashlib.sha256(b"model").hexdigest()[:16])}
     assert report.ep_options == (("enable_cuda_graph", "0"),) and str(tmp_path) not in repr(report)
     assert (report.cpu_nodes, report.cpu_op_types, report.used_ep) == (0, (), "trt-rtx")
+
+
+def test_each_ep_that_compiles_keeps_its_copy_for_the_next_start_of_the_same_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(session, "probe_host", lambda: types.SimpleNamespace(os_build="15.5"))
+    catalog, path = eps.load_catalog(), tmp_path / "model.onnx"
+    path.write_bytes(b"model")
+    named = {key: catalog.ep(key)["options"].get("cache_path_option") for key in catalog.keys()}
+    assert {key: name for key, name in named.items() if name} == {
+        "trt-rtx": "nv_runtime_cache_path", "coreml": "ModelCacheDirectory", "amdgpu": "cache_dir", "migraphx": "cache_dir"}
+    folder = session.model_cache(catalog, "coreml", b"model")
+    assert folder == session.model_cache(catalog, "coreml", str(path)) and folder.parent.name == "15.5"
+    assert folder != session.model_cache(catalog, "coreml", b"new weights")
+
+
+def test_a_failed_build_removes_the_compiled_copy_of_that_model_only(gpu_host, monkeypatch):
+    other = session.model_cache(eps.load_catalog(), "trt-rtx", b"other", LARGE)
+    other.mkdir(parents=True)
+    monkeypatch.setattr(FakeSession, "build_error", RuntimeError("a broken copy"))
+    with pytest.raises(SessionCreationError, match="a broken copy"):
+        eps.build_session(b"model", execution_provider="trt-rtx")
+    assert list(other.parent.iterdir()) == [other]
 
 
 def test_an_ep_that_does_not_start_raises_and_no_session_is_built_on_the_cpu(gpu_host, monkeypatch):
