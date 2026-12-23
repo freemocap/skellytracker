@@ -256,16 +256,16 @@ class Executor:
                     warmup_passes=1 if opened else 0,
                     camera_ids=self.camera_ids, nodes=list(items.values()), image_list_sha256=image_list,
                 ))
+            # In the guarded block: a warning receiver that raises must not leave open sessions.
+            for warning in (*resolved.warnings, *self.sessions.partial_placement()):
+                self._warn(warning)
+            stateful = resolved.stateful_nodes(running_mode)
+            if stateful and running_mode == "video":
+                message = f"the pipeline is stateful (nodes: {', '.join(stateful)}): in `video` it runs at batch = camera count ({len(self.camera_ids)})"
+                self._warn(PipelineWarning(BATCH_LIMITED_BY_STATE, message, tuple(stateful), {"batch": len(self.camera_ids)}))
         except BaseException:
             self.close(write_taps=False)
             raise
-
-        for warning in (*resolved.warnings, *self.sessions.partial_placement()):
-            self._warn(warning)
-        stateful = resolved.stateful_nodes(running_mode)
-        if stateful and running_mode == "video":
-            message = f"the pipeline is stateful (nodes: {', '.join(stateful)}): in `video` it runs at batch = camera count ({len(self.camera_ids)})"
-            self._warn(PipelineWarning(BATCH_LIMITED_BY_STATE, message, tuple(stateful), {"batch": len(self.camera_ids)}))
 
     # ---- start ----------------------------------------------------------------------------
 
@@ -537,31 +537,29 @@ class Executor:
     def close(self, write_taps: bool = True) -> None:
         """Write `tap.json` of each record tap, close the timing file, and free the MediaPipe runners and the sessions.
 
-        When a close of a session raises, the other closes still run, and then the first error raises.
+        When one of these steps raises, the other steps still run, and then the first error raises.
         """
         if self.closed:
             return
         self.closed = True
-        for record, manifest in self.records:
-            if write_taps:
-                record.close(manifest)
-            else:
-                record.discard()
+        closes: list[Callable[[], None]] = [
+            functools.partial(record.close, manifest) if write_taps else record.discard for record, manifest in self.records
+        ]
         if self.writer is not None:
-            self.writer.close()
-        for (_, node_id), state in self.states.items():
-            if self.resolved.nodes[node_id].type == "mediapipe_tasks":
-                mediapipe_tasks.close_state(state)
+            closes.append(self.writer.close)
+        closes += [
+            functools.partial(mediapipe_tasks.close_state, state) for (_, node_id), state in self.states.items()
+            if self.resolved.nodes[node_id].type == "mediapipe_tasks"
+        ]
+        closes += [*(runner.close for runner in self.models.values()), self.sessions.close]
         self.states.clear()
         self.port_values = {}
-        # Each close runs also when an earlier one raises; the first error goes to the caller after the last close.
-        closes = [*(runner.close for runner in self.models.values()), self.sessions.close]
         self.models.clear()
         errors = []
         for close in closes:
             try:
                 close()
-            except Exception as exc:  # noqa: BLE001 - each close must run; the first error is raised below
+            except Exception as exc:  # noqa: BLE001 - each step must run; the first error is raised below
                 errors.append(exc)
         if errors:
             raise errors[0]
