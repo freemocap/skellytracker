@@ -192,8 +192,9 @@ def to_canonical(
             points, keypoints_value.score, keypoints_value.point_names,
             {str(column): derivation for column, derivation in plan.derived}, present=keypoints_value.raw_score > 0,
         )
+    # Copies: the run keeps the input value as a `@prev` value, and the caller can write to a result.
     return CanonicalKeypoints(
-        plan.names, xyz[..., :2], score, tuple(plan.groups), keypoints_value.present, keypoints_value.instance_score,
+        plan.names, xyz[..., :2], score, tuple(plan.groups), keypoints_value.present.copy(), keypoints_value.instance_score.copy(),
         None if z is None else xyz[..., 2],
     )
 
@@ -205,5 +206,5 @@ def to_hand_keypoints(
     base = to_canonical(keypoints_value, groups, user_root=user_root)
     return HandKeypoints(
         base.point_names, base.xy, base.score, base.groups, base.present, base.instance_score, base.z,
-        keypoints_value.side, keypoints_value.track_ids,
+        keypoints_value.side.copy(), keypoints_value.track_ids.copy(),
     )

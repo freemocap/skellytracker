@@ -132,7 +132,8 @@ def to_output_boxes(boxes: InstanceBoxes, detector_ran: bool) -> OutputBoxes:
     """Return the delivered form of an upright ``boxes`` value. ``detector_ran`` is the ``node_ran`` of its instance source."""
     cx, cy, w, h = boxes.boxes[:, :4].T
     xyxy = np.stack([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], axis=1)
-    return OutputBoxes(xyxy, boxes.instance_score, boxes.class_index, boxes.present, np.full(len(boxes.present), detector_ran))
+    # Copies: the run keeps `boxes` as a `@prev` value, and the caller can write to a result.
+    return OutputBoxes(xyxy, boxes.instance_score.copy(), boxes.class_index.copy(), boxes.present.copy(), np.full(len(boxes.present), detector_ran))
 
 
 def is_empty(value: Any) -> bool:

@@ -54,7 +54,8 @@ def test_coco_wholebody_has_137_canonical_names_and_no_feet_column():
     assert result.point_names == names
     assert result.xy.shape == (2, 137, 2) and result.z.shape == (2, 137) and result.score.shape == (2, 137)
     assert result.geometry == value.geometry == "3d"
-    assert result.present is value.present and result.instance_score is value.instance_score  # the rows of the input value
+    for given, delivered in ((value.present, result.present), (value.instance_score, result.instance_score)):  # the rows of the input value, as copies
+        assert np.array_equal(given, delivered) and not np.shares_memory(given, delivered)
     # The face group passes through, in the canonical columns.
     assert result.groups == (Group("face", 27, 68, "COCO_WholeBody"),)
     np.testing.assert_array_equal(result.xy[:, 27:95], value.xy[:, 23:91])
