@@ -216,9 +216,10 @@ class Executor:
         self.prev: dict[Any, dict[Port, Any]] = {camera_id: {} for camera_id in self.camera_ids}
         self.last_timestamp: dict[Any, float | None] = dict.fromkeys(self.camera_ids)
         self.gives_timestamp: dict[Any, bool | None] = dict.fromkeys(self.camera_ids)
-        self.records: list[tuple[taps.RecordTap, dict[str, Any]]] = []
+        self.records: list[taps.RecordTap] = []
         self.replays: dict[Port, taps.ReplayTap] = {}
         self.writer: timing_module.TimingWriter | None = None
+        self.header_config: PipelineConfig | None = None  # the config of the last header of the timing file
         self.spans_on: frozenset[str] = frozenset()
         try:
             opened = self._open_sessions()
@@ -228,13 +229,11 @@ class Executor:
                     for camera_id in self.camera_ids:
                         self.states[(camera_id, node_id)] = mediapipe_tasks.make_state(self.params[node_id], running_mode, node_id)
             items = self._node_items(opened)
-            manifest = {
-                tap.name: taps.make_manifest(
-                    config, tap, resolved.port_info(*_port(tap.port)), run_id=self.run_id, node_items=items,
-                    image_list_sha256=image_list, camera_ids=self.camera_ids, running_mode=running_mode,
-                )
-                for tap in tap_list
-            }
+            # `config` stays a parameter: `set_params` changes the config of the run, and a manifest and a header hold its hash.
+            self.make_manifest = functools.partial(
+                taps.make_manifest, run_id=self.run_id, node_items=items,
+                image_list_sha256=image_list, camera_ids=self.camera_ids, running_mode=running_mode,
+            )
             for tap in replay_list:
                 facts = {
                     node_id: (items[node_id]["sidecar_sha256"], items[node_id]["artifact_sha256"], self.plans[node_id].execution_provider)
@@ -242,19 +241,21 @@ class Executor:
                     for node_id in taps.upstream_nodes(config, tap.port.split(".")[0])
                 }
                 self.replays[_port(tap.port)] = taps.ReplayTap(
-                    tap, Path(tap_dir), resolved.port_info(*_port(tap.port)), manifest[tap.name], facts, self.image_ids,
+                    tap, Path(tap_dir), resolved.port_info(*_port(tap.port)),
+                    self.make_manifest(config, tap, resolved.port_info(*_port(tap.port))), facts, self.image_ids,
                 )
             for tap in record_list:
-                self.records.append((taps.RecordTap(tap, Path(tap_dir), resolved.port_info(*_port(tap.port))), manifest[tap.name]))
+                self.records.append(taps.RecordTap(tap, Path(tap_dir), resolved.port_info(*_port(tap.port))))
             if timing == "on" and timing_sink is not None:
                 self.writer = timing_module.TimingWriter(timing_sink)
                 self.spans_on = frozenset(config.instrumentation.timing_spans)
-                self.writer.write_header(timing_module.make_header(
-                    config, run_id=self.run_id, running_mode=running_mode,
+                self.make_header = functools.partial(
+                    timing_module.make_header, run_id=self.run_id, running_mode=running_mode,
                     # `eps.build_session` does one warm-up run for each session (pipeline.timing, Fields)
                     warmup_passes=1 if opened else 0,
                     camera_ids=self.camera_ids, nodes=list(items.values()), image_list_sha256=image_list,
-                ))
+                )
+                self._write_header()
             # In the guarded block: a warning receiver that raises must not leave open sessions.
             for warning in (*resolved.warnings, *self.sessions.partial_placement()):
                 self._warn(warning)
@@ -274,6 +275,10 @@ class Executor:
         logger.warning("%s: %s", warning.code, warning.message)
         if self.on_warning is not None:
             self.on_warning(warning)
+
+    def _write_header(self) -> None:
+        self.header_config = self.config
+        self.writer.write_header(self.make_header(self.config))
 
     def _open_sessions(self) -> dict[str, list[sessions.OpenedSession]]:
         """Build the sessions of each `onnx_model` node that runs: one for each device, at the batch of that device."""
@@ -458,7 +463,7 @@ class Executor:
             result = {name: deliver(info, values[camera_id][port], node_ran[camera_id], self.resolved.user_root, name) for name, port, info in self.outputs}
             result.update(frame_index=frame.frame_index, image_width=context.image_width, image_height=context.image_height, timestamp_ms=timestamps[camera_id], node_ran=node_ran[camera_id])
             results[camera_id] = result
-            for record, _ in self.records:
+            for record in self.records:
                 image_id = (
                     self.image_ids[frame.frame_index] if self.image_ids is not None
                     else frame.frame_index * len(self.camera_ids) + self.camera_ids.index(camera_id)
@@ -475,6 +480,8 @@ class Executor:
         self.calls += 1
         self.port_values = values  # camera id -> port -> the value of the last call: the tests read the internal ports here
         if self.writer is not None:
+            if self.header_config is not self.config:  # `set_params` changed the config: a header applies to the events after it
+                self._write_header()
             for event in events:
                 self.writer.write_event(event)
             if f"{RESERVED_NODE_ID}.run" in self.spans_on:
@@ -518,6 +525,9 @@ class Executor:
                 f"{rule}: after the first call, a run takes set_params only in `live` and with no record tap; "
                 f"this run is in `{self.running_mode}` and has {len(self.records)} record taps"
             )
+        for (tap_node, port), replay in self.replays.items():
+            if node_id in taps.upstream_nodes(self.config, tap_node):  # its data is from the params of the recorded run
+                raise SetParamsRefusedError(f"V-pipeline.taps-3: the replay tap {replay.tap.name!r} gives {tap_node}.{port}, so the params of {node_id} cannot change")
         data = written_form(self.config)
         next(item for item in data["nodes"] if item["id"] == node_id).setdefault("params", {}).update(given)
         try:  # the whole config, as the load checks it: the type, the range and the rules of the params
@@ -532,6 +542,9 @@ class Executor:
 
     # ---- close ----------------------------------------------------------------------------
 
+    def _close_record(self, record: taps.RecordTap) -> None:
+        record.close(self.make_manifest(self.config, record.tap, record.info))
+
     def close(self, write_taps: bool = True) -> None:
         """Write `tap.json` of each record tap, close the timing file, and free the MediaPipe runners and the sessions.
 
@@ -541,7 +554,7 @@ class Executor:
             return
         self.closed = True
         closes: list[Callable[[], None]] = [
-            functools.partial(record.close, manifest) if write_taps else record.discard for record, manifest in self.records
+            functools.partial(self._close_record, record) if write_taps else record.discard for record in self.records
         ]
         if self.writer is not None:
             closes.append(self.writer.close)
