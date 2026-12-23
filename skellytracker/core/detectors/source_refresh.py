@@ -6,7 +6,7 @@ A refresh reads the head commit of the repository and the file list of that comm
 each `.yaml` file that the root of the source does not hold with the same content: the sidecars,
 their fragments and the pipeline files. It checks each file against the id of the list: the git
 blob id, or the SHA-256 of a file in LFS. It deletes a `.yaml` file of the root that the list no
-longer has. It downloads no ONNX file. It writes the commit, the time and the size of each `.onnx`
+longer has, and the folders that are then empty. It downloads no ONNX file. It writes the commit, the time and the size of each `.onnx`
 file of the list (`files`, for the download plan) to `source.json` of the root: a repository source with no such file is "not fetched" (`ModelSource.commit` is None).
 
 An application calls it only after its user accepts the refresh. Nothing else in the package calls
@@ -135,26 +135,33 @@ def refresh_model_source(name: str, user_root: Path | str | None = None, *, get:
         raise ModelSourceError(f"{source.repository} gives no head commit")
     listed, models = _listed(source.repository, commit, get)
 
+    # The names on the disk. A file system that ignores the case also finds a file by an old name (`Model.yaml` for `model.yaml`).
+    present = {file.relative_to(source.root).as_posix(): file for file in source.root.rglob("*.yaml")} if source.root.is_dir() else {}
     new: dict[str, bytes] = {}
     unchanged = 0
     for path, (length, identity) in listed.items():
-        local = source.root / path
-        if local.is_file() and local.stat().st_size <= MAX_FILE_BYTES and _identity(local.read_bytes(), length) == identity:
+        local = present.get(path)
+        if local is not None and local.is_file() and local.stat().st_size <= MAX_FILE_BYTES and _identity(local.read_bytes(), length) == identity:
             unchanged += 1
             continue
         data = get(f"{sources.HUGGING_FACE}{source.repository}/resolve/{commit}/{urllib.parse.quote(path)}")[0]
         if _identity(data, length) != identity:
             raise ModelSourceError(f"the file {path} of {source.repository} does not have the content id {identity} of the list")
         new[path] = data
-    stale = [file for file in source.root.rglob("*.yaml") if file.relative_to(source.root).as_posix() not in listed] if source.root.is_dir() else []
+    stale = sorted(present.keys() - listed.keys())
 
+    for path in stale:  # before the writes: the old name can be the name of a new file in an other case
+        file = present[path]
+        file.unlink()
+        for folder in file.parents:
+            if folder == source.root or any(folder.iterdir()):
+                break
+            folder.rmdir()
     for path, data in new.items():
         _write(source.root / path, data)
-    for file in stale:
-        file.unlink()
     state = {"repository": source.repository, "commit": commit, "fetched_at": datetime.now(UTC).isoformat(timespec="seconds"), "files": models}
     _write(source.root / sources.STATE_FILE, json.dumps(state, indent=2).encode())
-    return SourceRefreshResult(name, commit, tuple(sorted(new)), tuple(sorted(file.relative_to(source.root).as_posix() for file in stale)), unchanged)
+    return SourceRefreshResult(name, commit, tuple(sorted(new)), tuple(stale), unchanged)
 
 
 __all__ = ["SourceRefreshResult", "refresh_model_source"]
