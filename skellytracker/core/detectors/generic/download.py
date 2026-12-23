@@ -4,86 +4,32 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import os
-import sys
-import threading
-import time
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from skellytracker.core.detectors.model_download import ArtifactDownloadError
-from skellytracker.core.eps._download import CancelledError, DownloadError, fetch
+from skellytracker.core.eps._download import DownloadError, fetch, file_lock
 from skellytracker.core.model_spec import artifacts
 from skellytracker.core.model_spec.model import ArtifactSpec
 
 _CHUNK = 1 << 20
 
 
-def _try_file_lock(handle: Any) -> bool:
-    """Take the lock of the open lock file with no wait. Return False when an other process holds it."""
-    try:
-        if sys.platform == "win32":
-            import msvcrt
-
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        return False
-    return True
-
-
-def _release_file_lock(handle: Any) -> None:
-    if sys.platform == "win32":
-        import msvcrt
-
-        handle.seek(0)
-        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-    else:
-        import fcntl
-
-        fcntl.flock(handle, fcntl.LOCK_UN)
-
-
-_THREAD_LOCKS: dict[str, threading.Lock] = {}
-_THREAD_LOCKS_GUARD = threading.Lock()
-
-
 @contextlib.contextmanager
 def download_lock(destination: Path, cancel: Any = None) -> Iterator[None]:
-    """Hold the lock of one download target: between threads, and between processes on `<download root>/.lock`.
+    """Hold the lock of the downloads, `<download root>/.lock`, between threads and between processes.
 
-    It waits until the lock is free, in steps of 0.1 s: a download can hold the lock for a long
-    time. A set `cancel` stops the wait with `CancelledError` of `_download`. The file lock has the
-    form of the lock of the EP store: one file for the root, so the folder of a model holds only its
-    ONNX files.
+    It waits until the lock is free: a download can hold the lock for a long time. A set `cancel`
+    stops the wait with `CancelledError` of `_download`. There is one file for the root, so the
+    folder of a model holds only its ONNX files.
     """
-    def stop_if_cancelled() -> None:
-        if cancel is not None and cancel.is_set():
-            raise CancelledError(destination.name)
-
-    with _THREAD_LOCKS_GUARD:
-        thread_lock = _THREAD_LOCKS.setdefault(os.path.normcase(os.path.abspath(destination)), threading.Lock())
-    while not thread_lock.acquire(timeout=0.1):
-        stop_if_cancelled()
-    try:
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        root = artifacts.download_root()
-        root.mkdir(parents=True, exist_ok=True)
-        with open(root / ".lock", "a+b") as handle:
-            while not _try_file_lock(handle):
-                stop_if_cancelled()
-                time.sleep(0.1)
-            try:
-                yield
-            finally:
-                _release_file_lock(handle)
-    finally:
-        thread_lock.release()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    root = artifacts.download_root()
+    root.mkdir(parents=True, exist_ok=True)
+    with file_lock(root / ".lock", cancel):
+        yield
 
 
 def _extract_onnx(archive: Path, target: Path) -> str:

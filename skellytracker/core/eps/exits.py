@@ -15,10 +15,11 @@ The probe of `verify()` writes no marker: it runs each EP in a child process, an
 
 import atexit
 import os
-import sys
 import threading
 import time
 from pathlib import Path
+
+from filelock import BaseFileLock, FileLock
 
 from skellytracker.core.eps import gate, local_results, store
 from skellytracker.core.eps.catalog import load_catalog
@@ -27,7 +28,7 @@ from skellytracker.core.errors import EpRequestError
 from skellytracker.core.system.host import probe_host
 
 _guard = threading.Lock()
-_handle = None  # the open marker of this process; its lock tells an other process that this process lives
+_lock: BaseFileLock | None = None  # the lock on the marker of this process; it tells an other process that this process lives
 _path: Path | None = None
 _pairs: set[str] = set()
 _exit_requested = False
@@ -37,27 +38,10 @@ def _sessions_dir() -> Path:
     return store.store_root() / "sessions"
 
 
-def _try_lock(handle) -> bool:
-    """Take the lock of a marker with no wait. False when an other process holds it."""
-    try:
-        if sys.platform == "win32":
-            import msvcrt
-
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        return False
-    return True
-
-
 def note_session(target: EpTarget) -> None:
     """Record that this process opens a session on the target. It never raises: a store that cannot be
     written gives no marker."""
-    global _handle, _path  # one marker for the process
+    global _lock, _path  # one marker for the process
     if gate.probe_active() or _exit_requested or target.unit is None:
         return
     pair = target.pair
@@ -65,15 +49,14 @@ def note_session(target: EpTarget) -> None:
         if pair in _pairs:
             return
         try:
-            if _handle is None:
+            if _lock is None:
                 collect()  # the markers of earlier processes, before this process adds its own
                 folder = _sessions_dir()
                 folder.mkdir(parents=True, exist_ok=True)
                 _path = folder / f"{os.getpid()}-{time.time_ns()}.marker"
-                _handle = open(_path, "a+b")  # noqa: SIM115 - it stays open for the life of the process
-                _handle.write(b" ")  # one byte: the Windows lock needs a byte to lock
-                _handle.flush()
-                _try_lock(_handle)
+                lock = FileLock(_path, thread_local=False)  # an other thread can release it at the exit
+                lock.acquire(blocking=False)
+                _lock = lock
                 atexit.register(_clean_exit)
             _pairs.add(pair)
             store.write_json(_path.with_suffix(".json"), {"pairs": sorted(_pairs)})
@@ -83,18 +66,18 @@ def note_session(target: EpTarget) -> None:
 
 def _clean_exit() -> None:
     """Remove the marker of this process, and reset the count of each of its pairs."""
-    global _handle, _path
+    global _lock, _path
     with _guard:
-        if _handle is None:
+        if _lock is None:
             return
         pairs, path = set(_pairs), _path
         try:
-            _handle.close()
+            _lock.release()
             path.unlink(missing_ok=True)
             path.with_suffix(".json").unlink(missing_ok=True)
-        except OSError:
+        except (OSError, RuntimeError):  # RuntimeError: a forked child, and the marker is of its parent
             pass
-        _handle, _path = None, None
+        _lock, _path = None, None
         _pairs.clear()
     try:
         with store.store_lock():
@@ -129,11 +112,10 @@ def collect() -> list[str]:
                 if marker == _path:
                     continue
                 try:
-                    with open(marker, "r+b") as handle:
-                        if not _try_lock(handle):
-                            continue  # its process lives
+                    with FileLock(marker, blocking=False):  # `Timeout` is an `OSError`: its process lives
+                        pass
                     record = store.read_json(marker.with_suffix(".json")) or {}
-                    marker.unlink()
+                    marker.unlink(missing_ok=True)  # on Windows, the release of the lock deletes it
                     marker.with_suffix(".json").unlink(missing_ok=True)
                 except OSError:
                     continue

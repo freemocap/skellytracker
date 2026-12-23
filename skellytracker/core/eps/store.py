@@ -37,16 +37,15 @@ parts changes. A YAML comment, the row of another EP, another pack of the same E
 blocks of the catalog keep it.
 """
 
-import contextlib
 import hashlib
 import json
 import logging
 import os
-import sys
 import time
 from pathlib import Path
 
 import platformdirs
+from filelock import BaseFileLock, FileLock
 
 from skellytracker.core.eps.catalog import EpCatalog
 from skellytracker.core.eps.records import PackState, ReasonCode
@@ -139,35 +138,11 @@ def path_guard(folder: Path, relative_paths) -> str | None:
             f"Set {STORE_VARIABLE} to a shorter folder.")
 
 
-@contextlib.contextmanager
-def store_lock():
-    """The lock between processes on `<root>/.lock`. It waits until the lock is free."""
+def store_lock() -> BaseFileLock:
+    """The lock between threads and processes on `<root>/.lock`, for a `with` block. It waits until the lock is free."""
     root = store_root()
     root.mkdir(parents=True, exist_ok=True)
-    with open(root / ".lock", "a+b") as handle:
-        if sys.platform == "win32":
-            import msvcrt
-
-            while True:  # LK_LOCK stops after 10 s
-                try:
-                    handle.seek(0)
-                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-                    break
-                except OSError:
-                    time.sleep(0.1)
-            try:
-                yield
-            finally:
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(handle, fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(handle, fcntl.LOCK_UN)
+    return FileLock(root / ".lock")
 
 
 def entry_digest(catalog: EpCatalog, pack: dict) -> str:

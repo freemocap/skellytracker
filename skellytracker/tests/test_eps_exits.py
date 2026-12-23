@@ -21,13 +21,13 @@ def ep_store(tmp_path, monkeypatch):
     monkeypatch.setenv(store.STORE_VARIABLE, str(tmp_path / "eps"))
     monkeypatch.setattr(catalog_module, "platform_tag", lambda: "win_amd64")
     monkeypatch.setattr(evidence, "load_evidence", lambda: ())
-    for name, value in {"_handle": None, "_path": None, "_pairs": set(), "_exit_requested": False}.items():
+    for name, value in {"_lock": None, "_path": None, "_pairs": set(), "_exit_requested": False}.items():
         monkeypatch.setattr(exits, name, value)
     monkeypatch.setattr(exits.atexit, "register", lambda function: None)  # the test ends the "process" itself
     fake_pack("cuda")
     yield tmp_path / "eps"
-    if exits._handle is not None:
-        exits._handle.close()
+    if exits._lock is not None:
+        exits._lock.release()
 
 
 def cuda_target() -> EpTarget:
@@ -76,7 +76,7 @@ def test_a_live_process_the_exit_notice_and_the_probe_give_no_unclean_exit():
     pair = target.pair
     with gate.probe_run():
         exits.note_session(target)
-    assert exits._handle is None and not exits._sessions_dir().exists()  # the probe writes no marker
+    assert exits._lock is None and not exits._sessions_dir().exists()  # the probe writes no marker
     exits.note_session(target)
     exits.note_session(target)
     (marker,) = exits._sessions_dir().glob("*.marker")
@@ -90,7 +90,7 @@ def test_a_live_process_the_exit_notice_and_the_probe_give_no_unclean_exit():
     assert other.stdout.split() == ["[]", "1"]  # an other process sees the lock: the marker stays, and nothing counts
     assert store.read_json(local_results._counts_path()) is None
     exits.note_exit_requested()
-    assert not list(exits._sessions_dir().glob("*")) and exits._handle is None
+    assert not list(exits._sessions_dir().glob("*")) and exits._lock is None
     exits.note_session(target)  # after the notice, the process writes no marker
     assert not list(exits._sessions_dir().glob("*"))
 
