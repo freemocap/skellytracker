@@ -29,7 +29,7 @@ nodes:
     inputs: {image: frame.image, run_if: trigger.redetect}
     params:
       key: yolox-person@openmmlab-exporter
-      sidecar_sha256: 1cec19833205d98d11c1740de5287e5c10803e1992c2d4a7acfc7261fdd6f734
+      sidecar_sha256: 7b9fe9acc74869d24c8b57b4e7bc05b2691fe2d0b6db0718a6380fe350bcbd0e
       size: m
       object_decode:
         nms: {post_nms_top_k: 1}
@@ -70,7 +70,7 @@ nodes:
     inputs: {image: frame.image, boxes: crop.boxes}
     params:
       key: rtmw-wholebody133@openmmlab-exporter
-      sidecar_sha256: bb25f169279871b3cd93473e3300eb4f2e7952edc77acf46b89dfa6daea4cb6c
+      sidecar_sha256: ada209b345ed5014cc00de4f0484a00b18485974461bc721ce7ab378125b975b
       size: l-256
 outputs:
   wholebody: wholebody.keypoints

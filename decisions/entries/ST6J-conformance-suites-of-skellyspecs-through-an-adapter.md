@@ -16,8 +16,8 @@
    that does not pass has a row there with its reason.
 5. **No import.** No file imports Python code of `skellyspecs`. The suites run in a new process.
 6. **The sidecar version.** The loader takes `2.0.0-alpha.1`, the version of `formats.toml`
-   (skellyspecs ADR-YA05), and also `2.0.0`, which the package sidecars have. The pipelines pin the
-   hashes of these sidecars, so their version changes only when the exporter writes them again.
+   (skellyspecs ADR-YA05), which the package sidecars have. It also takes `2.0.0`, until its release, for
+   the sidecars that an exporter wrote before that rule, for example on Hugging Face.
 
 ## Reason
 

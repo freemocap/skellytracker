@@ -2,8 +2,8 @@
 
 A host loads only the versions that it implements. There is no legacy reading of an older version.
 skellyspecs gives the versions (`formats.toml`; skellyspecs ADR-YA05). `"2.0.0-alpha.1"` is the current
-one. `"2.0.0"` stays for the package sidecars, which the exporters wrote before that rule: each is a
-byte copy, and the pipeline files pin its hash. A final release removes the pre-release value.
+one, and the package sidecars have it. `"2.0.0"` stays for the sidecars that an exporter wrote before that
+rule, for example in the model sources on Hugging Face. A final release removes the pre-release value.
 """
 from __future__ import annotations
 

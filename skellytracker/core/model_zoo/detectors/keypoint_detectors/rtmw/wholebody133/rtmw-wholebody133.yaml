@@ -1,8 +1,8 @@
 ---
-schema_version: "2.0.0"
+schema_version: "2.0.0-alpha.1"
 source:
   name: openmmlab-exporter
-  version: 1.1.0
+  version: 1.1.1-alpha.1
 model_id: rtmw-wholebody133
 display_name: RTMW WholeBody
 role:
