@@ -470,7 +470,7 @@ def test_doctor_checks_each_index_also_an_index_of_dependency_wheels_only(monkey
             raise OSError("offline")
         return types.SimpleNamespace(open=open_page)
 
-    monkeypatch.setattr(cli.urllib.request, "build_opener", opener)
+    monkeypatch.setattr(cli._download, "https_opener", opener)
     assert cli.main(["doctor"]) == 1
     assert pages[-3:] == ["https://stable.repo.amd.com/rocm/onnxruntime/whl-next/onnxruntime-ep-migraphx/",
                           "https://stable.repo.amd.com/rocm/migraphx/whl-next/migraphx-libs/",
