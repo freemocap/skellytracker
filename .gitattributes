@@ -4,3 +4,5 @@
 # Sidecars and pipeline files are hashed byte for byte, so they have LF line ends on every system.
 *.yaml text eol=lf
 *.yml text eol=lf
+# A test compares this file byte for byte with the file of skellyspecs.
+pipeline.schema.json text eol=lf
