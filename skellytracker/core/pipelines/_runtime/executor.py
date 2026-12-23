@@ -48,7 +48,7 @@ from skellytracker.core.pipelines._runtime.node import NODE_KINDS, RUNNING_MODES
 from skellytracker.core.pipelines._runtime.resolve import (
     ResolvedNode,
     ResolvedPipeline,
-    resolve,
+    resolve_changed_params,
 )
 from skellytracker.core.pipelines.canonical import to_canonical, to_hand_keypoints
 from skellytracker.core.pipelines.config import PipelineConfig, written_form
@@ -547,7 +547,7 @@ class Executor:
         data = written_form(self.config)
         next(item for item in data["nodes"] if item["id"] == node_id).setdefault("params", {}).update(given)
         try:  # the whole config, as the load checks it: the type, the range and the rules of the params
-            changed = resolve(PipelineConfig.model_validate(data), self.resolved.user_root)
+            changed = resolve_changed_params(PipelineConfig.model_validate(data), self.resolved)
         except ValueError as exc:
             raise SetParamsRefusedError(f"{rule}: {node_id}: {exc}") from exc
         if changed.nodes[node_id].outputs_info != self.resolved.nodes[node_id].outputs_info:

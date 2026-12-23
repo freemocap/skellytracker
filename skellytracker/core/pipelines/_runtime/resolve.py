@@ -122,6 +122,8 @@ class ResolvedPipeline:
     warnings: tuple[PipelineWarning, ...]
     needs_execution_provider: bool
     has_onnx_model: bool
+    registry: dict[str, LandmarkSchema] | None
+    """The landmark schemas that the load checks read, or None when no node needed them."""
 
     def stateful_nodes(self, running_mode: str) -> tuple[str, ...]:
         """Return the nodes that make the pipeline stateful, in `order`. It is empty for a pipeline that is not stateful.
@@ -156,7 +158,7 @@ def _merge(base: Any, changes: Any) -> Any:
 
 
 class _Resolver:
-    def __init__(self, config: PipelineConfig, user_root: Path) -> None:
+    def __init__(self, config: PipelineConfig, user_root: Path, known: ResolvedPipeline | None = None) -> None:
         self.config, self.user_root = config, user_root
         self.by_id: dict[str, Any] = {node.id: node for node in config.nodes}
         self.inputs: dict[str, tuple[ResolvedInput, ...]] = {}
@@ -170,9 +172,10 @@ class _Resolver:
         for node in config.nodes:
             self._visit(node.id)
         self.warnings: list[PipelineWarning] = []
-        self.models: dict[str, ResolvedModel] = {}
+        # `known` gives the models and the schemas of a run: the checks then read no file.
+        self.models: dict[str, ResolvedModel] = {} if known is None else {node.id: node.model for node in known.nodes.values() if node.model is not None}
         self._sidecars: list[Any] | None = None
-        self._registry: dict[str, LandmarkSchema] | None = None
+        self._registry: dict[str, LandmarkSchema] | None = None if known is None else known.registry
 
     def _visit(self, node_id: str) -> None:
         """Add `node_id` to `order` after each node that it takes a same-frame input from. `check_structure` refused a cycle."""
@@ -346,7 +349,7 @@ class _Resolver:
     def run(self) -> ResolvedPipeline:
         config = self.config
         for node in config.nodes:
-            if node.type == "onnx_model":
+            if node.type == "onnx_model" and node.id not in self.models:
                 self.models[node.id] = self.model(node)
         tasks = tuple(node.id for node in config.nodes if node.type == "mediapipe_tasks")
         if tasks and (extra := mediapipe_tasks.missing_extra()) is not None:
@@ -377,7 +380,7 @@ class _Resolver:
         return ResolvedPipeline(
             config=config, user_root=self.user_root, nodes=nodes, order=tuple(self.order), output_schema=schema,
             warnings=tuple(self.warnings), needs_execution_provider=any(node.params.execution_provider is None for node in models),
-            has_onnx_model=bool(models),
+            has_onnx_model=bool(models), registry=self._registry,
         )
 
     # ---- the rules of the whole graph ----------------------------------------------------
@@ -468,6 +471,16 @@ def _unresolved(node_ids: list[str]) -> str:
     )
 
 
+def resolve_changed_params(config: PipelineConfig, known: ResolvedPipeline) -> ResolvedPipeline:
+    """Do the load checks of the config of a run again, after a change of params that a run can set. It reads no file.
+
+    No param of an `onnx_model` node can change during a run, so the models of the run stay. A sidecar
+    that a user adds or changes during the run has no effect on it. The result has no load warnings of
+    the models.
+    """
+    return _Resolver(PipelineConfig.model_validate(written_form(config)), known.user_root, known).run()
+
+
 def resolve(config: PipelineConfig, user_root: Path | str | None = None) -> ResolvedPipeline:
     """Do each load check of `config`. The result holds its own copy of the config.
 
@@ -504,5 +517,6 @@ __all__ = [
     "ResolvedNode",
     "ResolvedPipeline",
     "resolve",
+    "resolve_changed_params",
     "sidecar_hashes",
 ]

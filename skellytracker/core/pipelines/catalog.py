@@ -98,7 +98,8 @@ def _version_order(entry: PipelineEntry) -> tuple[int, Version]:
         return 0, Version("0")
 
 
-def _read(path: Path, is_package_root: bool, user_root: Path) -> PipelineEntry | None:
+def _read(path: Path, is_package_root: bool) -> PipelineEntry | None:
+    """Return the entry of a file from a plain parse, before its load checks (`_check`), or None for a file with no `pipeline_id`."""
     try:
         top = yaml.load(path.read_bytes(), Loader=SAFE_LOADER)  # noqa: S506 (a safe loader)
     except (OSError, yaml.YAMLError) as exc:
@@ -108,25 +109,28 @@ def _read(path: Path, is_package_root: bool, user_root: Path) -> PipelineEntry |
         return None
     source: dict[Any, Any] = top["source"] if isinstance(top.get("source"), dict) else {}
     source_name, version = _text(source.get("name"), "unknown"), _text(source.get("version"), "unknown")
-    reason, resolved = None, None
+    reason = None
     if source_name == RESERVED_SOURCE and not is_package_root:
         reason = f"the source name `{RESERVED_SOURCE}` is reserved for the package root; this file is in {path.parent}"
-    else:
-        try:
-            resolved = resolve(load_pipeline_file(path), user_root)
-        except (ValueError, OSError) as exc:  # a `pydantic.ValidationError` is a `ValueError`
-            reason = " ".join(str(exc).split())
-    entry = PipelineEntry(f"{top['pipeline_id']}@{source_name}", version, path, _text(top.get("description"), ""), reason is None, reason, name=_text(top.get("name"), ""))
-    if reason is None and _version_order(entry)[0] == 0:
-        return replace(entry, available=False, unavailable_reason=f"source.version {version!r} is not a PEP 440 version")
-    if resolved is not None:
-        # A pipeline with a file or an extra that is absent is unavailable, but it loads (ADR-V7GZ item 7).
-        missing = [warning.message for warning in resolved.warnings if warning.code == MISSING_DEPENDENCY]
-        entry = replace(
-            entry, warnings=resolved.warnings, needs_execution_provider=resolved.needs_execution_provider,
-            available=not missing, unavailable_reason="; ".join(missing) or None,
-        )
-    return entry
+    return PipelineEntry(f"{top['pipeline_id']}@{source_name}", version, path, _text(top.get("description"), ""), reason is None, reason, name=_text(top.get("name"), ""))
+
+
+def _check(entry: PipelineEntry, user_root: Path) -> PipelineEntry:
+    """Do the load checks of the file of an entry of `_read`, and return the entry with their result."""
+    if not entry.available:
+        return entry
+    try:
+        resolved = resolve(load_pipeline_file(entry.path), user_root)
+    except (ValueError, OSError) as exc:  # a `pydantic.ValidationError` is a `ValueError`
+        return replace(entry, available=False, unavailable_reason=" ".join(str(exc).split()))
+    if _version_order(entry)[0] == 0:
+        return replace(entry, available=False, unavailable_reason=f"source.version {entry.version!r} is not a PEP 440 version")
+    # A pipeline with a file or an extra that is absent is unavailable, but it loads (ADR-V7GZ item 7).
+    missing = [warning.message for warning in resolved.warnings if warning.code == MISSING_DEPENDENCY]
+    return replace(
+        entry, warnings=resolved.warnings, needs_execution_provider=resolved.needs_execution_provider,
+        available=not missing, unavailable_reason="; ".join(missing) or None,
+    )
 
 
 def list_pipelines(user_root: Path | str | None = None) -> list[PipelineEntry]:
@@ -135,6 +139,12 @@ def list_pipelines(user_root: Path | str | None = None) -> list[PipelineEntry]:
     `user_root` is the user root, as for `list_detectors`. An older version of a key is in the list,
     with `superseded=True`.
     """
+    user = resolve_user_root(user_root)
+    return [_check(entry, user) for entry in _scan(user_root)]
+
+
+def _scan(user_root: Path | str | None) -> list[PipelineEntry]:
+    """Return the entries of `list_pipelines` before the load checks of the files."""
     package_root, user = lexical_path(PACKAGE_PIPELINE_ROOT), resolve_user_root(user_root)
     places = {package_root: (sources.BUILTIN_SOURCE, "builtin"), user / PIPELINES_FOLDER: (sources.USER_SOURCE, "user")}
     for source in sources.list_model_sources(user_root):
@@ -142,7 +152,7 @@ def list_pipelines(user_root: Path | str | None = None) -> list[PipelineEntry]:
     by_key: dict[str, list[PipelineEntry]] = {}
     for root, (source_name, channel) in places.items():
         for path in sorted(root.glob(PATTERN)) if root.is_dir() else ():
-            if (entry := _read(path, is_package_root=root == package_root, user_root=user)) is not None:
+            if (entry := _read(path, is_package_root=root == package_root)) is not None:
                 by_key.setdefault(entry.key, []).append(replace(entry, source=source_name, channel=channel))
     result: list[PipelineEntry] = []
     for key in sorted(by_key):
@@ -162,7 +172,7 @@ def get_pipeline(key: str, user_root: Path | str | None = None) -> PipelineEntry
     back: a load gives the warning, and a start fails (pipeline.running, Behaviour item 8). A load
     by path does not use this function, so it always works.
     """
-    entries = list_pipelines(user_root)
+    entries = _scan(user_root)
     try:
         found: PipelineEntry = _select(key, entries)
     except DetectorNotFoundError as exc:
@@ -171,6 +181,7 @@ def get_pipeline(key: str, user_root: Path | str | None = None) -> PipelineEntry
     if len(same) > 1:
         paths = " and ".join(str(entry.path) for entry in same)
         raise PipelineUnavailableError(f"two pipeline files have the key {found.key} and the version {found.version}: {paths}")
+    found = _check(found, resolve_user_root(user_root))
     if not found.available and not any(warning.code == MISSING_DEPENDENCY for warning in found.warnings):
         raise PipelineUnavailableError(f"{found.key} is unavailable: {found.unavailable_reason}")
     return found
