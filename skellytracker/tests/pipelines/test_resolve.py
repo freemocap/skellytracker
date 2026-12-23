@@ -486,6 +486,12 @@ def test_needs_execution_provider_is_true_when_an_onnx_model_node_has_no_executi
     assert not no_model.needs_execution_provider and not no_model.has_onnx_model
 
 
+def test_the_check_gives_the_precisions_that_each_model_has(tmp_path: Path) -> None:
+    check = check_pipeline(load_pipeline("yolox-rtmw-wholebody@skellytracker"), user_root=tmp_path)
+    assert sorted(check.precisions) == ["fp16", "fp32"]
+    assert check_pipeline(config_of(mediapipe_pipeline()), user_root=tmp_path).precisions == ()
+
+
 # ---------------------------------------------------------------------------------------------
 # The warning `missing_dependency`, the load, the catalog and the export
 # ---------------------------------------------------------------------------------------------

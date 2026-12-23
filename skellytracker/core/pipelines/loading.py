@@ -153,6 +153,8 @@ class PipelineCheck:
     needs_execution_provider: bool
     """True when a run must give an execution provider (`V-pipeline.running-8`)."""
     output_schema: dict[str, dict[str, Any]]
+    precisions: tuple[str, ...] = ()
+    """The precisions that each `onnx_model` node can run. Empty for a pipeline with no such node."""
 
 
 def check_pipeline(config: PipelineConfig, *, user_root: Path | str | None = None) -> PipelineCheck:
@@ -162,7 +164,9 @@ def check_pipeline(config: PipelineConfig, *, user_root: Path | str | None = Non
     its load, and to read the warnings, for example `missing_dependency`.
     """
     resolved = resolve(config, user_root)
-    return PipelineCheck(resolved.warnings, resolved.needs_execution_provider, resolved.output_schema)
+    offered = [node.model.precisions for node in resolved.nodes.values() if node.type == "onnx_model"]
+    precisions = tuple(item for item in offered[0] if all(item in others for others in offered)) if offered else ()
+    return PipelineCheck(resolved.warnings, resolved.needs_execution_provider, resolved.output_schema, precisions)
 
 
 def describe_port(config: PipelineConfig, port: str, *, user_root: Path | str | None = None) -> PortInfo:
