@@ -634,3 +634,33 @@
  claim = {The documented export workflow includes ONNX and TensorRT formats},
  note = {Reviewed supported format table; this experiment measures PyTorch inference and does not claim exported-runtime performance}
 }
+
+@misc{gnmRepository,
+  title = {{GNM}: Generative aNthropometric Model and Ecosystem},
+  author = {{Google}},
+  url = {https://github.com/google/gnm/tree/69a73d4e70c0daacdb2af9e71cc8e52260868781},
+  urldate = {2026-12-22},
+  review = {source-code},
+  claim = {GNM Head v4 is a 17,821-vertex head model with 253 identity and 383 expression coefficients and four world-aligned axis-angle joints (neck, head, left eye, right eye), posed by linear blend skinning with optional pose correctives; it ships an iBUG-ordered 68-point landmark file in a three-vertex weight format and no MediaPipe face mesh correspondence.},
+  note = {Read gnm_xnp.py, gnm_common.py, gnm_landmarks.py and pyproject.toml at the pinned commit and executed the NumPy/JAX forward pass locally against downloaded v4.0 weights. Code is Apache-2.0; the GLR model card states the weights are Apache-2.0.}
+}
+
+@misc{gnmHeadReport,
+  title = {{GNM} Head: A Generative aNthropometric Model of the human head},
+  author = {{Google}},
+  url = {https://arxiv.org/abs/2607.23687},
+  urldate = {2026-12-22},
+  review = {metadata},
+  claim = {Technical report describing the GNM Head parametric model.},
+  note = {Only the title and arXiv identifier, as listed in the GNM repository README, were reviewed; the author list and report contents were not.}
+}
+
+@misc{mediapipeCanonicalFaceModel,
+  title = {MediaPipe canonical face model},
+  author = {{Google AI Edge}},
+  url = {https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/face_geometry/data/canonical_face_model.obj},
+  urldate = {2026-12-22},
+  review = {source-code},
+  claim = {The canonical face mesh has 468 vertices in centimeters, indexed like the MediaPipe face mesh landmarks.},
+  note = {Downloaded and vendored under tools/gnm_correspondence; the repository is Apache-2.0. Iris landmarks 468-477 are not part of this mesh.}
+}

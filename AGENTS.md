@@ -17,6 +17,7 @@ SkellyTracker owns standalone 2D detection, detector recipes, crop rules, keypoi
 - **Data primitives (`core/data_primitives/`):** `Keypoints` (`.xyz (N, 3)`, `.names`, `.visibility`), `BoundingBox`, `Observation` (stable downstream contract via `observation.stages["name"].keypoints`), `TrackerState` (all cross-frame temporal state lives here, never on `Tracker`), `DataStore`.
 - **Detectors:** MediaPipe (pose/hands/face), RTMPose (ONNX body/face/hand/wholebody), YOLOX (person bbox), Aruco, Charuco, Precomputed. Schemas/connections load via `core/detectors/keypoint_detectors/_schema_loader.py`.
 - **Execution providers (`core/sessions/`):** ONNX Runtime supports `cuda` (auto-preloads pip `nvidia-*` DLLs on Windows), `trt`, `directml`, and `cpu` (with CoreML EP on Apple Silicon). The `onnx-*` extras in `pyproject.toml` are mutually exclusive—install only one, and verify actual runtime provider loading rather than assuming GPU availability from installed extras.
+- **Parametric fitting (`core/parametric/`):** `ParametricFitter`s (registry-built from `ParametricFitterConfig`; `GnmHeadFitter` behind the optional `gnm` extra) fit models such as GNM Head to keypoint sequences plus calibrated cameras and optional upstream-triangulated 3D points—never images, and separate from `Tracker`. *Model correspondences* (`ModelCorrespondence`, keypoint → 3-vertex surface weights for one model version) are distinct from anatomical mappings. Read [PARAMETRIC_FITTING.md](PARAMETRIC_FITTING.md) before changing fitting stages, losses, or correspondences; regenerate correspondences with `tools/gnm_correspondence/`.
 - **Composition:** Read [TRACKER_COMPOSITION.md](TRACKER_COMPOSITION.md) before changing combined RTMW/MediaPipe presets, crop rules, output schemas, or mapping selection.
 
 ## Key invariants
@@ -29,6 +30,7 @@ SkellyTracker owns standalone 2D detection, detector recipes, crop rules, keypoi
 ```bash
 pytest skellytracker/tests                # full suite
 pytest -m 'not video'                     # skip slow video tests
+pytest -m gnm                             # parametric GNM fitting (needs the gnm extra, Python 3.12)
 ruff check skellytracker/
 python -m skellytracker --list            # webcam demos
 ```

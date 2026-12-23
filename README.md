@@ -64,7 +64,11 @@ pip install "skellytracker[mediapipe]"
 uv add "skellytracker[mediapipe]"
 ```
 
-Available granular extras: `mediapipe`, `onnx`, `onnx-cpu`, `onnx-cuda`, `onnx-trt`, `onnx-directml`.
+Available granular extras: `mediapipe`, `onnx`, `onnx-cpu`, `onnx-cuda`, `onnx-trt`, `onnx-directml`, `gnm`.
+
+The `gnm` extra (Python 3.12+) enables fitting Google's GNM Head parametric model to
+face keypoints; it installs `google-gnm` from GitHub and pulls in TensorFlow and JAX.
+See [PARAMETRIC_FITTING.md](PARAMETRIC_FITTING.md).
 
 > **Note:** `onnx-*` backend extras are mutually exclusive — install exactly one.
 
@@ -196,6 +200,7 @@ uv run python -m skellytracker.core.detectors.keypoint_detectors.charuco.run_dem
 - **`DetectionStage`** — one stage in the pipeline, configured via `DetectionStageConfig`. Each stage has an optional object detector (to crop person bounding boxes) and one or more keypoint detectors.
 - **`Observation`** — per-frame result. `observation.stages["name"].keypoints` returns a `Keypoints` object with `.xyz` `(N, 3)`, `.names`, and `.visibility` arrays.
 - **`TrackerState`** — temporal state (bounding box history, smoothing buffers) passed into and returned from each `process_image` call.
+- **`ParametricFitter`** — fits a parametric model (e.g. GNM Head) to a sequence of keypoints from calibrated cameras, optionally seeded by triangulated 3D points. Built with `build_parametric_fitter(GnmHeadFitterConfig())`; `fit_shape` solves a person's shape once, `fit_sequence` fits every frame. See `skellytracker/examples/fit_gnm_head.py`.
 
 ## Extending the API
 
