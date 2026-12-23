@@ -14,14 +14,15 @@ import numpy as np
 from numpy.typing import NDArray
 
 from skellytracker.core.pipelines._runtime.context import FrameContext
-from skellytracker.core.pipelines.params import FitnessCheck, RedetectTriggerParams
+from skellytracker.core.pipelines.params import (
+    BboxAreaCollapseCheck,
+    FitnessCheck,
+    RedetectTriggerParams,
+)
 from skellytracker.core.pipelines.values import PortInfo
 
 # The node has no required input, so it runs on each frame (Behaviour step 1).
 READS_EMPTY: frozenset[str] = frozenset()
-# The default of each field of each check (Fields).
-DEFAULTS = {"threshold": {"min_keypoint_score": 0.3, "keypoints_within_bbox_ratio": 0.5},
-            "min_area_ratio": 0.25, "expand_ratio": 1.10, "min_score": 0.0}
 
 
 def output_info(
@@ -30,21 +31,10 @@ def output_info(
     """Check V-node.redetect_trigger-2, and return the facts of the output ``redetect``.
 
     Implements: node.redetect_trigger
-
-    The params model checks V-node.redetect_trigger-1.
     """
     if any(check.check == "box_missing" for check in params.fitness_checks) and "previous_boxes" not in inputs:
         raise ValueError(f"V-node.redetect_trigger-2: {node_id}: the check box_missing needs the input previous_boxes")
     return {"redetect": PortInfo("flag")}, []
-
-
-def _field(check: FitnessCheck, name: str) -> Any:
-    """Return a field of a check, or its default when the item does not write it."""
-    value = getattr(check, name)
-    if value is not None:
-        return value
-    default = DEFAULTS[name]
-    return default[check.check] if isinstance(default, dict) else default
 
 
 def _inside(xy: NDArray[np.float64], roi: list[float]) -> NDArray[np.bool_]:
@@ -55,18 +45,17 @@ def _inside(xy: NDArray[np.float64], roi: list[float]) -> NDArray[np.bool_]:
     return (np.abs(c * dx + s * dy) <= w / 2.0) & (np.abs(-s * dx + c * dy) <= h / 2.0)
 
 
-def _area_collapsed(xy: NDArray[np.float64], score: NDArray[np.float64], roi: list[float], check: FitnessCheck) -> bool:
+def _area_collapsed(xy: NDArray[np.float64], score: NDArray[np.float64], roi: list[float], check: BboxAreaCollapseCheck) -> bool:
     """The check ``bbox_area_collapse`` for the valid points of one row with a box."""
-    min_score = _field(check, "min_score")
-    points = xy if min_score <= 0 else xy[score >= min_score]
+    points = xy if check.min_score <= 0 else xy[score >= check.min_score]
     if not len(points):
         return True
     width, height = (float(size) for size in points.max(axis=0) - points.min(axis=0))
     if width <= 0 or height <= 0:
         return True
-    grow = _field(check, "expand_ratio")
+    grow = check.expand_ratio
     expected = roi[2] * roi[3]
-    return expected > 0 and width * grow * height * grow < _field(check, "min_area_ratio") * expected
+    return expected > 0 and width * grow * height * grow < check.min_area_ratio * expected
 
 
 def _fails(
@@ -84,11 +73,11 @@ def _fails(
         return kind == "bbox_area_collapse" and connected and roi is not None
     xy, score = row
     if kind == "min_keypoint_score":
-        return len(xy) > 0 and sum(score.tolist()) / len(xy) < _field(check, "threshold")
+        return len(xy) > 0 and sum(score.tolist()) / len(xy) < check.threshold
     if roi is None:
         return False
     if kind == "keypoints_within_bbox_ratio":
-        return len(xy) > 0 and int(np.count_nonzero(_inside(xy, roi))) / len(xy) < _field(check, "threshold")
+        return len(xy) > 0 and int(np.count_nonzero(_inside(xy, roi))) / len(xy) < check.threshold
     return _area_collapsed(xy, score, roi, check)
 
 

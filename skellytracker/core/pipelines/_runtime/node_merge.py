@@ -74,10 +74,13 @@ def output_info(
 
     Implements: node.merge
 
-    It checks V-node.merge-6, -7, -8 and the names of -9. It gives the load warnings
+    It checks V-node.merge-6, -7, -8, -10 and the names of -9. It gives the load warnings
     ``merge_part_without_landmark_schema`` and ``merge_unfilled_points``.
     """
     body = inputs["body"]
+    body_groups = {group.name: group for group in body.groups}
+    if "body" not in body_groups:
+        raise ValueError(f"V-node.merge-10: {node_id}: the input body has no group body; its groups are {list(body_groups)}")
     parts = {name: inputs[name] for name in MERGE_PARTS if name in inputs}
     for name, part in parts.items():
         if len(part.groups) != 1:
@@ -96,7 +99,6 @@ def output_info(
         elif tuple((regions or {}).get(schema, ())) != (REGION[name],):
             raise ValueError(f"V-node.merge-8: {node_id}: the landmark schema {schema} of the part {name} is not a {REGION[name]} schema")
     assert layout_info is not None  # noqa: S101 (resolve gives the layout)
-    body_groups = {group.name: group for group in body.groups}
     names: list[str] = []
     groups: list[Group] = []
     for wanted in layout_info.groups:

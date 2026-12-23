@@ -47,6 +47,8 @@ class SmoothKeypointsState:
     """``(I, P, 2, 4)``: the Kalman covariance of each axis, as ``cov00, cov01, cov10, cov11``."""
     t_detected: NDArray[np.float64]
     """``(I, P)``: the time of the last detection of each point. NaN when empty."""
+    xy_detected: NDArray[np.float64]
+    """``(I, P, 2)``: the input position of the last detection of each point, before the filter. NaN when empty."""
     t_valid: NDArray[np.float64]
     """``(I,)``: the time of the last frame on which the input row had a valid point."""
     last_score: NDArray[np.float64]
@@ -141,7 +143,7 @@ def run(
         state = SmoothKeypointsState(
             last_t=math.nan, has_state=np.zeros(rows, dtype=bool), est=np.full((rows, points, 2), np.nan),
             d=np.zeros((rows, points, 2)), v=np.zeros((rows, points, 2)), cov=_initial_cov(params, (rows, points, 2)),
-            t_detected=np.full((rows, points), np.nan), t_valid=np.full(rows, np.nan),
+            t_detected=np.full((rows, points), np.nan), xy_detected=np.full((rows, points, 2), np.nan), t_valid=np.full(rows, np.nan),
             last_score=np.zeros(rows), last_track=np.full(rows, -1, dtype=np.int64),
             last_side=np.full(rows, -1, dtype=np.int64),
         )
@@ -154,10 +156,12 @@ def run(
         has_est = ~np.isnan(state.est[..., 0])
         detected = valid
         if params.max_velocity is not None:
-            distance = np.sqrt((z[..., 0] - state.est[..., 0]) ** 2 + (z[..., 1] - state.est[..., 1]) ** 2)
+            # Not from the estimate: it is behind a point that moves (skellyspecs ADR-C8W9).
+            distance = np.sqrt(((z - state.xy_detected) ** 2).sum(axis=2))
             near = distance <= params.max_velocity * (t - state.t_detected) / 1000.0
-            detected = np.where(valid & has_est & ~np.isnan(state.t_detected), near, valid)
+            detected = np.where(valid & has_est, near, valid)
         t_detected = np.where(detected, t, state.t_detected)
+        xy_detected = np.where(detected[..., None], z, state.xy_detected)
         hold = ~detected & has_est & (params.max_gap_ms is not None) & (t - t_detected <= (params.max_gap_ms or 0.0))
         step = _one_euro if params.filter.method == "one_euro" else _kalman
         est, d, v, cov = step(params, state, z, dt, detected[..., None], hold[..., None])
@@ -170,6 +174,7 @@ def run(
     v = np.where(first, 0.0, v)
     cov = np.where(first[..., None], _initial_cov(params, est.shape), cov)
     t_detected = np.where(new[:, None], np.where(valid, t, np.nan), t_detected)
+    xy_detected = np.where(first, est, xy_detected)
     # Step 9: the reset.
     row_valid = valid.any(axis=1)
     t_valid = np.where(new | row_valid, t, state.t_valid)
@@ -180,16 +185,18 @@ def run(
     last_score = np.where(keypoints.present, keypoints.instance_score, state.last_score)
     last_track = np.where(keypoints.present, keypoints.track_ids, state.last_track)
     last_side = np.where(keypoints.present, keypoints.side, state.last_side)
-    present = ~np.isnan(xy).any(axis=2).all(axis=1)
+    shown = ~np.isnan(xy).any(axis=2)
+    present = shown.any(axis=1)
+    # Step 11: a missing point has the score 0, and only a detected point has a z.
     out = InstanceKeypoints(
-        keypoints.point_names, np.where(present[:, None, None], xy, np.nan), np.where(present[:, None], keypoints.score, 0.0),
-        np.where(present[:, None], keypoints.raw_score, 0.0), np.where(present, last_score, 0.0),
+        keypoints.point_names, np.where(present[:, None, None], xy, np.nan), np.where(shown, keypoints.score, 0.0),
+        np.where(shown, keypoints.raw_score, 0.0), np.where(present, last_score, 0.0),
         present, np.where(present, last_track, -1),
-        None if keypoints.z is None else np.where(present[:, None], keypoints.z, np.nan),  # z passes through
+        None if keypoints.z is None else np.where(t_detected == t, keypoints.z, np.nan),
         np.where(present, last_side, -1),
     )
     new_state = SmoothKeypointsState(
-        last_t=float(t), has_state=~reset, est=est, d=d, v=v, cov=cov, t_detected=t_detected, t_valid=t_valid,
+        last_t=float(t), has_state=~reset, est=est, d=d, v=v, cov=cov, t_detected=t_detected, xy_detected=xy_detected, t_valid=t_valid,
         last_score=last_score, last_track=last_track, last_side=last_side,
     )
     return {"keypoints": out}, new_state

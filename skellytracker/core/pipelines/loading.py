@@ -171,10 +171,11 @@ def check_pipeline(config: PipelineConfig, *, user_root: Path | str | None = Non
 def export_pipeline(config: PipelineConfig, resolved: bool = False, *, user_root: Path | str | None = None) -> dict[str, Any]:
     """Return the plain mapping of `config`, with only JSON types.
 
-    With `resolved=False`, the mapping holds only the keys and the params that the config gives, so
-    it loads again (ADR-97X9 item 10). A value that the caller changed after the load is a value
-    that the config gives. With `resolved=True`, the mapping holds each key and each param of each
-    node, with its default when the config does not give it.
+    With `resolved=False`, the mapping holds only the keys and the params that the config gives. A
+    value that the caller changed after the load is a value that the config gives. With
+    `resolved=True`, the mapping holds each key and each param of each node, with its default when
+    the config does not give it. A param that does not apply is absent. The two forms load again
+    (skellyspecs ADR-1YZ5).
 
     In the two forms, each `onnx_model` node gets the `sidecar_sha256` of the sidecar file that its
     `key` resolves, when the config does not give it (ADR-7NY2 item 10). `user_root` is the user

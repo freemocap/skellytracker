@@ -19,6 +19,10 @@ from skellytracker.core.detectors.processing.post.keypoint_schema import (
 from skellytracker.core.detectors.processing.post.keypoint_score_map import map_scores
 from skellytracker.core.detectors.processing.post.unprojection import resize_inverse
 from skellytracker.core.detectors.processing.pre.preprocess import ResizeGeometry
+from skellytracker.core.detectors.processing.pre.resize_affine_crop import (
+    crop_size,
+    roi_values,
+)
 
 
 @dataclass(frozen=True)
@@ -78,6 +82,15 @@ class GenericKeypointDetector(GenericDetector):
     def overlay_groups(self) -> tuple[OverlayGroup, ...]:
         """The edge groups for drawing, from `keypoint.overlay` and `keypoint.skeletons`."""
         return overlay_groups(self.sidecar.keypoint)
+
+    def has_crop(self, roi: Sequence[Any]) -> bool:
+        """Return False for an ROI that `pre.resize.affine_crop` refuses: `detect` raises for it."""
+        policy = self.sidecar.input.resize.crop_policy
+        try:
+            crop_size(roi_values(roi), self.sidecar.size(self.size).target_size, policy.expand_ratio, policy.maintain_aspect_ratio)
+        except ValueError:
+            return False
+        return True
 
     def detect(
         self, images: Sequence[np.ndarray], rois: Sequence[Sequence[Any]] | None = None,

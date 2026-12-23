@@ -543,7 +543,7 @@ class Executor:
             )
         for (tap_node, port), replay in self.replays.items():
             if node_id in taps.upstream_nodes(self.config, tap_node):  # its data is from the params of the recorded run
-                raise SetParamsRefusedError(f"V-pipeline.taps-3: the replay tap {replay.tap.name!r} gives {tap_node}.{port}, so the params of {node_id} cannot change")
+                raise SetParamsRefusedError(f"{rule}: the replay tap {replay.tap.name!r} gives {tap_node}.{port}, so the params of {node_id} cannot change")
         data = written_form(self.config)
         next(item for item in data["nodes"] if item["id"] == node_id).setdefault("params", {}).update(given)
         try:  # the whole config, as the load checks it: the type, the range and the rules of the params

@@ -14,9 +14,16 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Any, ClassVar, Literal
+from collections.abc import Callable
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    model_serializer,
+    model_validator,
+)
 
 # The port types (pipeline.graph, Fields). A `flag` is one boolean for one camera on one frame.
 PORT_TYPES = ("image", "boxes", "keypoints", "flag")
@@ -54,9 +61,9 @@ def param(default: Any = ..., *, description: str, set_during_run: bool, source:
 
 
 class Strict(BaseModel):
-    """A model that refuses unknown keys."""
+    """A model that refuses unknown keys, NaN and infinity."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class OnnxModelParams(Strict):
@@ -159,6 +166,14 @@ class MediapipeTasksParams(Strict):
         if self.variant != "body" and "size" in self.model_fields_set:
             raise ValueError(f"V-node.mediapipe_tasks-2: the variant {self.variant} does not take size")
         return self
+
+    @model_serializer(mode="wrap")
+    def _no_size_of_another_variant(self, handler: Callable[[Any], dict[str, Any]]) -> dict[str, Any]:
+        """Leave out `size` when the variant does not take it, so that a dump loads again (pipeline.file, Behaviour item 8)."""
+        data = handler(self)
+        if self.variant != "body":
+            data.pop("size", None)
+        return data
 
 
 # A derived point: passthrough (a name), mean (a list of names) or weighted (name to weight).
@@ -503,30 +518,30 @@ class SmoothBoxesParams(Strict):
     )
 
 
-class FitnessCheck(Strict):
-    check: Literal["min_keypoint_score", "keypoints_within_bbox_ratio", "bbox_area_collapse", "box_missing"] = Field(
-        description="The check. A check that fails asks for a new detection."
-    )
-    threshold: float | None = Field(
-        None, description="min_keypoint_score (0.3) or keypoints_within_bbox_ratio (0.5).", ge=0.0
-    )
-    min_area_ratio: float | None = Field(None, description="bbox_area_collapse (0.25).", ge=0.0)
-    expand_ratio: float | None = Field(None, description="bbox_area_collapse (1.10).", gt=0.0)
-    min_score: float | None = Field(None, description="bbox_area_collapse (0.0).", ge=0.0)
+class MinKeypointScoreCheck(Strict):
+    check: Literal["min_keypoint_score"] = Field(description="Fails when the mean score of the valid points is too low.")
+    threshold: float = Field(0.3, description="The lowest mean score that passes.", ge=0.0)
 
-    FIELDS: ClassVar[dict[str, frozenset[str]]] = {
-        "min_keypoint_score": frozenset({"threshold"}),
-        "keypoints_within_bbox_ratio": frozenset({"threshold"}),
-        "bbox_area_collapse": frozenset({"min_area_ratio", "expand_ratio", "min_score"}),
-        "box_missing": frozenset(),
-    }
 
-    @model_validator(mode="after")
-    def _own_fields(self) -> FitnessCheck:
-        foreign = sorted((self.model_fields_set - {"check"}) - self.FIELDS[self.check])
-        if foreign:
-            raise ValueError(f"V-node.redetect_trigger-1: the check {self.check} does not take {', '.join(foreign)}")
-        return self
+class KeypointsWithinBboxRatioCheck(Strict):
+    check: Literal["keypoints_within_bbox_ratio"] = Field(description="Fails when too few of the valid points are inside the box.")
+    threshold: float = Field(0.5, description="The lowest part of the valid points inside the box that passes.", ge=0.0)
+
+
+class BboxAreaCollapseCheck(Strict):
+    check: Literal["bbox_area_collapse"] = Field(description="Fails when the box around the points is much smaller than the box.")
+    min_area_ratio: float = Field(0.25, description="The lowest ratio of the two areas that passes.", ge=0.0)
+    expand_ratio: float = Field(1.10, description="Multiplies the width and the height of the box around the points.", gt=0.0)
+    min_score: float = Field(0.0, description="Only a point with this score or more counts. 0: each valid point counts.", ge=0.0)
+
+
+class BoxMissingCheck(Strict):
+    check: Literal["box_missing"] = Field(description="Fails when the row of `previous_boxes` is missing.")
+
+
+FitnessCheck = Annotated[
+    MinKeypointScoreCheck | KeypointsWithinBboxRatioCheck | BboxAreaCollapseCheck | BoxMissingCheck, Field(discriminator="check")
+]
 
 
 class RedetectTriggerParams(Strict):

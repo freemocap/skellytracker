@@ -49,6 +49,9 @@ class RecordedDetector:
     def __init__(self, data: Any, frame: dict[str, int]) -> None:
         self.data, self.frame = data, frame
 
+    def has_crop(self, roi: Any) -> bool:
+        return True
+
     def detect(self, images: Any, boxes: Any = None, timer: Any = None) -> Any:
         k = self.frame["k"]
         if boxes is None:  # the object detector: one result for each image

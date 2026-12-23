@@ -429,7 +429,7 @@ def xy_keypoints(rows: list[Any], present: list[bool], info: Any, scores: list[A
     """A `keypoints` value from rows of [x, y] points. A row can be None or shorter than `P`."""
     from skellytracker.core.pipelines.values import InstanceKeypoints
 
-    out = InstanceKeypoints.empty(info.point_names, info.max_instances)
+    out = InstanceKeypoints.empty(info.point_names, info.max_instances, info.geometry)
     for i, row in enumerate(rows):
         if row is None or not present[i]:
             continue
@@ -437,7 +437,6 @@ def xy_keypoints(rows: list[Any], present: list[bool], info: Any, scores: list[A
         out.score[i, : len(row)] = out.raw_score[i, : len(row)] = [1.0] * len(row) if scores is None else scores[i]
         out.present[i] = True
         out.instance_score[i] = row_values["instance_score"][i] if "instance_score" in row_values else 0.0
-        out.track_ids[i] = row_values["track_ids"][i] if "track_ids" in row_values else -1
     return out
 
 
@@ -678,27 +677,29 @@ def smooth_keypoints_runner(function: Any, case: dict[str, Any]) -> dict[str, An
     inp = case["input"]
     params = SmoothKeypointsParams(**case["params"])
     frames, mode, with_rows = inp["frames"], inp["running_mode"], "present" in inp
+    row_keys = [key for key in ("instance_score", "track_ids", "side") if key in inp]
+    point_keys = [key for key in ("score", "raw_score", "z") if key in inp]
     shaped = next(frame for frame in frames if frame is not None)
-    info = keypoints_info([f"g/p{column}" for column in range(len(shaped[0]))], len(shaped))
+    info = keypoints_info([f"g/p{column}" for column in range(len(shaped[0]))], len(shaped), geometry="3d" if "z" in inp else "2d")
     stamps = inp.get("timestamps_ms") or [index * 1000.0 / inp.get("fps", 30.0) for index in range(len(frames))]
     sibling(function, "output_info")("node", params, {"keypoints": info})
     state = None
-    out: dict[str, list[Any]] = {"keypoints": [], "instance_score": [], "track_ids": []}
+    out: dict[str, list[Any]] = {key: [] for key in ("keypoints", *row_keys, *point_keys)}
     for index, frame in enumerate(frames):
         if frame is None:
             value = info.empty()
         else:
             # A row of a case with no `present` is present when it has a valid point.
             valid = [any(not (math.isnan(x) or math.isnan(y)) for x, y in row) for row in frame]
-            row_values = {key: inp[key][index] for key in ("instance_score", "track_ids")} if with_rows else {}
-            value = xy_keypoints(frame, inp["present"][index] if with_rows else valid, info, **row_values)
+            value = xy_keypoints(frame, inp["present"][index] if with_rows else valid, info)
+            for key in (*row_keys, *point_keys):
+                getattr(value, key)[:] = inp[key][index]
         result, state = function(params, {"keypoints": value}, state, node_frame(index, stamps[index], mode))
         ran = not (frame is None and state is None)  # before its first input, the node does not run
         result = result["keypoints"]
-        out["keypoints"].append(result.xy.tolist() if ran else None)
-        out["instance_score"].append(result.instance_score.tolist() if ran else None)
-        out["track_ids"].append(result.track_ids.tolist() if ran else None)
-    return out if with_rows else {"keypoints": out["keypoints"]}
+        for key, items in out.items():
+            items.append(getattr(result, "xy" if key == "keypoints" else key).tolist() if ran else None)
+    return out
 
 
 def associate_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:

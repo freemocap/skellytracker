@@ -51,14 +51,16 @@ class OnnxModelRunner:
         """Run the model on the images of one call, in one inference call. Return the outputs of each image.
 
         `device` is the index of the session. `images` holds host frames. `boxes` holds the `boxes`
-        value of each image of a top-down model: the model runs once for each present row. `timer`
-        gets the spans `preprocess`, `inference` and `postprocess`.
+        value of each image of a top-down model: the model runs once for each present row with a valid
+        crop. A row with no valid crop stays a padding row (skellyspecs ADR-2P5T). `timer` gets the
+        spans `preprocess`, `inference` and `postprocess`.
         """
         detector = self.detectors[device]
         if self.kind == "object":
             return [self._object_rows(found) for found in detector.detect(images, timer=timer)]
-        pairs = [(index, int(row)) for index, value in enumerate(boxes or ()) for row in np.flatnonzero(value.present)]
-        found = detector.detect([images[index] for index, _ in pairs], [boxes[index].boxes[row].tolist() for index, row in pairs], timer=timer)
+        rois = {(index, int(row)): value.boxes[row].tolist() for index, value in enumerate(boxes or ()) for row in np.flatnonzero(value.present)}
+        pairs = [pair for pair, roi in rois.items() if detector.has_crop(roi)]
+        found = detector.detect([images[index] for index, _ in pairs], [rois[pair] for pair in pairs], timer=timer)
         values = [self.outputs_info["keypoints"].empty() for _ in images]
         for position, (index, row) in enumerate(pairs):
             value = values[index]

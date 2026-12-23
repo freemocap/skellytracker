@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from types import UnionType
-from typing import Any
+from typing import Annotated, Any, get_args, get_origin
 
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
@@ -91,6 +91,10 @@ class NodeTypeInfo:
 
 def _type_text(annotation: Any, module: str) -> str:
     """Return the Python text of a type, without the prefixes `typing.` and `<module>.`."""
+    if get_origin(annotation) is Annotated:
+        return _type_text(get_args(annotation)[0], module)
+    if get_origin(annotation) is list:
+        return f"list[{_type_text(get_args(annotation)[0], module)}]"
     if isinstance(annotation, type) and not getattr(annotation, "__args__", None):
         return annotation.__name__
     return str(annotation).replace("typing.", "").replace(f"{module}.", "")

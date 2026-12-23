@@ -192,18 +192,16 @@ def test_the_resolved_export_holds_each_param_with_its_default() -> None:
     resolved = export_pipeline(load_pipeline(BASE), resolved=True)
     assert resolved["description"] == "" and resolved["instrumentation"] == {"timing_spans": [], "taps": []}
     holistic, smooth = resolved["nodes"]
-    assert holistic["params"]["size"] == "heavy" and holistic["params"]["max_instances"] == 1
+    assert "size" not in holistic["params"] and holistic["params"]["max_instances"] == 1  # only the variant `body` takes `size`
     assert smooth["params"]["filter"] == {"method": "one_euro", "min_cutoff": 1.0, "beta": 0.0, "d_cutoff": 1.0} and smooth["params"]["max_gap_ms"] is None
     for node, model in zip(resolved["nodes"], load_pipeline(BASE).nodes, strict=True):
-        assert set(node["params"]) == set(type(model.params).model_fields)
+        assert set(node["params"]) == set(type(model.params).model_fields) - ({"size"} if node is holistic else set())
 
 
-def test_the_export_as_written_of_a_default_size_validates_again() -> None:
-    """ADR-97X9 item 10: `size` has a default, and V-node.mediapipe_tasks-2 refuses a written `size` for holistic."""
-    config = load_pipeline(BASE)
-    assert "size" not in export_pipeline(config)["nodes"][0]["params"]
-    with pytest.raises(ValidationError, match="V-node.mediapipe_tasks-2"):
-        load_pipeline(export_pipeline(config, resolved=True))
+def test_the_resolved_export_of_a_default_size_loads_again() -> None:
+    """skellyspecs ADR-1YZ5: `size` has a default, and V-node.mediapipe_tasks-2 refuses a written `size` for holistic."""
+    resolved = export_pipeline(load_pipeline(BASE), resolved=True)
+    assert export_pipeline(load_pipeline(resolved), resolved=True) == resolved
 
 
 def test_the_export_as_written_holds_a_param_that_the_caller_changes() -> None:

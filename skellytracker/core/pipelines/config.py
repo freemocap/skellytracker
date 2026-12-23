@@ -83,8 +83,7 @@ class PipelineConfig(Strict):
 def written_form(config: PipelineConfig) -> dict[str, Any]:
     """Return the plain mapping of `config` with only the keys that it gives.
 
-    The mapping loads again. A dump with each default does not (ADR-97X9 item 10). A value that the
-    caller changed after the load is a value that the config gives.
+    A value that the caller changed after the load is a value that the config gives.
     """
     # pydantic does not mark a change inside a default value, for example in the default `params`
     # of a node. The second dump holds each value that is not the default.
