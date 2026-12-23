@@ -9,7 +9,8 @@ are in a field test too: a pack on Linux, and a package of the Windows ML catalo
 ([ADR-XSE7](decisions/entries/XSE7-amd-eps-in-the-field-test.md)).
 
 The pipelines (`skellytracker.core.pipelines`) can use each EP of the table. The older `Tracker` takes `cpu`,
-`cuda`, `coreml` and `directml`. Its `cuda` uses the `cuda` pack.
+`cuda`, `coreml` and `directml`. Its `cuda` uses the `cuda` pack. When it selects the EP itself and takes `cpu` on a
+system with an NVIDIA GPU, it logs one warning with the reason and the command that helps.
 
 ## EP keys
 
@@ -82,7 +83,9 @@ application of the user share one store.
 - On Windows, a file path of a pack must have fewer than 240 characters. If `install` refuses the
   store path, set `SKELLYTRACKER_EP_STORE` to a shorter folder.
 - `skellytracker-eps gc` deletes the packs that no environment needs.
-- `skellytracker-eps remove <pack_id>` deletes one pack.
+- `skellytracker-eps remove <pack_id>` deletes one pack. On Windows, first close each application that
+  uses the pack: the command fails while a file of the pack is open.
+- `skellytracker-eps install` replaces a pack that has a missing or changed file.
 
 ## An EP that fails on this system
 
