@@ -26,7 +26,7 @@ from skellytracker.core.detectors.catalog import (
     resolve_user_root,
     scan_sidecar_roots,
 )
-from skellytracker.core.model_spec import artifacts, sections
+from skellytracker.core.model_spec import artifacts
 from skellytracker.tests.model_spec.sidecars import (
     BASES,
     MISSING,
@@ -53,7 +53,7 @@ def private_hash_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def all_sections(monkeypatch: pytest.MonkeyPatch) -> None:
     """The state after the processing stages: the package runs each section."""
-    monkeypatch.setattr(sections, "IMPLEMENTED_SECTIONS", frozenset(section.id for section in sections.SECTIONS))
+    monkeypatch.setattr(catalog, "unimplemented_sections", lambda model: ())
 
 
 @pytest.fixture
@@ -153,7 +153,7 @@ def test_a_sidecar_with_its_files_is_available(root: Path, all_sections: None) -
     assert (entry.key, entry.version, entry.available, entry.unavailable_reason) == (KEY, "0.1.0", True, None)
     assert (entry.sidecar_path, entry.sidecar_root) == (path, root)
     assert entry.sidecar_sha256 == hashlib.sha256(path.read_bytes()).hexdigest()
-    assert entry.role == ("object_detector",) and "post.object.selection.nms" in entry.sections
+    assert entry.role == ("object_detector",)
     artifact = entry.artifact("n", "fp32")
     assert artifact.available and artifact.path == path.parent / "demo-n_b3_fp32.onnx"
     with pytest.raises(ValueError, match="no artifact xl/fp32"):

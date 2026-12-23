@@ -50,12 +50,8 @@ from skellytracker.core.model_spec.resolution import (
     lexical_path,
     read_file,
     read_yaml,
-    resolve_sidecar_composition,
 )
-from skellytracker.core.model_spec.sections import (
-    applicable_sections,
-    unimplemented_sections,
-)
+from skellytracker.core.model_spec.sections import unimplemented_sections
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +98,7 @@ class DetectorEntry:
     An `onnx` entry is available when its sidecar loads, the package runs each spec section that it
     uses, and one or more of its artifacts are available (`ArtifactEntry`). `key`,
     `version` and `sidecar_sha256` are the three values that a run records in its output metadata.
-    `role` and `sections` select the generic detector of the entry.
+    `role` selects the generic detector of the entry.
     """
 
     key: str
@@ -113,7 +109,6 @@ class DetectorEntry:
     version: str | None = None
     superseded: bool = False
     role: tuple[str, ...] = ()
-    sections: tuple[str, ...] = ()
     sidecar_path: Path | None = None
     sidecar_root: Path | None = None
     sidecar_sha256: str | None = None
@@ -257,7 +252,6 @@ class _Sidecar:
     display_name: str
     sha256: str
     model: SidecarModel | None = None
-    sections: tuple[str, ...] = ()
     reason: str | None = None
     superseded: bool = False
     source: str = sources.BUILTIN_SOURCE
@@ -287,9 +281,7 @@ def _read_sidecar(path: Path, top: dict[Any, Any], data: bytes, root: Path, sche
     except SidecarError as exc:
         found.reason = str(exc)
         return found
-    resolved = resolve_sidecar_composition(path, root)
-    found.sections = applicable_sections(resolved)
-    if missing := unimplemented_sections(resolved):
+    if missing := unimplemented_sections(found.model):
         found.reason = f"the sidecar uses spec sections that this release does not implement: {', '.join(missing)}"
     elif extra := _missing_extra("onnx"):
         found.reason = extra
@@ -429,7 +421,6 @@ def _entry(found: _Sidecar, cache: HashCache) -> DetectorEntry:
         version=found.version,
         superseded=found.superseded,
         role=() if found.model is None else tuple(found.model.role),
-        sections=found.sections,
         sidecar_path=found.path,
         sidecar_root=found.root,
         sidecar_sha256=found.sha256,
