@@ -69,6 +69,40 @@ def case_geometry(resize: dict[str, Any], inp: dict[str, Any]) -> Any:
     )
 
 
+def batch_tensor(
+    input_spec: Any, pixels: np.ndarray, precision: str = "fp32", target_size: list[int] | None = None, roi: Any = None
+) -> np.ndarray:
+    """The tensor of one image from `BatchPreprocessor`, the preprocess of the pipelines, in HWC layout."""
+    from skellytracker.core.detectors.processing.pre.preprocess import (
+        BatchPreprocessor,
+        resize_geometry,
+    )
+    from skellytracker.core.model_spec.model import (
+        SidecarModel,
+        SizeInputSpec,
+        SizeResizeSpec,
+        SizeSpec,
+    )
+
+    # `model_construct` checks nothing: a case gives only the input block of a sidecar.
+    size = SizeSpec.model_construct(input=SizeInputSpec(shape=[1, 3, -1, -1], resize=SizeResizeSpec(target_size=target_size)))
+    preprocessor = BatchPreprocessor(SidecarModel.model_construct(input=input_spec, sizes={"case": size}), "case", precision)
+    if pixels.dtype == np.uint8:
+        batch, _ = preprocessor.preprocess([pixels], None if roi is None else [roi])
+    else:  # the pixels that a float32 resize leaves: no 8-bit frame gives them, so they go to the step after the resize
+        height, width = pixels.shape[:2]
+        batch = preprocessor._batch(1, (3, height, width))
+        preprocessor._write(0, pixels, resize_geometry(input_spec.resize, None, width, height))
+    return batch[0].transpose(1, 2, 0)
+
+
+def border_input(method: str, **fields: Any) -> Any:
+    """The input block of a `border` case, with the pixels of the resized image as the tensor."""
+    from skellytracker.core.model_spec.model import InputSpec, ResizeSpec
+
+    return InputSpec(name="input", dtype={"fp32": "uint8"}, color_format="bgr", normalization="none", resize=ResizeSpec(method=method, **fields))
+
+
 def letterbox_geometry_runner(function: Any, case: dict[str, Any]) -> dict[str, Any] | None:
     if "function" in case:
         return None
@@ -96,7 +130,9 @@ def new_fit_runner(function: Any, case: dict[str, Any]) -> dict[str, Any] | None
         return None
     target = case["params"]["target_size"]
     if case.get("function") == "border":
-        canvas, _ = function(flat_image(case), target, border_values(case["params"]["pad_value"]), cv2.INTER_LINEAR)
+        pad = case["params"]["pad_value"]
+        canvas, _ = function(flat_image(case), target, border_values(pad), cv2.INTER_LINEAR)
+        np.testing.assert_array_equal(batch_tensor(border_input("fit", pad_value=pad), flat_image(case), target_size=target), canvas)
         return {"border": canvas[0, 0].tolist()}
     return function(flat_image(case), target, (0.0, 0.0, 0.0), cv2.INTER_LINEAR)[1]
 
@@ -164,6 +200,10 @@ def affine_crop_runner(function: Any, case: dict[str, Any]) -> dict[str, Any] | 
         border_values(params.get("pad_value", 0)),
         cv2.INTER_LINEAR,
     )
+    policy = {key: params[key] for key in ("expand_ratio", "maintain_aspect_ratio", "pad_value") if key in params}
+    np.testing.assert_array_equal(
+        batch_tensor(border_input("affine_crop", crop_policy=policy), flat_image(case, 0), target_size=params["target_size"], roi=roi), crop
+    )
     return {"border": crop[0, 0].tolist()}
 
 
@@ -188,6 +228,7 @@ def normalize_runner(function: Any, case: dict[str, Any]) -> dict[str, Any] | No
     )
     mode = spec.normalization_for(precision)
     values = function(pixels.astype(compute), mode, spec.color_format, dtype)
+    np.testing.assert_array_equal(batch_tensor(spec, pixels.astype(compute)[None], precision)[0], values)
     return {
         "resolved_mode": mode if isinstance(mode, str) else "custom",
         "channel_order": spec.color_format,
@@ -312,6 +353,15 @@ def node_frame(index: int = 0, timestamp_ms: float | int | None = 0.0, running_m
 
     stamp = None if running_mode == "image" or timestamp_ms is None else float(timestamp_ms)
     return FrameContext(index, stamp, 640, 480, running_mode)
+
+
+def executor_stops(function: Any, inputs: dict[str, Any]) -> bool:
+    """True when the executor does not call the node, for example for an empty required input. Its output is then empty."""
+    from skellytracker.core.pipelines._runtime.executor import Executor
+    from skellytracker.core.pipelines._runtime.resolve import ResolvedNode
+
+    node_type = function.__module__.rpartition(".node_")[2]
+    return Executor._stops(ResolvedNode("node", node_type, None, (), {}, {}, None, None), inputs)
 
 
 def keypoints_info(names: list[str], rows: int, source: str | None = "person", geometry: str | None = "2d") -> Any:
@@ -440,8 +490,8 @@ def assign_keypoints_runner(function: Any, case: dict[str, Any]) -> dict[str, An
         values[name] = keypoints_value(inp[name], infos[name])
     params, canonical = AssignKeypointsParams(**case["params"]), inp.get("canonical")
     outputs, _ = sibling(function, "output_info")("node", params, infos, canonical)
-    if not values["target"].present.any():
-        return {"keypoints": None}  # an empty required input: the executor does not call the node
+    if executor_stops(function, values):
+        return {"keypoints": None}
     plan = sibling(function, "prepare")("node", params, infos, outputs, canonical)
     result = function(params, values, None, node_frame(), plan)[0]["keypoints"]
     return {"keypoints": keypoints_mapping(result, outputs["keypoints"])}
@@ -475,8 +525,8 @@ def merge_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
     regions = {name: tuple(value) for name, value in inp.get("regions", {}).items()}
     params, canonical = MergeParams(**case["params"]), inp.get("canonical")
     outputs, _ = sibling(function, "output_info")("node", params, infos, canonical, layout, regions)
-    if not values["body"].present.any():
-        return {"keypoints": None}  # an empty required input: the executor does not call the node
+    if executor_stops(function, values):
+        return {"keypoints": None}
     plan = sibling(function, "prepare")("node", params, infos, outputs, canonical)
     result = function(params, values, None, node_frame(), plan)[0]["keypoints"]
     return {"keypoints": keypoints_mapping(result, outputs["keypoints"])}
@@ -528,8 +578,6 @@ def gate_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
                 kind, max_instances=rows if kind in instance else None, instance_source="person" if kind in instance else None
             )
     outputs, _ = sibling(function, "output_info")("node", params, infos)
-    if value is None:
-        return {"value": None}  # an empty required input: the executor does not call the node
     rows = infos["condition"].max_instances or 0
     if inp["condition_type"] == "keypoints":
         given = condition or [None] * rows
@@ -544,8 +592,11 @@ def gate_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
                 sent.boxes[i], sent.instance_score[i], sent.present[i] = 0.0, row["instance_score"], True
     else:
         sent = condition  # a flag
+    values = {"value": boxes_value(value, infos["value"].max_instances), "condition": sent}
+    if executor_stops(function, values):
+        return {"value": None}
     plan = sibling(function, "prepare")("node", params, infos, outputs)
-    result = function(params, {"value": boxes_value(value, len(value)), "condition": sent}, None, node_frame(), plan)[0]["value"]
+    result = function(params, values, None, node_frame(), plan)[0]["value"]
     if inp["condition_type"] in instance or result.present.any():
         return {"value": boxes_rows(result)}
     return {"value": None}
@@ -562,15 +613,15 @@ def boxes_from_points_runner(function: Any, case: dict[str, Any]) -> dict[str, A
     floors = [name for name in ("previous_boxes", "reference_boxes") if name in inp]
     infos.update({name: boxes_info(rows) for name in floors})
     outputs, _ = sibling(function, "output_info")("node", params, infos)
-    if keypoints is None:
-        return {"boxes": None}  # an empty required input: the executor does not call the node
     values = {
-        "keypoints": xy_keypoints(
+        "keypoints": infos["keypoints"].empty() if keypoints is None else xy_keypoints(
             keypoints["xy"], keypoints["present"], infos["keypoints"], keypoints["score"],
             **({"instance_score": keypoints["instance_score"]} if "instance_score" in keypoints else {}),
         ),
         **{name: boxes_value(inp[name], rows) for name in floors},
     }
+    if executor_stops(function, values):
+        return {"boxes": None}
     result = function(params, values, None, node_frame(), sibling(function, "prepare")("node", params, infos, outputs))[0]["boxes"]
     out = {"boxes": boxes_rows(result)}
     if "instance_score" in keypoints:
@@ -595,8 +646,8 @@ def hold_boxes_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
         infos["previous_keypoints"] = keypoints_info([f"g/p{column}" for column in range(points)], rows)
         values["previous_keypoints"] = xy_keypoints(keypoints["xy"], keypoints["present"], infos["previous_keypoints"])
     sibling(function, "output_info")("node", params, infos)
-    if current is None:
-        return {"boxes": None}  # an empty required input: the executor does not call the node
+    if executor_stops(function, values):
+        return {"boxes": None}
     result = function(params, values, None, node_frame())[0]["boxes"]
     out = {"boxes": boxes_rows(result)}
     if "current_instance_score" in inp:
