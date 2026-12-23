@@ -503,7 +503,8 @@ def flag_when_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
                 value.boxes[i], value.instance_score[i], value.present[i] = [10, 10, 4, 4, 0], row["instance_score"], True
     outputs, _ = sibling(function, "output_info")("node", params, {"value": info})
     assert outputs == {"flag": PortInfo("flag")}
-    return {"flag": function(params, {"value": value}, None, node_frame(), None)[0]["flag"]}
+    plan = sibling(function, "prepare")("node", params, {"value": info}, outputs)
+    return {"flag": function(params, {"value": value}, None, node_frame(), plan)[0]["flag"]}
 
 
 def gate_runner(function: Any, case: dict[str, Any]) -> dict[str, Any]:
@@ -560,7 +561,7 @@ def boxes_from_points_runner(function: Any, case: dict[str, Any]) -> dict[str, A
     infos = {"keypoints": keypoints_info(inp["point_names"], rows)}
     floors = [name for name in ("previous_boxes", "reference_boxes") if name in inp]
     infos.update({name: boxes_info(rows) for name in floors})
-    sibling(function, "output_info")("node", params, infos)
+    outputs, _ = sibling(function, "output_info")("node", params, infos)
     if keypoints is None:
         return {"boxes": None}  # an empty required input: the executor does not call the node
     values = {
@@ -570,7 +571,7 @@ def boxes_from_points_runner(function: Any, case: dict[str, Any]) -> dict[str, A
         ),
         **{name: boxes_value(inp[name], rows) for name in floors},
     }
-    result = function(params, values, None, node_frame())[0]["boxes"]
+    result = function(params, values, None, node_frame(), sibling(function, "prepare")("node", params, infos, outputs))[0]["boxes"]
     out = {"boxes": boxes_rows(result)}
     if "instance_score" in keypoints:
         out["instance_score"] = result.instance_score.tolist()

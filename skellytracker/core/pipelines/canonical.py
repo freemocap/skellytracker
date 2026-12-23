@@ -20,7 +20,11 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from skellytracker.core.detectors.processing.post.keypoint_schema import derived_points
+from skellytracker.core.detectors.processing.post.keypoint_schema import (
+    DerivedPoint,
+    apply_derived_points,
+    prepare_derived_points,
+)
 from skellytracker.core.model_spec.landmark_schemas import (
     load_landmark_schema_registry,
     source_names,
@@ -66,8 +70,10 @@ class HandKeypoints(CanonicalKeypoints):
 @dataclass(frozen=True)
 class _Plan:
     names: tuple[str, ...]
-    copies: tuple[tuple[int, int], ...]  # (canonical column, input column) of each point that keeps its values
-    derived: tuple[tuple[int, Any], ...]  # (canonical column, derivation with input point names) of each mean or weighted point
+    copy_to: NDArray[np.intp]  # the canonical column of each point that keeps its values
+    copy_from: NDArray[np.intp]  # the input column of the same points
+    derived_to: NDArray[np.intp]  # the canonical column of each mean or weighted point
+    derived: tuple[DerivedPoint, ...]
     groups: tuple[Group, ...]
 
 
@@ -124,7 +130,11 @@ def _plan(groups: tuple[Group, ...], point_names: tuple[str, ...], user_root: Pa
             else:
                 derived.append((len(names), [point_names[column[point]] for point in source]))
             names.append(f"{group.name}/{canonical}")
-    return _Plan(tuple(names), tuple(copies), tuple(derived), tuple(passthrough))
+    return _Plan(
+        tuple(names), np.array([target for target, _ in copies], dtype=np.intp), np.array([source for _, source in copies], dtype=np.intp),
+        np.array([target for target, _ in derived], dtype=np.intp),
+        prepare_derived_points(point_names, {str(target): derivation for target, derivation in derived}), tuple(passthrough),
+    )
 
 
 def canonical_names(
@@ -154,7 +164,7 @@ def canonical_edges(
     """
     plan = _plan(_groups(groups), tuple(point_names), user_root)
     renamed: dict[str, str] = {}
-    for target, source in plan.copies:
+    for target, source in zip(plan.copy_to.tolist(), plan.copy_from.tolist(), strict=True):
         renamed.setdefault(point_names[source], plan.names[target])
     kept: dict[frozenset[str], tuple[str, str]] = {}
     for start, end in edges:
@@ -182,15 +192,11 @@ def to_canonical(
     rows = points.shape[0]
     xyz = np.full((rows, len(plan.names), points.shape[2]), np.nan)
     score = np.zeros((rows, len(plan.names)))
-    if plan.copies:
-        target, source = (list(columns) for columns in zip(*plan.copies, strict=True))
-        xyz[:, target] = points[:, source]
-        score[:, target] = keypoints_value.score[:, source]
+    xyz[:, plan.copy_to] = points[:, plan.copy_from]
+    score[:, plan.copy_to] = keypoints_value.score[:, plan.copy_from]
     if plan.derived:
-        target = [column for column, _ in plan.derived]
-        xyz[:, target], score[:, target] = derived_points(
-            points, keypoints_value.score, keypoints_value.point_names,
-            {str(column): derivation for column, derivation in plan.derived}, present=keypoints_value.raw_score > 0,
+        xyz[:, plan.derived_to], score[:, plan.derived_to] = apply_derived_points(
+            points, keypoints_value.score, plan.derived, keypoints_value.raw_score > 0,
         )
     # Copies: the run keeps the input value as a `@prev` value, and the caller can write to a result.
     return CanonicalKeypoints(

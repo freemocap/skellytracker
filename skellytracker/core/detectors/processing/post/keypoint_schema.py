@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
 
 
 def mark_missing(keypoints: np.ndarray, scores: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -25,6 +27,47 @@ def mark_missing(keypoints: np.ndarray, scores: np.ndarray) -> tuple[np.ndarray,
     return points, marked
 
 
+@dataclass(frozen=True)
+class DerivedPoint:
+    """One entry of `keypoint.derived_points`, with the columns of its sources."""
+
+    sources: NDArray[np.intp]
+    weights: NDArray[np.float64] | None
+    """`(S, 1)` for a weighted sum. None for the mean of the sources, which is a copy when there is one source."""
+
+
+def prepare_derived_points(point_names: Sequence[str], derived: Mapping[str, Any]) -> tuple[DerivedPoint, ...]:
+    """Return the entries of `derived` (`KeypointSpec.derived_points`) for keypoints in the order of `point_names`.
+
+    A name is the keypoint with that name, a list is the unweighted mean of its keypoints, and a map is
+    the weighted sum with the weights as given.
+    """
+    index = {name: position for position, name in enumerate(point_names)}
+    return tuple(
+        DerivedPoint(
+            np.array([index[name] for name in ([entry] if isinstance(entry, str) else entry)], dtype=np.intp),
+            np.array(list(entry.values()), dtype=np.float64)[:, None] if isinstance(entry, Mapping) else None,
+        )
+        for entry in derived.values()
+    )
+
+
+def apply_derived_points(
+    keypoints: np.ndarray, scores: np.ndarray, prepared: Sequence[DerivedPoint], present: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Compute prepared derived points. `derived_points` gives the rules and the shapes."""
+    out_points = np.empty((*keypoints.shape[:-2], len(prepared), keypoints.shape[-1]), dtype=keypoints.dtype)
+    out_scores = np.empty((*scores.shape[:-1], len(prepared)), dtype=scores.dtype)
+    for position, entry in enumerate(prepared):
+        sources = keypoints[..., entry.sources, :]
+        point = sources.mean(axis=-2) if entry.weights is None else (sources * entry.weights).sum(axis=-2)
+        missing = ~present[..., entry.sources].all(axis=-1)
+        point[missing] = np.nan
+        out_points[..., position, :] = point
+        out_scores[..., position] = np.where(missing, 0, scores[..., entry.sources].min(axis=-1))
+    return out_points, out_scores
+
+
 def derived_points(
     keypoints: np.ndarray,
     scores: np.ndarray,
@@ -37,10 +80,9 @@ def derived_points(
     Implements: post.keypoint.schema
 
     `keypoints` (..., P, D) and `scores` (..., P) are the results of `mark_missing`, in the order
-    of `point_names`. `derived` is `KeypointSpec.derived_points`: a name is the keypoint with that
-    name, a list is the unweighted mean of its keypoints, and a map is the weighted sum with the
-    weights as given. A derived point is missing when a source is missing: its coordinates are NaN
-    and its score is 0. If not, its score is the minimum of the scores of its sources. Returns the
+    of `point_names`. `derived` is `KeypointSpec.derived_points` (`prepare_derived_points`). A derived
+    point is missing when a source is missing: its coordinates are NaN and its score is 0. If not, its
+    score is the minimum of the scores of its sources. Returns the
     coordinates (..., N, D) and the scores (..., N).
 
     `present` (..., P) tells which keypoints are not missing. With None, a keypoint is present when
@@ -49,26 +91,4 @@ def derived_points(
     """
     if present is None:
         present = scores > 0
-    index = {name: position for position, name in enumerate(point_names)}
-    out_points = np.empty((*keypoints.shape[:-2], len(derived), keypoints.shape[-1]), dtype=keypoints.dtype)
-    out_scores = np.empty((*scores.shape[:-1], len(derived)), dtype=scores.dtype)
-    for position, derivation in enumerate(derived.values()):
-        if isinstance(derivation, str):
-            weights = {derivation: 1.0}
-        elif isinstance(derivation, Mapping):
-            weights = dict(derivation)
-        else:
-            weights = {name: 1.0 / len(derivation) for name in derivation}
-        sources = [index[name] for name in weights]
-        source_scores = scores[..., sources]
-        missing = ~present[..., sources].all(axis=-1)
-        if isinstance(derivation, str):
-            point = keypoints[..., sources[0], :].copy()
-        elif isinstance(derivation, Mapping):
-            point = (keypoints[..., sources, :] * np.asarray(list(weights.values()))[:, None]).sum(axis=-2)
-        else:
-            point = keypoints[..., sources, :].mean(axis=-2)
-        point[missing] = np.nan
-        out_points[..., position, :] = point
-        out_scores[..., position] = np.where(missing, 0, source_scores.min(axis=-1))
-    return out_points, out_scores
+    return apply_derived_points(keypoints, scores, prepare_derived_points(point_names, derived), present)

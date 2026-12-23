@@ -5,7 +5,11 @@ Implements: node.boxes_from_points
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
 
 from skellytracker.core.pipelines._runtime.context import FrameContext
 from skellytracker.core.pipelines.params import (
@@ -72,38 +76,60 @@ def output_info(
     return {"boxes": out}, []
 
 
+@dataclass(frozen=True)
+class BoxPlan:
+    """The points that the params name, prepared at the load: a frame reads only their columns."""
+
+    names: tuple[str, ...]
+    """The input points that `points`, `derived_points` and the alignment name."""
+    columns: NDArray[np.intp]
+    """The input column of each name of `names`."""
+    derived: tuple[tuple[str, dict[str, float]], ...]
+    """Each derived point, with the weight of each source."""
+
+
+def prepare(
+    node_id: str, params: BoxesFromPointsParams, inputs_info: dict[str, PortInfo], outputs_info: dict[str, PortInfo]
+) -> BoxPlan:
+    """Return the columns of the named points and the weights of the derived points."""
+    derived = tuple((name, _weights(derivation)) for name, derivation in params.derived_points.items())
+    used = {name for entry in params.points or [] for name in ([entry] if isinstance(entry, str) else entry)}
+    used |= {params.alignment_start, params.alignment_end} | {source for _, weights in derived for source in weights}
+    named = [(name, column) for column, name in enumerate(inputs_info["keypoints"].point_names) if name in used]
+    return BoxPlan(tuple(name for name, _ in named), np.array([column for _, column in named], dtype=np.intp), derived)
+
+
 def _row_box(
     params: BoxesFromPointsParams,
-    names: tuple[str, ...],
-    xy: list[list[float]],
-    score: list[float],
+    plan: BoxPlan,
+    xy: NDArray[np.float64],
+    counts: NDArray[np.bool_],
     previous: list[float] | None,
     reference: list[float] | None,
 ) -> list[float] | None:
-    """Return the box of one present row, or None for an empty row (Behaviour steps 3 to 10)."""
+    """Return the box of one present row, or None for an empty row (Behaviour steps 3 to 10). `counts`: the points that count."""
     found = {
-        name: (x, y)
-        for name, (x, y), value in zip(names, xy, score, strict=True)
-        if value > params.score_threshold and not (math.isnan(x) or math.isnan(y))
+        name: point
+        for name, point, there in zip(plan.names, xy[plan.columns].tolist(), counts[plan.columns].tolist(), strict=True) if there
     }
-    for name, derivation in params.derived_points.items():
-        weights = _weights(derivation)
+    for name, weights in plan.derived:
         if all(source in found for source in weights):
-            found[name] = (
+            found[name] = [
                 sum(w * found[source][0] for source, w in weights.items()),
                 sum(w * found[source][1] for source, w in weights.items()),
-            )
-    points = []
+            ]
     if params.points is None:
-        # Each present point of the input; no point is required (step 5).
-        points = [found[name] for name in names if name in found]
-        if not points:
+        points = xy[counts]  # each present point of the input; no point is required (step 5)
+        if not len(points):
             return None
-    for entry in params.points or []:
-        present = [found[name] for name in ([entry] if isinstance(entry, str) else entry) if name in found]
-        if not present:
-            return None
-        points.append(present[0])
+    else:
+        chosen = []
+        for entry in params.points:
+            present = [found[name] for name in ([entry] if isinstance(entry, str) else entry) if name in found]
+            if not present:
+                return None
+            chosen.append(present[0])
+        points = np.array(chosen)
     start, end = params.alignment_start, params.alignment_end
     uses_alignment = params.size_rule == "alignment" or params.target_rotation_deg is not None
     if uses_alignment and (start not in found or end not in found):
@@ -118,10 +144,11 @@ def _row_box(
         cx, cy = x0, y0
         w = h = 2 * math.hypot(x1 - x0, y1 - y0)
     else:
-        us = [x * c + y * s for x, y in points]
-        vs = [-x * s + y * c for x, y in points]
-        w, h = max(us) - min(us), max(vs) - min(vs)
-        uc, vc = (max(us) + min(us)) / 2, (max(vs) + min(vs)) / 2
+        x, y = points[:, 0], points[:, 1]
+        us, vs = x * c + y * s, -x * s + y * c
+        u0, u1, v0, v1 = float(us.min()), float(us.max()), float(vs.min()), float(vs.max())
+        w, h = u1 - u0, v1 - v0
+        uc, vc = (u1 + u0) / 2, (v1 + v0) / 2
         cx, cy = uc * c - vc * s, uc * s + vc * c
     cx += w * params.shift_x * c - h * params.shift_y * s
     cy += w * params.shift_x * s + h * params.shift_y * c
@@ -145,7 +172,7 @@ def _row(boxes: InstanceBoxes | None, i: int) -> list[float] | None:
 
 
 def run(
-    params: BoxesFromPointsParams, inputs: dict[str, Any], state: Any, frame: FrameContext, infos: Any = None
+    params: BoxesFromPointsParams, inputs: dict[str, Any], state: Any, frame: FrameContext, infos: BoxPlan
 ) -> tuple[dict[str, InstanceBoxes], None]:
     """Make one box for each present row of ``keypoints``. The node keeps no state.
 
@@ -155,13 +182,11 @@ def run(
     previous, reference = inputs.get("previous_boxes"), inputs.get("reference_boxes")
     count = len(keypoints.present)
     out = InstanceBoxes.empty(count)
+    counts = (keypoints.score > params.score_threshold) & ~np.isnan(keypoints.xy).any(axis=2)
     for i in range(count):
         if not keypoints.present[i]:
             continue
-        roi = _row_box(
-            params, keypoints.point_names, keypoints.xy[i].tolist(), keypoints.score[i].tolist(),
-            _row(previous, i), _row(reference, i),
-        )
+        roi = _row_box(params, infos, keypoints.xy[i], counts[i], _row(previous, i), _row(reference, i))
         if roi is not None:
             out.boxes[i] = roi
             out.instance_score[i] = keypoints.instance_score[i]

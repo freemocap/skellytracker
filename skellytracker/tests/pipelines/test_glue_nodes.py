@@ -295,16 +295,21 @@ def test_v_node_boxes_from_points_7_a_floor_input_has_the_source_and_the_rows_of
     refuses("V-node.boxes_from_points-7", node_boxes_from_points.output_info, "n", BoxesFromPointsParams(), {"keypoints": kp_info(BODY), port: other})
 
 
+def box_of(params: BoxesFromPointsParams, inputs: dict[str, Any]) -> InstanceBoxes:
+    plan = node_boxes_from_points.prepare("n", params, {"keypoints": kp_info(BODY)}, {})
+    return node_boxes_from_points.run(params, inputs, None, frame(), plan)[0]["boxes"]
+
+
 def test_boxes_from_points_copies_the_instance_score_of_the_keypoints_row() -> None:
     keypoints = kp(BODY, [[[1, 2], [3, 4], [5, 6]], [[1, 2], [np.nan, np.nan], [5, 6]]], [0.8, 0.6])
     params = BoxesFromPointsParams(points=["body/right_wrist"])
-    out = node_boxes_from_points.run(params, {"keypoints": keypoints}, None, frame())[0]["boxes"]
+    out = box_of(params, {"keypoints": keypoints})
     assert out.instance_score.tolist() == [0.8, 0.0] and out.present.tolist() == [True, False] and is_padding(out, 1)
 
 
 def test_boxes_from_points_reads_a_param_that_a_run_can_set_at_each_call() -> None:
     inputs = {"keypoints": body()}
-    wide = node_boxes_from_points.run(BoxesFromPointsParams(expand_ratio=2.0), inputs, None, frame())[0]["boxes"]
+    wide = box_of(BoxesFromPointsParams(expand_ratio=2.0), inputs)
     assert wide.boxes[0].tolist() == [150.0, 75.0, 200.0, 100.0, 0.0]
 
 
@@ -697,7 +702,7 @@ def test_smooth_boxes_and_hold_boxes_copy_the_class_index_and_boxes_from_points_
     smoothed = node_smooth_boxes.run(SmoothBoxesParams(), {"boxes": box}, None, stamped(0.0))[0]["boxes"]
     held = node_hold_boxes.run(HoldBoxesParams(), {"previous": boxes([None, None]), "current": box}, None, frame())[0]["boxes"]
     assert smoothed.class_index.tolist() == held.class_index.tolist() == [2, -1]
-    made = node_boxes_from_points.run(BoxesFromPointsParams(), {"keypoints": body()}, None, frame())[0]["boxes"]
+    made = box_of(BoxesFromPointsParams(), {"keypoints": body()})
     assert made.present[0] and made.class_index[0] == -1  # a keypoints row has no class
 
 

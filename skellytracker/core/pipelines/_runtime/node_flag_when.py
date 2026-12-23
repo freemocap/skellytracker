@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
 
 from skellytracker.core.pipelines._runtime import node_gate
 from skellytracker.core.pipelines._runtime.context import FrameContext
@@ -23,7 +24,16 @@ def output_info(node_id: str, params: FlagWhenParams, inputs: dict[str, PortInfo
     return {"flag": PortInfo("flag")}, []
 
 
-def run(params: FlagWhenParams, inputs: dict[str, Any], state: Any, frame: FrameContext, infos: Any) -> tuple[dict[str, bool], None]:
+def prepare(
+    node_id: str, params: FlagWhenParams, inputs_info: dict[str, PortInfo], outputs_info: dict[str, PortInfo]
+) -> NDArray[np.intp] | None:
+    """Return the columns of ``value`` that count for the score of a row, or None for each column."""
+    return node_gate.point_columns(params.points, inputs_info["value"])
+
+
+def run(
+    params: FlagWhenParams, inputs: dict[str, Any], state: Any, frame: FrameContext, infos: NDArray[np.intp] | None
+) -> tuple[dict[str, bool], None]:
     """Give true when the test passes, else false. The node keeps no state.
 
     Implements: node.flag_when
@@ -35,5 +45,5 @@ def run(params: FlagWhenParams, inputs: dict[str, Any], state: Any, frame: Frame
     elif params.mode == "is_present":
         flag = bool(rows)
     else:  # the score of a row is that of `gate` (Fields)
-        flag = any(node_gate._row_score(value, i, params.points) > params.threshold for i in rows)
+        flag = any(node_gate.row_score(value, i, infos) > params.threshold for i in rows)
     return {"flag": flag}, None

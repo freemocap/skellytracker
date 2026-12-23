@@ -5,9 +5,11 @@ Implements: node.gate
 from __future__ import annotations
 
 import dataclasses
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
 
 from skellytracker.core.pipelines._runtime.context import FrameContext
 from skellytracker.core.pipelines.params import GateParams
@@ -56,29 +58,47 @@ def output_info(
     return {"value": value}, []
 
 
-def prepare(node_id: str, params: GateParams, inputs_info: dict[str, PortInfo], outputs_info: dict[str, PortInfo]) -> dict[str, PortInfo]:
-    """Return the facts of the inputs: ``run`` needs their port types."""
-    return dict(inputs_info)
+def point_columns(points: list[str] | None, info: PortInfo) -> NDArray[np.intp] | None:
+    """Return the columns of the port ``info`` that hold ``points``, or None when each point counts."""
+    if points is None:
+        return None
+    return np.array([column for column, name in enumerate(info.point_names) if name in points], dtype=np.intp)
 
 
-def _row_score(condition: Any, i: int, points: list[str] | None) -> float:
-    """Return the score of one present row of ``condition`` (Fields, "Score of a row"). Only the points of ``points`` count."""
+@dataclass(frozen=True)
+class GatePlan:
+    """The facts of the inputs that ``run`` needs."""
+
+    value: PortInfo
+    condition_type: str
+    columns: NDArray[np.intp] | None
+    """The columns of ``condition`` that count for the score of a row, or None for each column."""
+
+
+def prepare(node_id: str, params: GateParams, inputs_info: dict[str, PortInfo], outputs_info: dict[str, PortInfo]) -> GatePlan:
+    """Return the plan of the node."""
+    condition = inputs_info["condition"]
+    return GatePlan(inputs_info["value"], condition.port_type, point_columns(params.points, condition))
+
+
+def row_score(condition: Any, i: int, columns: NDArray[np.intp] | None) -> float:
+    """Return the score of one present row of ``condition`` (Fields, "Score of a row"). Only the points of ``columns`` count."""
     if isinstance(condition, InstanceBoxes):
         return float(condition.instance_score[i])
-    valid = ~np.isnan(condition.xy[i]).any(axis=1)
-    if points is not None:
-        valid &= np.isin(condition.point_names, points)
-    seen = condition.score[i][valid].tolist()
+    xy, score = condition.xy[i], condition.score[i]
+    if columns is not None:
+        xy, score = xy[columns], score[columns]
+    seen = score[~np.isnan(xy).any(axis=1)].tolist()
     return sum(seen) / len(seen) if seen else 0.0
 
 
-def _passes(params: GateParams, condition: Any, rows: list[int]) -> bool:
+def _passes(params: GateParams, columns: NDArray[np.intp] | None, condition: Any, rows: list[int]) -> bool:
     """The test of a list of present rows of ``condition`` (Behaviour step 2). ``rows`` holds row indexes."""
     if params.mode == "is_empty":
         return not rows
     if params.mode == "is_present":
         return bool(rows)
-    return any(_row_score(condition, i, params.points) > params.threshold for i in rows)
+    return any(row_score(condition, i, columns) > params.threshold for i in rows)
 
 
 def keep_rows(value: Any, keep: np.ndarray) -> Any:
@@ -95,21 +115,20 @@ def keep_rows(value: Any, keep: np.ndarray) -> Any:
 
 
 def run(
-    params: GateParams, inputs: dict[str, Any], state: Any, frame: FrameContext, infos: dict[str, PortInfo]
+    params: GateParams, inputs: dict[str, Any], state: Any, frame: FrameContext, infos: GatePlan
 ) -> tuple[dict[str, Any], None]:
     """Pass ``value`` or give an empty output. The node keeps no state.
 
     Implements: node.gate
     """
     value, condition = inputs["value"], inputs["condition"]
-    value_info, condition_type = infos["value"], infos["condition"].port_type
     if is_empty(value):
-        return {"value": value_info.empty()}, None
-    if condition_type == "flag":  # one test for the frame (step 4)
-        return {"value": value if bool(condition) == (params.mode == "is_true") else value_info.empty()}, None
+        return {"value": infos.value.empty()}, None
+    if infos.condition_type == "flag":  # one test for the frame (step 4)
+        return {"value": value if bool(condition) == (params.mode == "is_true") else infos.value.empty()}, None
     # Row by row (step 3): `value` and `condition` are both instance ports.
     present = np.zeros(len(value.present), dtype=bool) if condition is None else condition.present
     keep = np.array([
-        bool(value.present[i]) and _passes(params, condition, [i] if present[i] else []) for i in range(len(value.present))
+        bool(value.present[i]) and _passes(params, infos.columns, condition, [i] if present[i] else []) for i in range(len(value.present))
     ], dtype=bool)
     return {"value": keep_rows(value, keep)}, None

@@ -10,6 +10,9 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import numpy as np
+from numpy.typing import NDArray
+
 from skellytracker.core.pipelines._runtime.context import FrameContext
 from skellytracker.core.pipelines.params import FitnessCheck, RedetectTriggerParams
 from skellytracker.core.pipelines.values import PortInfo
@@ -44,28 +47,21 @@ def _field(check: FitnessCheck, name: str) -> Any:
     return default[check.check] if isinstance(default, dict) else default
 
 
-def _valid(point: list[float]) -> bool:
-    """A point is valid when its x and its y are not NaN."""
-    return not (math.isnan(point[0]) or math.isnan(point[1]))
-
-
-def _inside(point: list[float], roi: list[float]) -> bool:
-    """Return true when the point is in the box, edges included."""
+def _inside(xy: NDArray[np.float64], roi: list[float]) -> NDArray[np.bool_]:
+    """Return true for each point `(N, 2)` that is in the box, edges included."""
     cx, cy, w, h, rotation = roi
-    dx, dy = point[0] - cx, point[1] - cy
-    u = math.cos(rotation) * dx + math.sin(rotation) * dy
-    v = -math.sin(rotation) * dx + math.cos(rotation) * dy
-    return abs(u) <= w / 2.0 and abs(v) <= h / 2.0
+    c, s = math.cos(rotation), math.sin(rotation)
+    dx, dy = xy[:, 0] - cx, xy[:, 1] - cy
+    return (np.abs(c * dx + s * dy) <= w / 2.0) & (np.abs(-s * dx + c * dy) <= h / 2.0)
 
 
-def _area_collapsed(row: list[list[float]], roi: list[float], check: FitnessCheck) -> bool:
-    """The check ``bbox_area_collapse`` for one row with a box. A point is ``[x, y, score]``."""
+def _area_collapsed(xy: NDArray[np.float64], score: NDArray[np.float64], roi: list[float], check: FitnessCheck) -> bool:
+    """The check ``bbox_area_collapse`` for the valid points of one row with a box."""
     min_score = _field(check, "min_score")
-    points = [p for p in row if _valid(p) and (min_score <= 0 or p[2] >= min_score)]
-    if not points:
+    points = xy if min_score <= 0 else xy[score >= min_score]
+    if not len(points):
         return True
-    xs, ys = [p[0] for p in points], [p[1] for p in points]
-    width, height = max(xs) - min(xs), max(ys) - min(ys)
+    width, height = (float(size) for size in points.max(axis=0) - points.min(axis=0))
     if width <= 0 or height <= 0:
         return True
     grow = _field(check, "expand_ratio")
@@ -73,24 +69,27 @@ def _area_collapsed(row: list[list[float]], roi: list[float], check: FitnessChec
     return expected > 0 and width * grow * height * grow < _field(check, "min_area_ratio") * expected
 
 
-def _fails(check: FitnessCheck, row: list[list[float]] | None, roi: list[float] | None, connected: bool) -> bool:
+def _fails(
+    check: FitnessCheck, row: tuple[NDArray[np.float64], NDArray[np.float64]] | None, roi: list[float] | None, connected: bool
+) -> bool:
     """Return true when one fitness check fails for one instance row (Behaviour step 6).
 
-    ``connected`` is true when ``previous_keypoints`` is connected. A row of ``None`` is missing.
+    ``row`` holds the coordinates and the scores of the valid points: x and y are not NaN. A row of
+    ``None`` is missing. ``connected`` is true when ``previous_keypoints`` is connected.
     """
     kind = check.check
     if kind == "box_missing":
         return roi is None
     if row is None:
         return kind == "bbox_area_collapse" and connected and roi is not None
-    points = [p for p in row if _valid(p)]
+    xy, score = row
     if kind == "min_keypoint_score":
-        return bool(points) and sum(p[2] for p in points) / len(points) < _field(check, "threshold")
+        return len(xy) > 0 and sum(score.tolist()) / len(xy) < _field(check, "threshold")
     if roi is None:
         return False
     if kind == "keypoints_within_bbox_ratio":
-        return bool(points) and sum(_inside(p, roi) for p in points) / len(points) < _field(check, "threshold")
-    return _area_collapsed(row, roi, check)
+        return len(xy) > 0 and int(np.count_nonzero(_inside(xy, roi))) / len(xy) < _field(check, "threshold")
+    return _area_collapsed(xy, score, roi, check)
 
 
 def run(
@@ -110,7 +109,8 @@ def run(
         for i in range(max(count, 1)):
             row = roi = None
             if keypoints is not None and i < len(keypoints.present) and keypoints.present[i]:
-                row = [[x, y, score] for (x, y), score in zip(keypoints.xy[i].tolist(), keypoints.score[i].tolist(), strict=True)]
+                valid = ~np.isnan(keypoints.xy[i]).any(axis=1)
+                row = keypoints.xy[i][valid], keypoints.score[i][valid]
             if boxes is not None and i < len(boxes.present) and boxes.present[i]:
                 roi = boxes.boxes[i].tolist()
             if any(_fails(check, row, roi, "previous_keypoints" in inputs) for check in params.fitness_checks):
