@@ -83,6 +83,7 @@ class OnnxSessionConfig(SessionConfig):
         if that provider is unavailable — there is no silent fallback.
     device_id:
         Which GPU to use. ``None`` = auto-select the device with the most free VRAM.
+        The ``cuda`` EP pack selects the GPU itself and accepts only ``None``.
     fp16:
         Enable FP16 mode for TRT EP.
     gpu_mem_limit:

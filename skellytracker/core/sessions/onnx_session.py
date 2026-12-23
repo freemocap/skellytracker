@@ -35,13 +35,13 @@ import numpy as np
 import onnxruntime as ort
 from numpy.typing import NDArray
 
+from skellytracker.core.sessions import cuda_pack
 from skellytracker.core.sessions.execution_provider_name import ExecutionProviderName
 from skellytracker.core.sessions.model_registry import resolve_model_path
 from skellytracker.core.sessions.ort_session_utils import (
     auto_detect_provider,
     ensure_cuda_dlls_loaded,
     build_tuned_ort_session,
-    cuda_is_a_pack,
     cuda_device_total_bytes,
     require_provider,
     select_best_cuda_device,
@@ -98,10 +98,10 @@ class OnnxSession(Session):
             active_provider = config.execution_provider
 
         # The CUDA pack loads its own libraries, selects the GPU with the most VRAM and sizes its own arena.
-        cuda_pack = active_provider == "cuda" and cuda_is_a_pack()
-        if cuda_pack and config.device_id:
+        on_pack = active_provider == "cuda" and cuda_pack.is_active()
+        if on_pack and config.device_id is not None:
             raise SessionCreationError("The CUDA pack selects the GPU itself: it takes no device_id.")
-        cuda_built_in = active_provider in ("cuda", "trt") and not cuda_pack
+        cuda_built_in = active_provider in ("cuda", "trt") and not on_pack
         if cuda_built_in:
             ensure_cuda_dlls_loaded()
 
@@ -121,7 +121,7 @@ class OnnxSession(Session):
             if total_vram_bytes and total_vram_bytes > 0:
                 gpu_mem_limit = int(total_vram_bytes * _ARENA_VRAM_FRACTION)
         if gpu_mem_limit is None:
-            gpu_mem_limit = 0 if cuda_pack else 2 * 1024 * 1024 * 1024
+            gpu_mem_limit = 2 * 1024 * 1024 * 1024
 
         sessions: dict[str, ort.InferenceSession] = {}
         for spec in config.models:
@@ -136,7 +136,10 @@ class OnnxSession(Session):
                 model_path = spec.prepare(model_path)
 
             try:
-                ort_session = build_tuned_ort_session(
+                ort_session = cuda_pack.open_model(
+                    str(model_path), gpu_mem_limit=config.gpu_mem_limit, use_tf32=spec.cuda_use_tf32,
+                    intra_op_num_threads=config.intra_op_num_threads,
+                ) if on_pack else build_tuned_ort_session(
                     onnx_path=str(model_path),
                     provider=active_provider,
                     fp16=fp16,

@@ -94,12 +94,12 @@ def model_cache(catalog: EpCatalog, key: str, model: str | bytes, gpu=None) -> P
 
 
 def open_session(model, catalog: EpCatalog, key: str, options: Mapping[str, str], gpu=None, device_key: str | None = None,
-                 strict: bool = False, cpu_threads: int | None = None):
+                 strict: bool = False, cpu_threads: int | None = None, intra_op_num_threads: int | None = None):
     """Register the EP and create the session with no retry on the CPU. `strict` refuses each node on the CPU EP.
 
     `cpu_threads` sets the intra-op threads of a session with no GPU. With None, ONNX Runtime
-    uses its default. A session on a GPU (a GPU pack or `directml`) uses one intra-op thread and
-    takes the ONNX Runtime device of the GPU `gpu`, never a `device_id` option.
+    uses its default. A session on a GPU (a GPU pack or `directml`) uses `intra_op_num_threads`
+    intra-op threads, by default one, and takes the ONNX Runtime device of the GPU `gpu`, never a `device_id` option.
     """
     import onnxruntime
 
@@ -124,7 +124,8 @@ def open_session(model, catalog: EpCatalog, key: str, options: Mapping[str, str]
             session_options.intra_op_num_threads = cpu_threads
             session_options.inter_op_num_threads = 1
     else:
-        session_options.intra_op_num_threads = 1  # attributes: a session config entry has no effect for them
+        # attributes: a session config entry has no effect for them
+        session_options.intra_op_num_threads = 1 if intra_op_num_threads is None else intra_op_num_threads
         session_options.inter_op_num_threads = 1
         device = registration.ort_device(ep_name, gpu, int(device_key.rsplit(":", 1)[1]))
         if device is None:
@@ -202,7 +203,8 @@ def _failure(error: Exception, report: SessionReport, what: str) -> Exception:
 
 
 def build_session(model: str | os.PathLike | bytes, *, execution_provider: str, ep_options: Mapping[str, str] | None = None,
-                  device_key: str | None = None, model_ref: ModelRef | None = None, cpu_threads: int | None = None):
+                  device_key: str | None = None, model_ref: ModelRef | None = None, cpu_threads: int | None = None,
+                  intra_op_num_threads: int | None = None):
     """Build a session on `execution_provider`. It returns `(onnxruntime.InferenceSession, SessionReport)`.
 
     `model` is the bytes or the path of an ONNX file. `execution_provider` is a concrete key of the
@@ -216,7 +218,8 @@ def build_session(model: str | os.PathLike | bytes, *, execution_provider: str, 
     None, it is the default of `cpu_thread_count()`: half of the physical cores, at least 1. The
     inter-op thread count of that session is 1. `SessionReport.cpu_threads` gives the applied
     count. A session on a GPU (a GPU pack or `directml`) uses one intra-op thread and one inter-op
-    thread, and ignores `cpu_threads`. A session on an other built-in EP, for example `coreml`, ignores it and keeps
+    thread, and ignores `cpu_threads`. Only the old `Tracker` gives `intra_op_num_threads`, which replaces the one
+    intra-op thread of a session on a GPU; 0 is the automatic count of ONNX Runtime. A session on an other built-in EP, for example `coreml`, ignores it and keeps
     the default of ONNX Runtime.
 
     It raises, before frame 0:
@@ -280,7 +283,8 @@ def build_session(model: str | os.PathLike | bytes, *, execution_provider: str, 
     )
     start = time.perf_counter_ns()
     try:
-        session, ep_name, ep_device_id = open_session(model, catalog, key, dict(options), gpu, device_key, cpu_threads=threads)
+        session, ep_name, ep_device_id = open_session(model, catalog, key, dict(options), gpu, device_key, cpu_threads=threads,
+                                                          intra_op_num_threads=intra_op_num_threads)
     except (EpRequestError, EpUnavailableError):
         raise
     except Exception as error:  # ONNX Runtime raises its own error types

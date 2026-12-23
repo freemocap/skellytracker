@@ -39,7 +39,7 @@ def test_session_prepares_partial_batch_range(tmp_path, monkeypatch, provider, b
             return [inputs["images"].copy()]
 
     monkeypatch.setattr(ort_session_utils.ort, "InferenceSession", Runtime)
-    monkeypatch.setattr(ort_session_utils, "cuda_is_a_pack", lambda: False)  # the CUDA EP of this fake runtime is built in
+    monkeypatch.setattr(onnx_session.cuda_pack, "is_active", lambda: False)  # the CUDA EP of this fake runtime is built in
     monkeypatch.setattr(ort_session_utils, "_default_engine_cache_dir", lambda: tmp_path / "engines")
     monkeypatch.setattr(ort_session_utils, "validate_engine_cache", lambda path: None)
     monkeypatch.setattr(onnx_session, "require_provider", lambda provider: None)

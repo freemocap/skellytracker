@@ -19,6 +19,9 @@ import onnx
 import onnxruntime as ort
 from numpy.typing import NDArray
 
+from skellytracker.core.sessions import cuda_pack
+from skellytracker.core.sessions.cuda_pack import is_active as cuda_is_a_pack
+
 logger = logging.getLogger(__name__)
 
 
@@ -270,27 +273,6 @@ _PROVIDER_EP_NAME: dict[str, str] = {
 _session_probe_results: dict[str, bool] = {}
 
 
-def cuda_is_a_pack() -> bool:
-    """True when ONNX Runtime has no built-in CUDA EP: `cuda` then runs on the EP pack that `skellytracker-eps install cuda` installs."""
-    from skellytracker.core.eps import registration
-
-    # A registered pack is also in `get_available_providers()`, so that list alone does not show a built-in EP.
-    return (any(ep.ep_key == "cuda" for ep in registration.registered())
-            or _PROVIDER_EP_NAME["cuda"] not in ort.get_available_providers())
-
-
-def cuda_pack_problem() -> str | None:
-    """Why the CUDA pack cannot run on this system, or None when it can."""
-    from skellytracker.core.eps import check_start
-    from skellytracker.core.errors import EpUnavailableError
-
-    try:
-        check_start("cuda")
-    except EpUnavailableError as error:
-        return str(error)
-    return None
-
-
 def provider_loads(provider: ExecutionProviderName) -> bool:
     """Return whether *provider* registers in a real ONNX Runtime session.
 
@@ -302,7 +284,7 @@ def provider_loads(provider: ExecutionProviderName) -> bool:
     so this is startup work only.
     """
     if provider == "cuda" and cuda_is_a_pack():
-        return cuda_pack_problem() is None
+        return cuda_pack.problem() is None
     ep = _PROVIDER_EP_NAME[provider]
     if ep not in ort.get_available_providers():
         return False
@@ -342,13 +324,16 @@ def auto_detect_provider() -> ExecutionProviderName:
 
     Called when the caller did not specify an execution provider. Probes in
     preference order: trt → cuda → coreml (macOS only) → cpu. Never raises —
-    cpu is always available.
+    cpu is always available. When it returns cpu on a system with an NVIDIA GPU,
+    it logs one warning with the reason.
     """
     probe_order: list[ExecutionProviderName] = ["trt", "cuda", "coreml", "cpu"]
     for candidate in probe_order:
         if candidate == "coreml" and sys.platform != "darwin":
             continue
         if provider_loads(candidate):
+            if candidate == "cpu":
+                cuda_pack.warn_when_a_gpu_is_not_used()
             logger.info("auto_detect_provider: selected %r (installed: %s)",
                         candidate, sorted(ort.get_available_providers()))
             return candidate
@@ -373,7 +358,7 @@ def require_provider(requested: ExecutionProviderName) -> None:
     available = set(ort.get_available_providers())
     ep_name = _PROVIDER_EP_NAME.get(requested)
     if requested == "cuda" and cuda_is_a_pack():
-        problem = cuda_pack_problem()
+        problem = cuda_pack.problem()
         if problem is not None:
             raise SessionCreationError(problem)
         return
@@ -562,18 +547,10 @@ def build_tuned_ort_session(
                         TRT optimization profile for this batch range.
         trt_set_batch_profile: If True, set TRT dynamic-batch optimization
                                profile. Requires max_batch_size to be set.
-        gpu_mem_limit: GPU memory limit in bytes for CUDA EP arena (0 = no limit, for the CUDA pack only).
+        gpu_mem_limit: GPU memory limit in bytes for CUDA EP arena.
         intra_op_num_threads: Explicit thread budget (0 = ORT automatic).
             None uses automatic CPU threading or one accelerator host thread.
     """
-    if provider == "cuda" and cuda_is_a_pack():
-        from skellytracker.core.eps import build_session
-
-        options = {} if cuda_use_tf32 is None else {"use_tf32": "1" if cuda_use_tf32 else "0"}
-        if gpu_mem_limit:
-            options["arena.max_mem"] = str(gpu_mem_limit)
-        return build_session(onnx_path, execution_provider="cuda", ep_options=options)[0]
-
     if engine_cache_dir is None:
         engine_cache_dir = _default_engine_cache_dir()
 
@@ -680,7 +657,7 @@ def build_tuned_ort_session(
             hint = (
                 " TensorRT libraries are most likely missing from the DLL search path "
                 "(onnxruntime_providers_tensorrt.dll needs nvinfer_10.dll and "
-                "nvonnxparser_10.dll) -- install the `onnx-trt` extra."
+                "nvonnxparser_10.dll). skellytracker does not install them."
             )
         logger.warning(
             "  [%s] EXECUTION PROVIDER FELL BACK: requested %r (%s) but the session is "

@@ -28,6 +28,7 @@ def pack_build(monkeypatch, request):
         listed, packs = ["CUDAExecutionProvider", *listed], {"cuda-cu13": RegisteredEp("cuda", "CUDAExecutionProvider", "cuda-cu13", "0", "x.dll")}
     monkeypatch.setattr(ort_session_utils.ort, "get_available_providers", lambda: listed)
     monkeypatch.setattr(registration, "_registered", packs)
+    monkeypatch.setattr("skellytracker.core.eps.ensure_registered", lambda key: None)
 
 
 def _config(tmp_path, **changes):
@@ -56,7 +57,7 @@ def test_cuda_builds_each_model_with_the_pack(tmp_path, monkeypatch, limit, aren
     config, model = _config(tmp_path, **limit)
     fake = MagicMock(spec=ort.InferenceSession)
     session, build = _create(config, model, return_value=(fake, object()))
-    build.assert_called_once_with(str(model), execution_provider="cuda", ep_options={"use_tf32": "0", **arena})
+    build.assert_called_once_with(str(model), execution_provider="cuda", ep_options={"use_tf32": "0", **arena}, intra_op_num_threads=None)
     assert session.get_session("m") is fake
 
 
@@ -71,8 +72,9 @@ def test_a_missing_pack_is_a_session_creation_error_with_the_reason(tmp_path, mo
     assert not ort_session_utils.provider_loads("cuda")
 
 
-def test_a_device_id_is_refused_and_not_ignored(tmp_path, monkeypatch):
+@pytest.mark.parametrize("device_id", [0, 1])
+def test_a_device_id_is_refused_and_not_ignored(tmp_path, monkeypatch, device_id):
     monkeypatch.setattr("skellytracker.core.eps.check_start", lambda key: ())
-    config, model = _config(tmp_path, device_id=1)
+    config, model = _config(tmp_path, device_id=device_id)
     with pytest.raises(SessionCreationError, match="takes no device_id"):
         _create(config, model)
