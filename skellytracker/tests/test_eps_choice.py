@@ -47,7 +47,8 @@ def host(monkeypatch):
     ("trial-crashed", "CUDA crashed in a test on this computer, so it is stopped.", True),
     ("trial-timed-out", "CUDA did not finish a test on this computer, so it is stopped.", True),
     ("trial-error", "CUDA could not run a test on this computer, so it is stopped.", True),
-    ("unclean-exits", "CUDA failed on this computer, so it is stopped.", False),
+    ("unclean-exits", ("CUDA is stopped on this computer, because the application closed unexpectedly two times in a row after it used CUDA. "
+      "A forced close, for example in Task Manager, also counts."), False),
     ("not-installed", None, False)])
 def test_each_failure_has_its_text_and_only_a_failed_test_can_be_repeated(code, text, check):
     stopped = row("cuda", codes=(code,))
@@ -68,6 +69,13 @@ def test_an_ep_with_no_install_is_tested_before_its_first_use(host):
     host.rows[0] = row(failed_trial="wrong-results")  # the user allowed it
     assert "Tracking results may be wrong" in choose_execution_provider("directml").warning
     assert host.verified == [("directml", "gpu:0")]
+
+
+def test_a_chosen_ep_runs_on_its_first_usable_graphics_card(host):
+    host.rows[0] = row(codes=("wrong-results", None, None), installed=True)
+    assert choose_execution_provider("directml").device == "gpu:1"
+    assert choose_execution_provider("directml", device="gpu:2").device == "gpu:2"
+    assert choose_execution_provider("cpu").device is None
 
 
 def test_a_failed_first_test_stops_a_chosen_ep_with_the_reason(host):

@@ -30,7 +30,8 @@ FAILED_TESTS = {
     "trial-timed-out": "did not finish a test",
     "trial-error": "could not run a test",
 }
-OTHER_FAILURES = ("unclean-exits", "quick-check-failed")
+UNCLEAN_EXITS = "unclean-exits"
+OTHER_FAILURES = (UNCLEAN_EXITS, "quick-check-failed")
 _CORRECT_BUT_SLOW: set[str] = set()
 """`verify()` repeats a test whose results were correct but partly from the CPU. One test for each process is enough."""
 
@@ -54,6 +55,9 @@ def stop_message(row: Any, device: str | None = None) -> str | None:
     check = _check(row, device)
     if check is None or check.reason_code not in (*FAILED_TESTS, *OTHER_FAILURES):
         return None
+    if check.reason_code == UNCLEAN_EXITS:
+        return (f"{row.label} is stopped on {check.name if row.usable else 'this computer'}, because the application closed unexpectedly "
+                f"two times in a row after it used {row.label}. A forced close, for example in Task Manager, also counts.")
     failure = f"{FAILED_TESTS[check.reason_code]} on" if check.reason_code in FAILED_TESTS else "failed on"
     return f"{row.label} {failure} {f'{check.name}, so it is stopped there' if row.usable else 'this computer, so it is stopped'}."
 
@@ -112,6 +116,8 @@ def choose_execution_provider(
     if execution_provider is not None:
         row = _row(execution_provider)
         moved = device is None and row is not None and row.usable and stop_message(row)
+        # With no device, a run would divide the cameras between all graphics cards, and wait for the slowest one.
+        device = device or (row.devices[0].device_key if row and row.devices else None)
         return EpChoice(execution_provider, None, device, f"{moved} Tracking uses it on {row.devices[0].name}." if moved else None,
                         allowed_message(row) if row else None)
     recommendation = recommend("performance")
