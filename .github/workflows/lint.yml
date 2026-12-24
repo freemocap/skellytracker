@@ -16,5 +16,5 @@ jobs:
         with:
           python-version: "3.13.18"
           enable-caching: true
-      - run: uv sync
+      - run: uv sync --locked
       - run: uv run ruff check skellytracker/

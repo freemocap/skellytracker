@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: "3.13.18"
           enable-cache: true
-      - run: uv sync --all-extras
+      - run: uv sync --locked --all-extras
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libgles2
       - uses: actions/cache@v6.1.0

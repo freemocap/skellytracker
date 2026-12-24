@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.13.18"
           enable-caching: true
-      - run: uv sync --all-extras
+      - run: uv sync --locked --all-extras
       # MediaPipe loads these libraries.
       - run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libgles2
       # The pinned commit of skellyspecs, for test_skellyspecs.py.
