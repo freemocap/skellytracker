@@ -133,7 +133,7 @@ def test_set_params_refuses_a_node_whose_data_comes_from_a_replay_tap(root: Path
     with start(root, box_pipeline(taps=[{"action": "record", **tap}]), image_ids=[7], tap_dir=tmp_path) as run:
         run.process(Frame(image(1), 0))
     replay = start(root, box_pipeline(taps=[{"action": "replay", **tap}]), image_ids=[7], tap_dir=tmp_path)
-    with replay, pytest.raises(SetParamsRefusedError, match="V-pipeline.taps-3"):
+    with replay, pytest.raises(SetParamsRefusedError, match="V-pipeline.running-10"):
         replay.set_params("box", {"expand_ratio": 2.0})
 
 
