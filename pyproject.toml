@@ -5,6 +5,10 @@
 requires = ["flit_core >=3.2,<4"]
 build-backend = "flit_core.buildapi"
 
+[tool.flit.sdist]
+# A local ONNX file beside its sidecar is not a part of the package. `uv build` makes the wheel from the sdist.
+exclude = ["skellytracker/core/model_zoo/**/*.onnx"]
+
 [project]
 name = "skellytracker"
 readme = "README.md"
@@ -23,8 +27,7 @@ classifiers = [
     "Natural Language :: English",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Utilities",
     "Topic :: Multimedia :: Video",
@@ -52,109 +55,37 @@ keywords = [
 ]
 
 dependencies = [
-    "opencv-contrib-python",
-    "pydantic==2.*",
-    # Allow Intel consumers to use NumPy 2.2 with older native dependencies.
-    "numpy>=2.2.6,<2.5; sys_platform == 'darwin' and platform_machine == 'x86_64'",
-    "numpy==2.4.6; sys_platform != 'darwin' or platform_machine != 'x86_64'",
-    "tqdm==4.*",
-    "numpydantic>=1.6.7",
-    "requests>=2.32.3",
-    "beartype>=0.19",
-    "pyyaml>=6.0",
-    "polars",
-    "scipy",
+    "opencv-contrib-python==5.1.0.95",
+    "pydantic==2.14.3",
+    "numpy==2.5.5",
+    # One ONNX Runtime release on each OS. Windows takes the Windows ML build of the same release.
+    "onnxruntime==1.30.0 ; sys_platform != 'win32'",
+    "onnxruntime-windowsml==1.30.0.202609102321 ; sys_platform == 'win32'",
+    "windowsml[with-ort]==2.6.74rc0 ; sys_platform == 'win32'",
+    # onnx 1.23 writes IR version 14; onnxruntime 1.30 reads IR version 13 or lower.
+    "onnx==1.22.0",
+    "tqdm==4.70.1",
+    "numpydantic==2.0.0",
+    "requests==2.34.2",
+    "beartype==0.23.1",
+    "pyyaml==6.0.3",
+    "polars==2.1.0",
+    "scipy==1.18.1",
+    "nvidia-ml-py==13.615.71",
+    "platformdirs==4.14.7",
+    "psutil==7.2.2 ; sys_platform == 'win32'",
+    "packaging==26.3",
     "filelock>=4.0.8",
 ]
-requires-python = ">=3.11,<3.13"
+requires-python = "==3.13.18"
 
 dynamic = ["version", "description"]
 
-# Extras for package consumers: `pip install skellytracker[all-cuda]`
-# Also usable in local dev: `uv sync --extra all-cuda`
+# Extras for package consumers: `pip install skellytracker[mediapipe]`
+# Local dev installs each extra: `uv sync --all-extras`
+# There is no GPU extra: `skellytracker-eps install` puts a GPU execution provider in the EP store.
 [project.optional-dependencies]
-# ── Detector-library extras ───────────────────────────────────────────────────
-# Install the tracker libraries you want to use. These are independent of the
-# ONNX session backend — add one of the onnx-* extras below to run inference.
-
-# The native Tasks wheel is unavailable for Intel macOS. The ONNX backends
-# remain usable there, including when uv resolves all optional dependencies.
-mediapipe = ["mediapipe==0.10.33; sys_platform != 'darwin' or platform_machine != 'x86_64'"]
-
-# RTMPose + YOLOX detectors (vendored, see skellytracker/core/detectors) need
-# the onnx package for graph surgery. Requires one of the onnx-* session extras.
-onnx = ["onnx"]
-
-# ── ONNX session/backend extras ──────────────────────────────────────────────
-# Pick exactly one that matches your hardware. These provide the ONNX Runtime
-# used by the RTMPose + YOLOX detectors for inference.
-
-# CPU — any platform. Also enables CoreML EP on macOS with Apple Silicon.
-# 1.23.2 provides macOS 13+ Intel wheels; newer CPU releases are ARM-only
-# on macOS. Keep other platforms on their existing unconstrained runtime.
-# https://pypi.org/project/onnxruntime/1.23.2/#files
-onnx-cpu = [
-    "onnxruntime==1.23.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
-    "onnxruntime; sys_platform != 'darwin' or platform_machine != 'x86_64'",
-]
-
-# NVIDIA GPU via CUDA 12 (Linux / Windows).
-# Bundles the CUDA 12 + cuDNN 9 runtime DLLs as pip packages so users
-# don't need to install the CUDA Toolkit or cuDNN manually.
-# We pin onnxruntime-gpu<1.27: ORT <1.27 on PyPI is built against CUDA 12, but
-# ORT 1.27+ switched to CUDA 13 (links cublasLt64_13.dll etc., needs a newer
-# driver floor, drops Maxwell/Pascal/Volta). Without the cap a fresh resolve grabs
-# 1.27, which fails to load its CUDA EP against these cu12 DLLs and silently falls
-# back to CPU. NVIDIA drivers are backward-compatible, so users with newer drivers
-# still work fine on the cu12 libs.
-# Code must call `onnxruntime.preload_dlls(directory="")` before creating a session
-# so ORT finds these pip-installed DLLs — skellytracker already does this.
-onnx-cuda = [
-    "onnxruntime-gpu<1.27; sys_platform != 'darwin'",
-    "nvidia-cuda-runtime-cu12; sys_platform != 'darwin'",
-    "nvidia-cublas-cu12; sys_platform != 'darwin'",
-    "nvidia-cufft-cu12; sys_platform != 'darwin'",
-    "nvidia-cudnn-cu12; sys_platform != 'darwin'",
-]
-
-# NVIDIA GPU via CUDA 12 + TensorRT (2-5x faster than CUDA EP alone).
-# First run compiles TRT engines (1-5 min); cached thereafter.
-# tensorrt is pinned to the 10.x line: onnxruntime-gpu<1.27's bundled TensorRT EP
-# is built against the TensorRT 10.x ABI (it loads nvinfer_10.dll). Letting this
-# float to TensorRT 11.x (released 2026 Q2) installs nvinfer_11.dll instead, so
-# the EP fails to load with "nvinfer_10.dll is missing" and silently falls back
-# to CUDA/CPU.
-# It must also be the *cu12* distribution, not the `tensorrt` meta-package: that
-# meta-package now resolves to the CUDA 13 build (tensorrt-cu13), whose
-# nvinfer_10.dll links cudart64_13/cublas64_13 while everything else in this
-# extra is CUDA 12. The version pin alone looks satisfied, then nvinfer_10.dll
-# fails to load for a *different* missing DLL and you get the same silent
-# fallback the pin above exists to prevent.
-onnx-trt = [
-    "onnxruntime-gpu<1.27; sys_platform != 'darwin'",
-    "nvidia-cuda-runtime-cu12; sys_platform != 'darwin'",
-    "nvidia-cublas-cu12; sys_platform != 'darwin'",
-    "nvidia-cufft-cu12; sys_platform != 'darwin'",
-    "nvidia-cudnn-cu12; sys_platform != 'darwin'",
-    "tensorrt-cu12>=10,<11; sys_platform != 'darwin'",
-]
-
-# Any GPU on Windows via DirectML (AMD, Intel, NVIDIA, Qualcomm). No CUDA needed.
-onnx-directml = ["onnxruntime-directml; sys_platform == 'win32'"]
-
-# ── Convenience bundles ───────────────────────────────────────────────────────
-# mediapipe + onnx + the matching ONNX session backend.
-
-all-cpu      = ["skellytracker[mediapipe,onnx,onnx-cpu]"]
-all-cuda     = ["skellytracker[mediapipe,onnx,onnx-cuda]"]
-all-trt      = ["skellytracker[mediapipe,onnx,onnx-trt]"]
-all-directml = ["skellytracker[mediapipe,onnx,onnx-directml]"]
-
-# Recommended installs — sensible defaults for the most common hardware targets.
-# CPU/Mac users (includes CoreML on Apple Silicon): uv sync --extra recommended-cpu
-recommended-cpu  = ["skellytracker[all-cpu]"]
-# NVIDIA GPU users (TensorRT for best performance): uv sync --extra recommended-cuda
-recommended-cuda = ["skellytracker[all-trt]"]
+mediapipe = ["mediapipe==1.2.2"]
 
 # Dev-only tooling: `uv sync` (installed by default via default-groups)
 [dependency-groups]
@@ -166,14 +97,84 @@ dev = [
     "poethepoet>=0.32.0",
     "pytest",
     "ruff",
-    "skellyforge",
 ]
+# The EP wheels. This is the one place to edit a version of an EP wheel (ADR-J6N5).
+# Before a change, load the skill `change-ep-versions`. After a change, run `uv lock` and
+# `uv run python tools/ep_catalog.py --refresh`. Commit `pyproject.toml`, `uv.lock` and
+# `skellytracker/core/eps/ep_lock.yaml` together.
+# The first entry of a group is the plugin wheel. The order of a group is the wheel order of its
+# pack. A default `uv sync` installs no such group: `skellytracker-eps install` puts a pack in the EP store.
+ep-cuda = [
+    "onnxruntime-ep-cuda13==0.2.0 ; sys_platform != 'darwin'",
+    # Linux only: `libcudart.so.13`. On Windows the NVIDIA driver gives the CUDA runtime.
+    "nvidia-cuda-runtime==13.4.92 ; sys_platform == 'linux'",
+    "nvidia-cublas==13.8.0.4 ; sys_platform != 'darwin'",
+    "nvidia-cudnn-cu13==9.27.0.42 ; sys_platform != 'darwin'",
+]
+ep-trt-rtx = ["onnxruntime-ep-nv-tensorrt-rtx-cu13==0.5.0 ; sys_platform != 'darwin'"]
+ep-migraphx = [
+    "onnxruntime-ep-migraphx==1.0.0+rocm10.2.0 ; sys_platform == 'linux'",
+    "migraphx-libs==2.19.0+rocm10.2.0 ; sys_platform == 'linux'",
+    # The ROCm libraries of the pack: the host needs only the kernel driver. An install takes the two base wheels
+    # and the one device wheel of the GPU (`GpuInfo.amd_gfx_target`). The 15 device wheels are the GPUs of the
+    # support list of AMD for ROCm 10.2.
+    "rocm-sdk-core==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-libraries==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx1200==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx1201==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx1100==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx1101==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx1102==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx1103==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx1150==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx1151==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx1152==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx1153==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx1030==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx908==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx90a==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx942==10.2.0 ; sys_platform == 'linux'",
+    "rocm-sdk-device-gfx950==10.2.0 ; sys_platform == 'linux'",
+]
+# The test pack of `selftest` in CI. It is never offered to a user.
+ep-openvino = ["onnxruntime-ep-openvino==1.8.1 ; sys_platform != 'darwin'"]
+
+# An EP index gives only the packages that `[tool.uv.sources]` names.
+[[tool.uv.index]]
+name = "ort-cuda-13"
+# The Azure feed is the only source of the cuda plugin wheel. There is no mirror.
+url = "https://aiinfra.pkgs.visualstudio.com/PublicPackages/_packaging/onnxruntime-cuda-13/pypi/simple/"
+explicit = true
+
+# AMD publishes the MIGraphX EP wheels and the MIGraphX library wheels only on its own indexes. The pages give no sha256.
+[[tool.uv.index]]
+name = "amd-ort"
+url = "https://stable.repo.amd.com/rocm/onnxruntime/whl-next/"
+explicit = true
+
+[[tool.uv.index]]
+name = "amd-migraphx"
+url = "https://stable.repo.amd.com/rocm/migraphx/whl-next/"
+explicit = true
+
+[[tool.uv.index]]
+name = "amd-rocm"
+url = "https://stable.repo.amd.com/rocm/whl-next/"
+explicit = true
 
 [tool.uv]
+# The lock must hold one ONNX Runtime version. The MIGraphX EP wheel declares `onnxruntime~=1.29`.
+override-dependencies = ["onnxruntime==1.30.0 ; sys_platform != 'win32'"]
 package = true
 default-groups = ["dev"]
+# Intel Mac is not supported. A required environment fails the lock when a wheel is missing.
 environments = [
-    "sys_platform == 'darwin'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
+required-environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
     "sys_platform == 'linux' and platform_machine == 'x86_64'",
     "sys_platform == 'win32' and platform_machine == 'AMD64'",
 ]
@@ -182,15 +183,6 @@ environments = [
 # which provides a superset of opencv-python; having both installed causes a
 # file-collision error.
 exclude-dependencies = ["opencv-python"]
-
-conflicts = [
-    [
-        { extra = "onnx-cpu" },
-        { extra = "onnx-cuda" },
-        { extra = "onnx-trt" },
-        { extra = "onnx-directml" },
-    ],
-]
 
 [project.urls]
 Homepage = "https://github.com/freemocap/skellytracker"
@@ -208,22 +200,48 @@ push = true
 
 [tool.ruff.lint]
 extend-select = ["B", "S", "C4", "ISC", "PERF"]
+# beartype checks each call at run time, and there `float` refuses an int: `int | float` is not redundant.
+ignore = [
+    "PYI041",
+    "SIM118",  # `keys()` of the EP catalog is a method of a class that is not a mapping.
+]
 
 [tool.ruff.lint.per-file-ignores]
 "*/tests/*" = ["S101"]
+"skellytracker/_pyinstaller/hook-*.py" = ["N999"]  # PyInstaller sets the name of a hook file
+"skellytracker/core/pipelines/node_types.py" = ["RUF012"]  # `NodeType` declares each class attribute as a ClassVar
+
+[project.entry-points.pyinstaller40]
+hook-dirs = "skellytracker._pyinstaller:get_hook_dirs"
+tests = "skellytracker._pyinstaller:get_PyInstaller_tests"
 
 [project.scripts]
 skellytracker = "skellytracker.__main__:cli_main"
 skellytracker_blendshapes = "skellytracker.scripts.blendshapes_to_csv:main"
+skellytracker-eps = "skellytracker.core.eps.cli:main"
 
 [tool.uv.sources]
 skellytracker-rust = { path = "skellytracker-rust" }
-skellyforge = { path = "../skellyforge", editable = true }
-skellylogs = { path = "../utils/skellylogs", editable = true }
-
-[[tool.uv.index]]
-name = "nvidia"
-url = "https://pypi.nvidia.com"
+onnxruntime-ep-cuda13 = { index = "ort-cuda-13" }
+onnxruntime-ep-migraphx = { index = "amd-ort" }
+migraphx-libs = { index = "amd-migraphx" }
+rocm-sdk-core = { index = "amd-rocm" }
+rocm-sdk-libraries = { index = "amd-rocm" }
+rocm-sdk-device-gfx1200 = { index = "amd-rocm" }
+rocm-sdk-device-gfx1201 = { index = "amd-rocm" }
+rocm-sdk-device-gfx1100 = { index = "amd-rocm" }
+rocm-sdk-device-gfx1101 = { index = "amd-rocm" }
+rocm-sdk-device-gfx1102 = { index = "amd-rocm" }
+rocm-sdk-device-gfx1103 = { index = "amd-rocm" }
+rocm-sdk-device-gfx1150 = { index = "amd-rocm" }
+rocm-sdk-device-gfx1151 = { index = "amd-rocm" }
+rocm-sdk-device-gfx1152 = { index = "amd-rocm" }
+rocm-sdk-device-gfx1153 = { index = "amd-rocm" }
+rocm-sdk-device-gfx1030 = { index = "amd-rocm" }
+rocm-sdk-device-gfx908 = { index = "amd-rocm" }
+rocm-sdk-device-gfx90a = { index = "amd-rocm" }
+rocm-sdk-device-gfx942 = { index = "amd-rocm" }
+rocm-sdk-device-gfx950 = { index = "amd-rocm" }
 
 # =============================================================================
 # Task runner (poethepoet)
@@ -244,6 +262,8 @@ testpaths = ["skellytracker/tests"]
 addopts = "--capture=sys"
 markers = [
     "video: tests that run inference over real video frames (slow, requires test recording)",
+    "ep_pack: tests that download and register an EP pack (the ep_pack CI job)",
+    "pyinstaller: tests that freeze an app with PyInstaller (slow)",
 ]
 
 [tool.poe.tasks]
@@ -254,3 +274,41 @@ test      = { cmd = "pytest", help = "Run full test suite" }
 test-fast = { cmd = "pytest -m 'not video'", help = "Run tests excluding slow video tests" }
 test-reference = { cmd = "pytest skellytracker/tests/test_rtmpose_video.py skellytracker/tests/test_yolox_video.py skellytracker/tests/test_mediapipe_video.py skellytracker/tests/test_mediapipe_detectors.py -v --fail-on-skip -p no:cacheprovider", env = { SKELLYTRACKER_TEST_PROVIDERS = "cpu,cuda" }, help = "Validate reference data on CPU and CUDA, plus MediaPipe" }
 benchmark-reference = { cmd = "python -m skellytracker.tests.benchmark_providers", help = "Benchmark CPU and CUDA on all reference cameras; save results under .test-artifacts" }
+
+# The conformance suites of skellyspecs that this package runs (implementer-guide.md of skellyspecs).
+# `repository` becomes the address of the freemocap organization when the repository is published there.
+[tool.skellyspecs]
+repository = "https://github.com/domisjustanumber/skellyspecs"
+commit = "67da0589c3296ec84f48f650d6b575bc3cdbe409"
+
+[[tool.skellyspecs.suite]]
+name = "model-sidecars"
+path = "model-sidecars/tests/conformance"
+adapter = "skellytracker.tests.spec.spec_adapter"
+expected = "skellytracker/tests/spec/spec_expected.toml"
+
+[[tool.skellyspecs.suite]]
+name = "model-sidecars-old-resize"
+path = "model-sidecars/tests/conformance"
+adapter = "skellytracker.tests.spec.spec_adapter_old_resize"
+expected = "skellytracker/tests/spec/spec_expected_old_resize.toml"
+pytest_args = ["-k", "pre.resize.letterbox or pre.resize.fit"]
+
+[[tool.skellyspecs.suite]]
+name = "tracker-pipelines"
+path = "tracker-pipelines/tests/conformance"
+adapter = "skellytracker.tests.spec.spec_adapter"
+
+# The exporters write the sidecars, so model-sidecars has no `writes`.
+[[tool.skellyspecs.format]]
+id = "model-sidecars"
+reads = [2]
+
+[[tool.skellyspecs.format]]
+id = "tracker-pipelines"
+writes = "2.0.0-alpha.2"
+reads = [2]
+written_in = [
+    "skellytracker/core/pipelines/loading.py",
+    "skellytracker/core/model_zoo/pipelines/yolox-rtmw-wholebody.pipeline.yaml",
+]

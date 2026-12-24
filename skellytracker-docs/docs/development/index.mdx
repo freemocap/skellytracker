@@ -14,11 +14,10 @@ Running skellytracker from source.
 ## Install with dev dependencies
 
 ```bash
-# CPU backends (includes CoreML on Apple Silicon)
-uv sync --extra recommended-cpu
+uv sync --all-extras
 
-# Or, for NVIDIA GPU with TensorRT:
-uv sync --extra recommended-cuda
+# A GPU execution provider for an NVIDIA GPU, into the EP store of the user
+uv run skellytracker-eps install
 ```
 
 ## Tests

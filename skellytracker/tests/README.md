@@ -15,22 +15,21 @@ an isolated-process check that reports native crashes as test failures.
 From the repository root, the normal entry points are:
 
 ```powershell
-uv run --extra all-cuda poe test-reference
-uv run --extra all-cuda poe benchmark-reference
+uv run --all-extras poe test-reference
+uv run --all-extras poe benchmark-reference
 ```
 
 These find the prepared `freemocap_test_data` recording in `~/freemocap_data/testing/`
 automatically. The test command runs CPU and CUDA explicitly, plus MediaPipe checks.
 The benchmark command compares CPU and CUDA across all cameras. If the environment
-is already activated and configured with `all-cuda`, `poe test-reference` and
-`poe benchmark-reference` work directly. The `--extra all-cuda` on `uv run` preserves
+is already activated and holds the `cuda` EP pack, `poe test-reference` and
+`poe benchmark-reference` work directly. The `--all-extras` on `uv run` preserves
 the inference dependencies when uv synchronizes the environment.
 
 The commands below describe optional overrides, not required setup.
 
-On an NVIDIA machine, `uv sync --locked --extra all-cuda` installs the GPU
-runtime, which also supports CPU execution. Do not combine `all-cpu` and
-`all-cuda` in the same environment. Installation is a separate environment step.
+On an NVIDIA machine, `uv run skellytracker-eps install cuda` installs the GPU
+runtime. Installation is a separate environment step.
 
 The YOLOX and RTMPose image/video session fixtures accept a provider matrix.
 With no environment setting they retain automatic provider selection. To test

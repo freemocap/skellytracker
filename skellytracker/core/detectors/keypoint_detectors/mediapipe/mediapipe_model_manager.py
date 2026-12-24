@@ -10,6 +10,8 @@ from pathlib import Path
 import requests
 from filelock import FileLock
 
+from skellytracker.core.model_spec import artifacts
+
 logger = logging.getLogger(__name__)
 
 CACHE_DIR = Path.home() / ".freemocap" / "skellytracker-models"
@@ -29,6 +31,7 @@ POSE_MODEL_URLS: dict[MediapipePoseModelComplexity, str] = {
 
 HAND_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
 FACE_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+HOLISTIC_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/holistic_landmarker/holistic_landmarker/float16/1/holistic_landmarker.task"
 
 
 def _download_model(url: str, target_path: Path) -> None:
@@ -69,8 +72,13 @@ def _filename_from_url(url: str) -> str:
 
 
 def get_model_path(url: str) -> Path:
-    """Return local path for a model, downloading it if not already cached."""
+    """Return local path for a model, downloading it if it is not in the cache.
+
+    A file of `mediapipe/` in the bundled folder of an application (`artifacts.bundled_root()`) goes first.
+    """
     filename = _filename_from_url(url)
+    if (bundled := artifacts.bundled_path("mediapipe", filename)) is not None:
+        return bundled
     local_path = CACHE_DIR / filename
 
     if local_path.exists():
@@ -95,3 +103,7 @@ def get_hand_model_path() -> Path:
 
 def get_face_model_path() -> Path:
     return get_model_path(url=FACE_MODEL_URL)
+
+
+def get_holistic_model_path() -> Path:
+    return get_model_path(url=HOLISTIC_MODEL_URL)

@@ -121,12 +121,11 @@ def pytest_configure(config: pytest.Config) -> None:
     if os.environ.get("SKELLYTRACKER_TEST_PROVIDERS") is not None:
         from skellytracker.tests.onnx_provider_checks import requested_providers
         try:
-            import onnxruntime as ort
+            from skellytracker.core.sessions.ort_session_utils import provider_loads
             providers = requested_providers()
         except (ImportError, ValueError) as error:
             raise pytest.UsageError(f"Cannot run explicit provider matrix: {error}") from error
-        names = {"cpu": "CPUExecutionProvider", "cuda": "CUDAExecutionProvider"}
-        missing = [p for p in providers if names[p] not in ort.get_available_providers()]
+        missing = [p for p in providers if not provider_loads(p)]
         if missing:
             raise pytest.UsageError(f"Requested execution providers are unavailable: {missing}")
 
@@ -138,6 +137,16 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=False,
         help="Fail (rather than skip) any test that would otherwise be skipped.",
     )
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Deselect the `ep_pack` tests, which use the network, unless the `-m` expression names the marker."""
+    if "ep_pack" in (config.getoption("-m", default="") or ""):
+        return
+    removed = [item for item in items if item.get_closest_marker("ep_pack")]
+    if removed:
+        items[:] = [item for item in items if item not in removed]
+        config.hook.pytest_deselected(items=removed)
 
 
 @pytest.hookimpl(hookwrapper=True)

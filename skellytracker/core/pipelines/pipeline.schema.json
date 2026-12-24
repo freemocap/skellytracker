@@ -1,0 +1,1822 @@
+{
+  "$defs": {
+    "AssignKeypointsNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/AssignKeypointsParams"
+        },
+        "type": {
+          "const": "assign_keypoints",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "params"
+      ],
+      "title": "AssignKeypointsNode",
+      "type": "object"
+    },
+    "AssignKeypointsParams": {
+      "additionalProperties": false,
+      "properties": {
+        "map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Target point to slot point `<slot>/<point>`, where `<point>` is a point of `source`. A present slot point replaces the target point.",
+          "set_during_run": false,
+          "source": "ADR-KW76 item 4",
+          "title": "Map",
+          "type": "object"
+        },
+        "max_distance": {
+          "description": "The largest anchor distance, as a part of the diagonal of the box around the present points of the target row.",
+          "exclusiveMinimum": 0.0,
+          "set_during_run": true,
+          "source": "ADR-KW76 item 6",
+          "title": "Max Distance",
+          "type": "number"
+        },
+        "slots": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Slot name to the target point that anchors the slot, for example `left_hand: body/left_wrist`. A slot with the name of a group of `target` replaces that group. A slot with another name adds a group.",
+          "minProperties": 1,
+          "set_during_run": false,
+          "source": "ADR-KW76 items 2 and 3",
+          "title": "Slots",
+          "type": "object"
+        },
+        "source_anchor": {
+          "description": "The point of `source` that the node compares with the slot anchors, for example `hand/root`.",
+          "set_during_run": false,
+          "source": "ADR-KW76 item 6",
+          "title": "Source Anchor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slots",
+        "source_anchor",
+        "max_distance"
+      ],
+      "title": "AssignKeypointsParams",
+      "type": "object"
+    },
+    "AssociateNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/AssociateParams"
+        },
+        "type": {
+          "const": "associate",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "AssociateNode",
+      "type": "object"
+    },
+    "AssociateParams": {
+      "additionalProperties": false,
+      "properties": {
+        "iou_weight": {
+          "default": 0.5,
+          "description": "The weight of the box cost in the match cost.",
+          "minimum": 0.0,
+          "set_during_run": false,
+          "source": "upstream `MultiPersonTrackingConfig.iou_weight`",
+          "title": "Iou Weight",
+          "type": "number"
+        },
+        "keypoint_distance_px": {
+          "default": 200.0,
+          "description": "The mean point distance, in pixels, that gives the point cost 1.",
+          "exclusiveMinimum": 0.0,
+          "set_during_run": false,
+          "source": "upstream `keypoint_distance_cost_matrix(normalization_px=200.0)`",
+          "title": "Keypoint Distance Px",
+          "type": "number"
+        },
+        "keypoint_min_score": {
+          "default": 0.3,
+          "description": "The point cost uses a point only when its score is at least this value in the track and in the row.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "set_during_run": false,
+          "source": "upstream `keypoint_distance_cost_matrix(confidence_threshold=0.3)`",
+          "title": "Keypoint Min Score",
+          "type": "number"
+        },
+        "keypoint_weight": {
+          "default": 0.5,
+          "description": "The weight of the point cost in the match cost.",
+          "minimum": 0.0,
+          "set_during_run": false,
+          "source": "upstream `MultiPersonTrackingConfig.keypoint_weight`",
+          "title": "Keypoint Weight",
+          "type": "number"
+        },
+        "max_age": {
+          "default": 10,
+          "description": "A track with no match on more than this many frames in a row ends.",
+          "minimum": 0,
+          "set_during_run": false,
+          "source": "upstream `MultiPersonTrackingConfig.max_age`",
+          "title": "Max Age",
+          "type": "integer"
+        },
+        "max_match_cost": {
+          "default": 0.8,
+          "description": "A pair with a higher cost does not match.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "set_during_run": false,
+          "source": "upstream `MultiPersonTrackingConfig.max_match_cost`",
+          "title": "Max Match Cost",
+          "type": "number"
+        },
+        "predict_max_gap_ms": {
+          "default": 500.0,
+          "description": "The node predicts the position of a track only when its last match is at most this many milliseconds old.",
+          "minimum": 0.0,
+          "set_during_run": false,
+          "source": "upstream `HandTrack.predicted`",
+          "title": "Predict Max Gap Ms",
+          "type": "number"
+        },
+        "side_vote_frames": {
+          "default": 5,
+          "description": "The side of a track is the most common side of its last this-many matches. 1: the side of the frame.",
+          "minimum": 1,
+          "set_during_run": false,
+          "source": "upstream `HandTrack.sides` (`deque(maxlen=5)`)",
+          "title": "Side Vote Frames",
+          "type": "integer"
+        }
+      },
+      "title": "AssociateParams",
+      "type": "object"
+    },
+    "BboxAreaCollapseCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "const": "bbox_area_collapse",
+          "description": "Fails when the box around the points is much smaller than the box.",
+          "title": "Check",
+          "type": "string"
+        },
+        "expand_ratio": {
+          "default": 1.1,
+          "description": "Multiplies the width and the height of the box around the points.",
+          "exclusiveMinimum": 0.0,
+          "title": "Expand Ratio",
+          "type": "number"
+        },
+        "min_area_ratio": {
+          "default": 0.25,
+          "description": "The lowest ratio of the two areas that passes.",
+          "minimum": 0.0,
+          "title": "Min Area Ratio",
+          "type": "number"
+        },
+        "min_score": {
+          "default": 0.0,
+          "description": "Only a point with this score or more counts. 0: each valid point counts.",
+          "minimum": 0.0,
+          "title": "Min Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "check"
+      ],
+      "title": "BboxAreaCollapseCheck",
+      "type": "object"
+    },
+    "BoxMissingCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "const": "box_missing",
+          "description": "Fails when the row of `previous_boxes` is missing.",
+          "title": "Check",
+          "type": "string"
+        }
+      },
+      "required": [
+        "check"
+      ],
+      "title": "BoxMissingCheck",
+      "type": "object"
+    },
+    "BoxesFromPointsNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/BoxesFromPointsParams"
+        },
+        "type": {
+          "const": "boxes_from_points",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "BoxesFromPointsNode",
+      "type": "object"
+    },
+    "BoxesFromPointsParams": {
+      "additionalProperties": false,
+      "properties": {
+        "alignment_end": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The end point of the alignment rule.",
+          "set_during_run": false,
+          "source": "ADR-7NY2 item 6",
+          "title": "Alignment End"
+        },
+        "alignment_start": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The start point of the alignment rule.",
+          "set_during_run": false,
+          "source": "ADR-7NY2 item 6",
+          "title": "Alignment Start"
+        },
+        "derived_points": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              }
+            ]
+          },
+          "description": "Derived point name to derivation, in the map form of the sidecar `keypoint.derived_points`: passthrough, mean or weighted.",
+          "set_during_run": false,
+          "source": "ADR-7NY2 item 6; ADR-88WQ item 6",
+          "title": "Derived Points",
+          "type": "object"
+        },
+        "expand_ratio": {
+          "default": 1.0,
+          "description": "Multiply the width and the height by this value.",
+          "exclusiveMinimum": 0.0,
+          "set_during_run": true,
+          "source": "MediaPipe RectTransformationCalculator scale default; ADR-88WQ item 4",
+          "title": "Expand Ratio",
+          "type": "number"
+        },
+        "min_previous_ratio": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The smallest width and height, as a part of the box of `previous_boxes`. Empty: no floor.",
+          "set_during_run": true,
+          "source": "BBoxPolicyConfig.min_shrink_ratio_per_frame; ADR-RA0E item 3",
+          "title": "Min Previous Ratio"
+        },
+        "min_reference_ratio": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The smallest width and height, as a part of the box of `reference_boxes`. Empty: no floor.",
+          "set_during_run": true,
+          "source": "BBoxPolicyConfig.min_detected_bbox_ratio; ADR-RA0E item 3",
+          "title": "Min Reference Ratio"
+        },
+        "min_size_px": {
+          "default": 0.0,
+          "description": "The smallest width and height, in source-image pixels.",
+          "minimum": 0.0,
+          "set_during_run": true,
+          "source": "BBoxPolicyConfig.min_bbox_size_px; ADR-RA0E item 3",
+          "title": "Min Size Px",
+          "type": "number"
+        },
+        "points": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                ]
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The points of the box. A list of names is one point with aliases: the first present name counts. Empty: each present point of the input.",
+          "set_during_run": false,
+          "source": "ADR-7NY2 item 6; ADR-RA0E item 2",
+          "title": "Points"
+        },
+        "score_threshold": {
+          "default": 0.0,
+          "description": "A point counts only when its score is greater than this value.",
+          "minimum": 0.0,
+          "set_during_run": true,
+          "source": "ADR-7NY2 item 6; ADR-88WQ item 6",
+          "title": "Score Threshold",
+          "type": "number"
+        },
+        "shift_x": {
+          "default": 0.0,
+          "description": "Shift along the box x axis, in box widths.",
+          "set_during_run": true,
+          "source": "MediaPipe RectTransformationCalculator default",
+          "title": "Shift X",
+          "type": "number"
+        },
+        "shift_y": {
+          "default": 0.0,
+          "description": "Shift along the box y axis, in box heights.",
+          "set_during_run": true,
+          "source": "MediaPipe RectTransformationCalculator default",
+          "title": "Shift Y",
+          "type": "number"
+        },
+        "size_rule": {
+          "default": "bounds",
+          "description": "`bounds`: the box around the points. `alignment`: centre at the start point, size 2 \u00d7 the distance from start to end.",
+          "enum": [
+            "bounds",
+            "alignment"
+          ],
+          "set_during_run": false,
+          "source": "MediaPipe AlignmentPointsRectsCalculator; ADR-7NY2 item 6",
+          "title": "Size Rule",
+          "type": "string"
+        },
+        "square_long": {
+          "default": false,
+          "description": "Make the box square with its longer side.",
+          "set_during_run": true,
+          "source": "MediaPipe RectTransformationCalculator default",
+          "title": "Square Long",
+          "type": "boolean"
+        },
+        "target_rotation_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The rotation target in degrees. Empty: rotation `none`, an axis-aligned box.",
+          "set_during_run": false,
+          "source": "MediaPipe rect rotation; ADR-7NY2 item 6",
+          "title": "Target Rotation Deg"
+        }
+      },
+      "title": "BoxesFromPointsParams",
+      "type": "object"
+    },
+    "FirstOfNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "description": "A list of `<node>.<port>`, each with an optional `@prev`. At least one item.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "params": {
+          "$ref": "#/$defs/NoParams"
+        },
+        "type": {
+          "const": "first_of",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "FirstOfNode",
+      "type": "object"
+    },
+    "FlagWhenNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/FlagWhenParams"
+        },
+        "type": {
+          "const": "flag_when",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "params"
+      ],
+      "title": "FlagWhenNode",
+      "type": "object"
+    },
+    "FlagWhenParams": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "description": "The test on all present rows of `value`, as step 2 of `gate`: `is_empty`, `is_present` or `score_above`.",
+          "enum": [
+            "is_present",
+            "is_empty",
+            "score_above"
+          ],
+          "set_during_run": false,
+          "source": "ADR-9HTX item 8",
+          "title": "Mode",
+          "type": "string"
+        },
+        "points": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "score_above on a keypoints `value`: the points whose scores count. Empty: each point of the row.",
+          "set_during_run": false,
+          "source": "ADR-HB6X",
+          "title": "Points"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The score threshold of the mode `score_above`.",
+          "set_during_run": true,
+          "source": "ADR-9HTX item 8",
+          "title": "Threshold"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "FlagWhenParams",
+      "type": "object"
+    },
+    "GateNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/GateParams"
+        },
+        "type": {
+          "const": "gate",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "params"
+      ],
+      "title": "GateNode",
+      "type": "object"
+    },
+    "GateParams": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "description": "Pass `value` when `condition` is empty, is present, or has a score greater than `threshold` (a boxes or keypoints condition), or when the flag `condition` is true or false.",
+          "enum": [
+            "is_empty",
+            "is_present",
+            "score_above",
+            "is_true",
+            "is_false"
+          ],
+          "set_during_run": false,
+          "source": "ADR-7NY2 item 6; ADR-9HTX item 9",
+          "title": "Mode",
+          "type": "string"
+        },
+        "points": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "score_above on a keypoints `condition`: the points whose scores count. Empty: each point of the row.",
+          "set_during_run": false,
+          "source": "ADR-HB6X",
+          "title": "Points"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The score threshold of the mode `score_above`.",
+          "set_during_run": true,
+          "source": "ADR-7NY2 item 6; ADR-88WQ item 6",
+          "title": "Threshold"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "title": "GateParams",
+      "type": "object"
+    },
+    "HoldBoxesNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/HoldBoxesParams"
+        },
+        "type": {
+          "const": "hold_boxes",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "HoldBoxesNode",
+      "type": "object"
+    },
+    "HoldBoxesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "keypoint_margin": {
+          "default": -0.1,
+          "description": "Each previous point must be inside the new box grown by this part (negative: shrunk).",
+          "set_during_run": true,
+          "source": "MediaPipe Holistic hand RoiTrackingCalculator (face: -0.2)",
+          "title": "Keypoint Margin",
+          "type": "number"
+        },
+        "max_offset": {
+          "default": 0.2,
+          "description": "The largest x and y offset, as a part of the new box size.",
+          "minimum": 0.0,
+          "set_during_run": true,
+          "source": "MediaPipe Holistic hand RoiTrackingCalculator (face: 0.1)",
+          "title": "Max Offset",
+          "type": "number"
+        },
+        "max_rotation_deg": {
+          "default": 40.0,
+          "description": "Keep the previous box only when the rotation differs by this much or less.",
+          "minimum": 0.0,
+          "set_during_run": true,
+          "source": "MediaPipe Holistic hand RoiTrackingCalculator (face: 15)",
+          "title": "Max Rotation Deg",
+          "type": "number"
+        },
+        "max_size_change": {
+          "default": 0.4,
+          "description": "The largest width and height difference, as a part of the new box size.",
+          "minimum": 0.0,
+          "set_during_run": true,
+          "source": "MediaPipe Holistic hand RoiTrackingCalculator (face: 0.3)",
+          "title": "Max Size Change",
+          "type": "number"
+        }
+      },
+      "title": "HoldBoxesParams",
+      "type": "object"
+    },
+    "Instrumentation": {
+      "additionalProperties": false,
+      "properties": {
+        "taps": {
+          "description": "The record and replay taps.",
+          "items": {
+            "$ref": "#/$defs/Tap"
+          },
+          "title": "Taps",
+          "type": "array"
+        },
+        "timing_spans": {
+          "description": "`<node>.<span>`, `pipeline.run`, `frame.decode` or `frame.upload`. Empty: no timing span is on.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Timing Spans",
+          "type": "array"
+        }
+      },
+      "title": "Instrumentation",
+      "type": "object"
+    },
+    "KalmanKeypointFilter": {
+      "additionalProperties": false,
+      "properties": {
+        "measurement_noise": {
+          "default": 10.0,
+          "description": "kalman: the measurement noise, in px\u00b2.",
+          "exclusiveMinimum": 0.0,
+          "set_during_run": true,
+          "source": "KalmanKeypointSmoothingConfig",
+          "title": "Measurement Noise",
+          "type": "number"
+        },
+        "method": {
+          "const": "kalman",
+          "description": "The filter method.",
+          "set_during_run": false,
+          "source": "KeypointSmoothingConfig.kind; ADR-HB6X",
+          "title": "Method",
+          "type": "string"
+        },
+        "process_noise_pos": {
+          "default": 30.0,
+          "description": "kalman: the process noise of the position, in px\u00b2 per second.",
+          "exclusiveMinimum": 0.0,
+          "set_during_run": true,
+          "source": "KalmanKeypointSmoothingConfig (1 px\u00b2 per frame at 30 fps)",
+          "title": "Process Noise Pos",
+          "type": "number"
+        },
+        "process_noise_vel": {
+          "default": 2700.0,
+          "description": "kalman: the process noise of the velocity, in (px/s)\u00b2 per second.",
+          "exclusiveMinimum": 0.0,
+          "set_during_run": true,
+          "source": "KalmanKeypointSmoothingConfig (0.1 (px/frame)\u00b2 per frame at 30 fps)",
+          "title": "Process Noise Vel",
+          "type": "number"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "title": "KalmanKeypointFilter",
+      "type": "object"
+    },
+    "KeypointsWithinBboxRatioCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "const": "keypoints_within_bbox_ratio",
+          "description": "Fails when too few of the valid points are inside the box.",
+          "title": "Check",
+          "type": "string"
+        },
+        "threshold": {
+          "default": 0.5,
+          "description": "The lowest part of the valid points inside the box that passes.",
+          "minimum": 0.0,
+          "title": "Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "check"
+      ],
+      "title": "KeypointsWithinBboxRatioCheck",
+      "type": "object"
+    },
+    "MediapipeTasksNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/MediapipeTasksParams"
+        },
+        "type": {
+          "const": "mediapipe_tasks",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "params"
+      ],
+      "title": "MediapipeTasksNode",
+      "type": "object"
+    },
+    "MediapipeTasksParams": {
+      "additionalProperties": false,
+      "properties": {
+        "max_instances": {
+          "default": 1,
+          "description": "`num_poses`, `num_hands` or `num_faces`. Holistic is single person: 1.",
+          "minimum": 1,
+          "set_during_run": false,
+          "source": "MediaPipe `num_poses`, `num_hands`, `num_faces` (Tasks default 1); ADR-V7GZ item 4",
+          "title": "Max Instances",
+          "type": "integer"
+        },
+        "min_detection_score": {
+          "default": 0.5,
+          "description": "The minimum detection score (Holistic: the pose and the face detection).",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "set_during_run": false,
+          "source": "MediaPipe `min_*_detection_confidence` (Tasks default 0.5)",
+          "title": "Min Detection Score",
+          "type": "number"
+        },
+        "min_presence_score": {
+          "default": 0.5,
+          "description": "The minimum presence score (Holistic: the landmark score of each part).",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "set_during_run": false,
+          "source": "MediaPipe `min_*_presence_confidence`, Holistic `min_*_landmarks_confidence` (Tasks default 0.5)",
+          "title": "Min Presence Score",
+          "type": "number"
+        },
+        "min_tracking_score": {
+          "default": 0.5,
+          "description": "The minimum tracking score in VIDEO mode. Holistic has no tracking option.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "set_during_run": false,
+          "source": "MediaPipe `min_tracking_confidence` (Tasks default 0.5)",
+          "title": "Min Tracking Score",
+          "type": "number"
+        },
+        "size": {
+          "default": "heavy",
+          "description": "The model size of the pose landmarker. Only the variant `body` takes it (V-node.mediapipe_tasks-2).",
+          "enum": [
+            "lite",
+            "full",
+            "heavy"
+          ],
+          "set_during_run": false,
+          "source": "MediaPipe asset `pose_landmarker_<size>`; MediapipePoseDetectorConfig.model_complexity",
+          "title": "Size",
+          "type": "string"
+        },
+        "variant": {
+          "description": "The Tasks landmarker: pose (`body`), hand, face or holistic.",
+          "enum": [
+            "body",
+            "hand",
+            "face",
+            "holistic"
+          ],
+          "set_during_run": false,
+          "source": "ADR-V7GZ item 4; ADR-88WQ item 4",
+          "title": "Variant",
+          "type": "string"
+        }
+      },
+      "required": [
+        "variant"
+      ],
+      "title": "MediapipeTasksParams",
+      "type": "object"
+    },
+    "MergeNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/MergeParams"
+        },
+        "type": {
+          "const": "merge",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "params"
+      ],
+      "title": "MergeNode",
+      "type": "object"
+    },
+    "MergeParams": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "description": "The layout of groups of the output. `wholebody`: `body`, `feet`, `face`, `left_hand`, `right_hand`, as `COCO_WholeBody`. `holistic`: `body`, `right_hand`, `left_hand`, `face`, as MediaPipe Holistic.",
+          "enum": [
+            "wholebody",
+            "holistic"
+          ],
+          "set_during_run": false,
+          "source": "ADR-9HTX item 11",
+          "title": "Format",
+          "type": "string"
+        },
+        "map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Output point to part point `<part>/<point>`, for example `body/left_wrist: left_hand/root`. A present part point replaces the output point.",
+          "set_during_run": false,
+          "source": "ADR-9HTX item 11",
+          "title": "Map",
+          "type": "object"
+        }
+      },
+      "required": [
+        "format"
+      ],
+      "title": "MergeParams",
+      "type": "object"
+    },
+    "MinKeypointScoreCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "const": "min_keypoint_score",
+          "description": "Fails when the mean score of the valid points is too low.",
+          "title": "Check",
+          "type": "string"
+        },
+        "threshold": {
+          "default": 0.3,
+          "description": "The lowest mean score that passes.",
+          "minimum": 0.0,
+          "title": "Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "check"
+      ],
+      "title": "MinKeypointScoreCheck",
+      "type": "object"
+    },
+    "NoParams": {
+      "additionalProperties": false,
+      "description": "A node type with no params.",
+      "properties": {},
+      "title": "NoParams",
+      "type": "object"
+    },
+    "OneEuroBoxFilter": {
+      "additionalProperties": false,
+      "properties": {
+        "beta": {
+          "default": 0.02,
+          "description": "one_euro: the speed coefficient, in Hz per px/s.",
+          "minimum": 0.0,
+          "set_during_run": true,
+          "source": "BBoxSmoothingConfig.beta of the branch sfn26; ADR-RA0E item 5",
+          "title": "Beta",
+          "type": "number"
+        },
+        "d_cutoff": {
+          "default": 1.0,
+          "description": "one_euro: the cutoff frequency of the derivative, in Hz.",
+          "exclusiveMinimum": 0.0,
+          "set_during_run": true,
+          "source": "BBoxSmoothingConfig.d_cutoff of the branch sfn26; ADR-RA0E item 5",
+          "title": "D Cutoff",
+          "type": "number"
+        },
+        "method": {
+          "const": "one_euro",
+          "description": "The filter method.",
+          "set_during_run": false,
+          "source": "ADR-RA0E item 5; ADR-HB6X",
+          "title": "Method",
+          "type": "string"
+        },
+        "min_cutoff": {
+          "default": 3.0,
+          "description": "one_euro: the minimum cutoff frequency, in Hz.",
+          "exclusiveMinimum": 0.0,
+          "set_during_run": true,
+          "source": "BBoxSmoothingConfig.min_cutoff of the branch sfn26; ADR-RA0E item 5",
+          "title": "Min Cutoff",
+          "type": "number"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "title": "OneEuroBoxFilter",
+      "type": "object"
+    },
+    "OneEuroKeypointFilter": {
+      "additionalProperties": false,
+      "properties": {
+        "beta": {
+          "default": 0.0,
+          "description": "one_euro: the speed coefficient, in Hz per px/s.",
+          "minimum": 0.0,
+          "set_during_run": true,
+          "source": "KeypointSmoothingConfig",
+          "title": "Beta",
+          "type": "number"
+        },
+        "d_cutoff": {
+          "default": 1.0,
+          "description": "one_euro: the cutoff frequency of the derivative, in Hz.",
+          "exclusiveMinimum": 0.0,
+          "set_during_run": true,
+          "source": "KeypointSmoothingConfig",
+          "title": "D Cutoff",
+          "type": "number"
+        },
+        "method": {
+          "const": "one_euro",
+          "description": "The filter method.",
+          "set_during_run": false,
+          "source": "KeypointSmoothingConfig.kind; ADR-HB6X",
+          "title": "Method",
+          "type": "string"
+        },
+        "min_cutoff": {
+          "default": 1.0,
+          "description": "one_euro: the minimum cutoff frequency, in Hz.",
+          "exclusiveMinimum": 0.0,
+          "set_during_run": true,
+          "source": "KeypointSmoothingConfig",
+          "title": "Min Cutoff",
+          "type": "number"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "title": "OneEuroKeypointFilter",
+      "type": "object"
+    },
+    "OnnxModelNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/OnnxModelParams"
+        },
+        "type": {
+          "const": "onnx_model",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "params"
+      ],
+      "title": "OnnxModelNode",
+      "type": "object"
+    },
+    "OnnxModelParams": {
+      "additionalProperties": false,
+      "properties": {
+        "ep_options": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "EP options for this node: option names and values that the EP catalog allows for its EP. Empty: the EP options of the run when the node uses the EP of the run, else none.",
+          "set_during_run": false,
+          "source": "ADR-9NW0 item 2",
+          "title": "Ep Options",
+          "type": "object"
+        },
+        "execution_provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A key of the EP catalog for this node, for example `cuda`, `trt-rtx` or `cpu`. Empty: the EP of the run.",
+          "set_during_run": false,
+          "source": "ADR-7NY2 item 12; ADR-9NW0 item 1",
+          "title": "Execution Provider"
+        },
+        "key": {
+          "description": "The catalog key of the model, `<model_id>@<source.name>`, with an optional pin `==<version>`.",
+          "set_during_run": false,
+          "source": "ADR-7NY2 item 10; ADR-88WQ item 7",
+          "title": "Key",
+          "type": "string"
+        },
+        "max_instances": {
+          "default": 1,
+          "description": "The number of instance rows `I` that this node makes (object detector or one-stage model).",
+          "minimum": 1,
+          "set_during_run": false,
+          "source": "ADR-ZYS9 item 1",
+          "title": "Max Instances",
+          "type": "integer"
+        },
+        "object_decode": {
+          "additionalProperties": true,
+          "description": "Changes of the fields of the `object.decode` block of the sidecar. The load checks each name against the sidecar.",
+          "set_during_run": false,
+          "source": "ADR-7NY2 item 11; ADR-88WQ item 7",
+          "title": "Object Decode",
+          "type": "object"
+        },
+        "precision": {
+          "anyOf": [
+            {
+              "enum": [
+                "fp32",
+                "fp16"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The precision of the artifact. Empty: fp16 on a GPU EP and fp32 on CPU; fp32 when the size has no fp16 artifact.",
+          "set_during_run": false,
+          "source": "ADR-7NY2 item 10",
+          "title": "Precision"
+        },
+        "sidecar_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The SHA-256 of the sidecar file bytes. Required in a shipped or an exported file.",
+          "set_during_run": false,
+          "source": "ADR-7NY2 item 10",
+          "title": "Sidecar Sha256"
+        },
+        "size": {
+          "description": "A size key of the `sizes` of the sidecar.",
+          "set_during_run": false,
+          "source": "ADR-7NY2 item 10",
+          "title": "Size",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "size"
+      ],
+      "title": "OnnxModelParams",
+      "type": "object"
+    },
+    "RedetectTriggerNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/RedetectTriggerParams"
+        },
+        "type": {
+          "const": "redetect_trigger",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "params"
+      ],
+      "title": "RedetectTriggerNode",
+      "type": "object"
+    },
+    "RedetectTriggerParams": {
+      "additionalProperties": false,
+      "properties": {
+        "fitness_checks": {
+          "description": "Checks on the previous frame that ask for a new detection.",
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "bbox_area_collapse": "#/$defs/BboxAreaCollapseCheck",
+                "box_missing": "#/$defs/BoxMissingCheck",
+                "keypoints_within_bbox_ratio": "#/$defs/KeypointsWithinBboxRatioCheck",
+                "min_keypoint_score": "#/$defs/MinKeypointScoreCheck"
+              },
+              "propertyName": "check"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/MinKeypointScoreCheck"
+              },
+              {
+                "$ref": "#/$defs/KeypointsWithinBboxRatioCheck"
+              },
+              {
+                "$ref": "#/$defs/BboxAreaCollapseCheck"
+              },
+              {
+                "$ref": "#/$defs/BoxMissingCheck"
+              }
+            ]
+          },
+          "set_during_run": false,
+          "source": "BBoxPolicyConfig.fitness_checks",
+          "title": "Fitness Checks",
+          "type": "array"
+        },
+        "max_frames_without_redetect": {
+          "description": "The maximum number of frames from one detection request to the next. A fitness check can ask earlier. 1: ask on each frame.",
+          "minimum": 1,
+          "set_during_run": true,
+          "source": "BBoxPolicyConfig.redetect_interval; ADR-HB6X",
+          "title": "Max Frames Without Redetect",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_frames_without_redetect"
+      ],
+      "title": "RedetectTriggerParams",
+      "type": "object"
+    },
+    "SmoothBoxesNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/SmoothBoxesParams"
+        },
+        "type": {
+          "const": "smooth_boxes",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "SmoothBoxesNode",
+      "type": "object"
+    },
+    "SmoothBoxesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "filter": {
+          "$ref": "#/$defs/OneEuroBoxFilter",
+          "description": "The filter: its `method` and the params of that method.",
+          "set_during_run": true,
+          "source": "ADR-HB6X"
+        },
+        "reset_after_ms": {
+          "default": 500.0,
+          "description": "Start the filter again when the time since the last box of the row is more than this many milliseconds.",
+          "exclusiveMinimum": 0.0,
+          "set_during_run": false,
+          "source": "BBoxSmoothingConfig.reset_after_seconds of the branch sfn26; ADR-RA0E item 5",
+          "title": "Reset After Ms",
+          "type": "number"
+        }
+      },
+      "title": "SmoothBoxesParams",
+      "type": "object"
+    },
+    "SmoothKeypointsNode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Text for people about the node. It can have more than one line.",
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "description": "The node id. `pipeline` and `frame` are reserved.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input name to `<node>.<port>`, with an optional `@prev`.",
+          "title": "Inputs",
+          "type": "object"
+        },
+        "params": {
+          "$ref": "#/$defs/SmoothKeypointsParams"
+        },
+        "type": {
+          "const": "smooth_keypoints",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "SmoothKeypointsNode",
+      "type": "object"
+    },
+    "SmoothKeypointsParams": {
+      "additionalProperties": false,
+      "properties": {
+        "filter": {
+          "description": "The filter: its `method` and the params of that method.",
+          "discriminator": {
+            "mapping": {
+              "kalman": "#/$defs/KalmanKeypointFilter",
+              "one_euro": "#/$defs/OneEuroKeypointFilter"
+            },
+            "propertyName": "method"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/OneEuroKeypointFilter"
+            },
+            {
+              "$ref": "#/$defs/KalmanKeypointFilter"
+            }
+          ],
+          "set_during_run": true,
+          "source": "ADR-HB6X",
+          "title": "Filter"
+        },
+        "max_gap_ms": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hold the last value of a missing point for this many milliseconds after its last detection. Empty: no hold.",
+          "set_during_run": false,
+          "source": "KeypointSmoothingConfig.max_gap_frames",
+          "title": "Max Gap Ms"
+        },
+        "max_velocity": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Refuse a point that moves faster than this many pixels per second since its last detection. Empty: accept each point.",
+          "set_during_run": true,
+          "source": "KeypointSmoothingConfig",
+          "title": "Max Velocity"
+        },
+        "reset_after_ms": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Clear the filter state of a row after this many milliseconds with no valid point. Empty: no reset.",
+          "set_during_run": false,
+          "source": "KeypointResetPolicyConfig",
+          "title": "Reset After Ms"
+        }
+      },
+      "title": "SmoothKeypointsParams",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Who made the file, for example `skellytracker`. The key is `<pipeline_id>@<name>`.",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version of the file. Without a version pin, the newest version of a key in the channels builtin and prod wins, in PEP 440 order.",
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "Tap": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "description": "`record` writes the port; `replay` reads it from files.",
+          "enum": [
+            "record",
+            "replay"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "name": {
+          "description": "The name of the tap and of its sub-folder.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "port": {
+          "description": "`<node>.<port>`, with no `@prev`.",
+          "title": "Port",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "port",
+        "name"
+      ],
+      "title": "Tap",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One pipeline file: `<pipeline_id>.pipeline.yaml`.",
+  "properties": {
+    "description": {
+      "default": "",
+      "description": "Text for people about the pipeline. It can have more than one line.",
+      "title": "Description",
+      "type": "string"
+    },
+    "instrumentation": {
+      "$ref": "#/$defs/Instrumentation",
+      "description": "Timing spans and taps."
+    },
+    "name": {
+      "default": "",
+      "description": "The name of the pipeline for people, on one line. A host shows `pipeline_id` when it is empty.",
+      "pattern": "^[^\\r\\n]*$",
+      "title": "Name",
+      "type": "string"
+    },
+    "nodes": {
+      "description": "The nodes, in any order.",
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "assign_keypoints": "#/$defs/AssignKeypointsNode",
+            "associate": "#/$defs/AssociateNode",
+            "boxes_from_points": "#/$defs/BoxesFromPointsNode",
+            "first_of": "#/$defs/FirstOfNode",
+            "flag_when": "#/$defs/FlagWhenNode",
+            "gate": "#/$defs/GateNode",
+            "hold_boxes": "#/$defs/HoldBoxesNode",
+            "mediapipe_tasks": "#/$defs/MediapipeTasksNode",
+            "merge": "#/$defs/MergeNode",
+            "onnx_model": "#/$defs/OnnxModelNode",
+            "redetect_trigger": "#/$defs/RedetectTriggerNode",
+            "smooth_boxes": "#/$defs/SmoothBoxesNode",
+            "smooth_keypoints": "#/$defs/SmoothKeypointsNode"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/OnnxModelNode"
+          },
+          {
+            "$ref": "#/$defs/MediapipeTasksNode"
+          },
+          {
+            "$ref": "#/$defs/BoxesFromPointsNode"
+          },
+          {
+            "$ref": "#/$defs/HoldBoxesNode"
+          },
+          {
+            "$ref": "#/$defs/GateNode"
+          },
+          {
+            "$ref": "#/$defs/FirstOfNode"
+          },
+          {
+            "$ref": "#/$defs/AssignKeypointsNode"
+          },
+          {
+            "$ref": "#/$defs/AssociateNode"
+          },
+          {
+            "$ref": "#/$defs/MergeNode"
+          },
+          {
+            "$ref": "#/$defs/FlagWhenNode"
+          },
+          {
+            "$ref": "#/$defs/SmoothKeypointsNode"
+          },
+          {
+            "$ref": "#/$defs/SmoothBoxesNode"
+          },
+          {
+            "$ref": "#/$defs/RedetectTriggerNode"
+          }
+        ]
+      },
+      "minItems": 1,
+      "title": "Nodes",
+      "type": "array"
+    },
+    "outputs": {
+      "additionalProperties": false,
+      "description": "The delivered outputs: `wholebody`, `holistic`, `hands` or `boxes` to `<node>.<port>`, with no `@prev`. One key or more.",
+      "minProperties": 1,
+      "properties": {
+        "boxes": {
+          "description": "A `boxes` port.",
+          "type": "string"
+        },
+        "hands": {
+          "description": "A `keypoints` port.",
+          "type": "string"
+        },
+        "holistic": {
+          "description": "A `keypoints` port.",
+          "type": "string"
+        },
+        "wholebody": {
+          "description": "A `keypoints` port.",
+          "type": "string"
+        }
+      },
+      "title": "Outputs",
+      "type": "object"
+    },
+    "pipeline_id": {
+      "description": "The id of the pipeline. The file name is `<pipeline_id>.pipeline.yaml`.",
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "title": "Pipeline Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "description": "The pipeline spec version, in SemVer, in quotes.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/Source",
+      "description": "The source of the file, as the sidecar `source`: `{name, version}`."
+    }
+  },
+  "required": [
+    "schema_version",
+    "pipeline_id",
+    "source",
+    "nodes",
+    "outputs"
+  ],
+  "title": "PipelineConfig",
+  "type": "object"
+}

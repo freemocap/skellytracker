@@ -1,0 +1,228 @@
+# The EP catalog. It is written by hand. `tools/ep_catalog.py --check` checks it.
+# `ep_lock.yaml` holds the wheels of each pack; only `tools/ep_catalog.py --refresh` writes it.
+# This file holds no version, no package name and no index. The `group` of a pack names its `ep-`
+# dependency group of pyproject.toml: the one place for the versions of its wheels (ADR-J6N5). The loader fills
+# `ort_core`, `indexes`, and `package`, `version`, `index` and `dependency_wheels` of each pack row from `ep_lock.yaml`.
+# The runtime never downloads a catalog (ADR-MF2R item 1).
+schema: 1
+
+# The platforms that have packs. macOS has no pack. A pack is only for the platforms that its `library` map names.
+platforms: [win_amd64, manylinux_x86_64]
+
+# A marker of an entry of a group gives the platforms that have the wheel. `preload_own` gives the libraries of the plugin wheel that Linux loads before the
+# EP library, in order, each as the file name up to `.so`. A `driver_branch_min` can be a map from a
+# platform to a branch. `preload_dependencies` replaces the Linux preload of each library of the dependency wheels with
+# only the libraries that it names, in order. `preload_ort_core: true` makes Linux load the ONNX Runtime core library
+# (`onnxruntime/capi/libonnxruntime.so.*`) first, for an EP library that needs `libonnxruntime.so.1`.
+# `windows_ml` names the platforms where the EP comes from the Windows ML catalog under the `ep_name` of the EP row,
+# with the GPU floors of `requires` of the EP row. Windows installs that package. The EP has no pack there (ADR-XSE7).
+# An option value is a list of the allowed strings, or `positive-int`.
+# Each other option name is refused, also `device_id`: the device comes from the device map.
+# `short_name` is the label of a chip in an application: one or two words, at most 12 characters. `display_name` is the long name.
+# `description` is one sentence for a user, at most 120 characters: what the EP runs on and what it needs.
+# `status` of a pack, of a built-in EP or of a `windows_ml` EP row is `ready` (the default), `test` (a test pack) or
+# `field-test`. A `field-test` EP is usable only after an opt-in in the EP store, and `recommend()` never gives it
+# (ADR-Z5X7). A `field-test` pack is not in the set hash of `ep_evidence.yaml` (ADR-XSE7).
+# A built-in EP with `selects_gpu: true` runs on one GPU: the session takes the ONNX Runtime device of that GPU.
+eps:
+  trt-rtx:
+    kind: plugin
+    gpu: true
+    display_name: NVIDIA TensorRT for RTX
+    short_name: TensorRT RTX
+    description: "Runs on NVIDIA RTX GPUs from the RTX 30 series, and needs a pack download and an NVIDIA driver R580 (Linux: R590)."
+    precision_order: [fp16, fp32]
+    l3_atol: 1.5e-2
+    options:
+      allowed: {enable_cuda_graph: ["0", "1"]}
+      defaults: {}
+      # build_session() sets this option to the EP cache folder. A caller cannot set it.
+      cache_path_option: nv_runtime_cache_path
+    packs:
+      - id: trt-rtx-cu13
+        group: ep-trt-rtx
+        ep_name: NvTensorRTRTXExecutionProvider
+        library: {win_amd64: onnxruntime_providers_nv_tensorrt_rtx.dll, manylinux_x86_64: libonnxruntime_providers_nv_tensorrt_rtx.so}
+        # The Linux wheel has no RUNPATH, and it holds these libraries only under their full version names.
+        preload_own: [libcudart.so, libtensorrt_rtx.so, libtensorrt_onnxparser_rtx.so]
+        exclusive_group: NvTensorRTRTXExecutionProvider
+        # NVIDIA gives these driver floors for this pack: 580.88 on Windows and 590.48.01 on Linux.
+        requires: {vendor: nvidia, cc_min: "8.0", driver_branch_min: {win_amd64: 580, manylinux_x86_64: 590}}
+        ort: {vendor_tested: ["1.25", "1.30"]}
+        licences:
+          - {name: NVIDIA TensorRT for RTX, url: "https://pypi.org/project/onnxruntime-ep-nv-tensorrt-rtx-cu13/"}
+        status: ready
+  cuda:
+    kind: plugin
+    gpu: true
+    display_name: NVIDIA CUDA
+    short_name: CUDA
+    description: "Runs on NVIDIA GPUs from the GTX 16 and RTX 20 series, and needs a pack download and an NVIDIA driver of R580 or later."
+    precision_order: [fp16, fp32]
+    # A GPU whose name holds `gpu_name_contains` never gets `precision` by default: the default is the next precision of
+    # `precision_order`. The fp16 fault of the GTX 16 series (TU116, TU117) is reported by a user on a GTX 1650.
+    # Not reproduced by us.
+    precision_exclusions: [{precision: fp16, gpu_name_contains: "GTX 16"}]
+    l3_atol: 1.5e-2
+    options:
+      allowed: {prefer_nhwc: ["0", "1"], use_tf32: ["0", "1"], arena.max_mem: positive-int}
+      # `prefer_nhwc=1` is faster for fp16 only (ADR-NZK1 item 3).
+      defaults: {fp16: {prefer_nhwc: "1"}}
+    packs:
+      - id: cuda-cu13
+        group: ep-cuda
+        ep_name: CUDAExecutionProvider
+        library: {win_amd64: onnxruntime_providers_cuda.dll, manylinux_x86_64: libonnxruntime_providers_cuda.so}
+        exclusive_group: CUDAExecutionProvider
+        requires: {vendor: nvidia, cc_min: "7.5", driver_branch_min: 580}
+        ort: {verified_by_us: ["1.30.0"]}
+        licences:
+          - {name: ONNX Runtime CUDA EP, url: "https://github.com/microsoft/onnxruntime/blob/main/LICENSE"}
+          - {name: NVIDIA CUDA Runtime, url: "https://pypi.org/project/nvidia-cuda-runtime/"}
+          - {name: NVIDIA cuBLAS, url: "https://pypi.org/project/nvidia-cublas/"}
+          - {name: NVIDIA cuDNN, url: "https://pypi.org/project/nvidia-cudnn-cu13/"}
+        status: ready
+  coreml:
+    kind: builtin
+    gpu: true
+    display_name: Apple Core ML
+    short_name: Core ML
+    description: "Runs on Apple silicon with Core ML, is a part of skellytracker on macOS and needs no download."
+    ep_name: CoreMLExecutionProvider
+    platforms: [macosx_arm64]
+    precision_order: [fp16, fp32]
+    l3_atol: 1.5e-2
+    options:
+      allowed: {MLComputeUnits: [ALL, CPUAndGPU, CPUAndNeuralEngine, CPUOnly]}
+      defaults: {}
+      cache_path_option: ModelCacheDirectory
+  amdgpu:
+    kind: plugin
+    gpu: true
+    display_name: AMD GPU (Windows ML)
+    short_name: AMD GPU
+    description: "Runs on AMD GPUs on Windows from the Windows ML catalog, and needs an AMD driver 24.12.1 or later. In a field test."
+    ep_name: AMDGPUExecutionProvider
+    windows_ml: [win_amd64]
+    requires: {vendor: amd}
+    status: field-test
+    precision_order: [fp16, fp32]
+    l3_atol: 1.5e-2
+    options: {allowed: {}, defaults: {}, cache_path_option: cache_dir}
+  migraphx:
+    kind: plugin
+    gpu: true
+    display_name: AMD MIGraphX
+    short_name: MIGraphX
+    description: "Runs on AMD GPUs on Linux, and needs a pack download that holds ROCm 10.2. The system needs only the kernel driver. It is in a field test."
+    ep_name: MIGraphXExecutionProvider
+    # Linux only. On Windows, the EP of an AMD GPU is `amdgpu` (ADR-X08T item 3).
+    requires: {vendor: amd}
+    status: field-test
+    precision_order: [fp16, fp32]
+    l3_atol: 1.5e-2
+    options: {allowed: {}, defaults: {}, cache_path_option: cache_dir}
+    packs:
+      # One ROCm release has a pack (ADR-X08T item 1). AMD tested the pack with ONNX Runtime 1.29 only
+      # (`Requires-Dist: onnxruntime~=1.29.0`). On 1.30.0 it is `untested-ort`.
+      # The EP library finds `libmigraphx_c.so.3` through its RUNPATH `$ORIGIN/../migraphx_libs`. The pack holds
+      # ROCm 10.2 from the wheels of AMD: `rocm-sdk-core`, `rocm-sdk-libraries` and one device wheel for each GPU
+      # architecture (ADR-S4T7). An install takes the device wheel of the GPU, from `GpuInfo.amd_gfx_target`. A GPU
+      # with no device wheel in the pack is `unsupported`. The host needs only the kernel driver. Not verified on
+      # an AMD system: that the libraries of the pack folder load with no ROCm on the host.
+      - id: migraphx-rocm10.2
+        group: ep-migraphx
+        ep_name: MIGraphXExecutionProvider
+        library: {manylinux_x86_64: libmigraphx-ep.so}
+        preload_dependencies: []
+        exclusive_group: MIGraphXExecutionProvider
+        requires: {vendor: amd}
+        # No install writes the debugger ROCgdb (GPL v3) or the trace decoder of the profiler (a licence of AMD that
+        # permits no redistribution in an installer). Only the profiler tools of `rocm-sdk-core` name the decoder.
+        # Not verified on an AMD system: that MIGraphX runs without them.
+        unpack_excludes: ["_rocm_sdk_core/bin/rocgdb*", "_rocm_sdk_core/share/rocgdb/*", "_rocm_sdk_core/lib/librocprof-trace-decoder.so*"]
+        ort: {vendor_tested: ["1.29", "1.29"]}
+        licences:
+          - {name: ONNX Runtime MIGraphX EP, url: "https://github.com/onnxruntime/onnxruntime-ep-amdgpu"}
+          - {name: AMD MIGraphX, url: "https://github.com/ROCm/AMDMIGraphX"}
+        status: field-test
+  directml:
+    kind: builtin
+    gpu: true
+    selects_gpu: true
+    display_name: DirectML (AMD, Intel)
+    short_name: DirectML
+    description: "Runs on AMD and Intel GPUs on Windows with DirectX 12, and needs no download."
+    ep_name: DmlExecutionProvider
+    platforms: [win_amd64]
+    precision_order: [fp16, fp32]
+    l3_atol: 1.5e-2
+    options: {allowed: {}, defaults: {}}
+    status: ready  # with no certify report (ADR-W3DM)
+  cpu:
+    kind: builtin
+    gpu: false
+    display_name: CPU
+    short_name: CPU
+    description: "Runs on the processor of each computer, is a part of skellytracker and needs no download."
+    ep_name: CPUExecutionProvider
+    precision_order: [fp32]
+    options: {allowed: {}, defaults: {}}
+  trt: {kind: reserved, reason: "classic TensorRT is a separate EP; it is not in v2"}
+  openvino:
+    kind: reserved
+    reason: "OpenVINO is deferred: discrete Intel GPUs only"
+    # A CI-only test vehicle for `selftest`. It is never offered, selected or installed for a user.
+    test_packs:
+      - id: openvino
+        group: ep-openvino
+        ep_name: OpenVINOExecutionProvider
+        library: {win_amd64: onnxruntime_providers_openvino_plugin.dll, manylinux_x86_64: libonnxruntime_providers_openvino_plugin.so}
+        exclusive_group: OpenVINOExecutionProvider
+        licences:
+          - {name: ONNX Runtime OpenVINO EP, url: "https://pypi.org/project/onnxruntime-ep-openvino/"}
+        status: test
+  qnn: {kind: reserved, reason: "QNN is deferred"}
+  vitisai: {kind: reserved, reason: "Vitis AI is deferred"}
+
+# The EP keys that a setting of an older release can hold, each with its successors in order.
+# Only `suggest_execution_provider()` reads this table (ADR-4CB1). A request for one of these keys
+# does not change: `cuda` runs on `cuda`, `trt` stays reserved, and `directml` runs on `directml`.
+# `directml` has no successor, so an older setting never selects it.
+# A key with no successor has an empty list. Each successor is an EP key that is not reserved.
+# When classic TensorRT comes back under the key `trt`, the row of `trt` must leave this table.
+legacy_keys:
+  trt: [trt-rtx, cuda]
+  cuda: [trt-rtx, cuda]
+  directml: []
+
+# The first row that a GPU of the host (or the host) matches gives the candidates, in order.
+# `ranking_evidence` is a decision entry ID, `single-ep`, or `none` (the order is not measured).
+# No benchmark runs on the host. A row with `offer: update-driver` or `offer: none-available` must have
+# `note`: the text that an application shows for the offer. An `add-pack` offer gets the install command.
+hardware_classes:
+  # The NVML brands of data center GPUs are an assumption. No data center host tested this row.
+  - {id: nvidia-datacenter-r580, match: {vendor: nvidia, brand: [tesla, nvidia], os: Linux, cc_min: "7.5", driver_branch_min: 580},
+     candidates: [cuda, cpu], offer: add-pack, ranking_evidence: none}
+  - {id: nvidia-cc80-r580, match: {vendor: nvidia, cc_min: "8.0", driver_branch_min: 580},
+     candidates: [trt-rtx, cuda, cpu], offer: add-pack, ranking_evidence: MWY9}
+  - {id: nvidia-cc80-pre580, match: {vendor: nvidia, cc_min: "8.0"},
+     candidates: [cpu], offer: update-driver, note: "Update the NVIDIA driver to R580 or later. Then run `skellytracker-eps install trt-rtx`.", ranking_evidence: single-ep}
+  - {id: nvidia-cc75-r580, match: {vendor: nvidia, cc_min: "7.5", driver_branch_min: 580},
+     candidates: [cuda, cpu], offer: add-pack, ranking_evidence: none}
+  - {id: nvidia-cc75-pre580, match: {vendor: nvidia, cc_min: "7.5"},
+     candidates: [cpu], offer: update-driver, note: "Update the NVIDIA driver to R580 or later. Then run `skellytracker-eps install cuda`.", ranking_evidence: single-ep}
+  - {id: nvidia-pre-turing, match: {vendor: nvidia},
+     candidates: [cpu], offer: none-available, note: "Use the CPU EP. CUDA 13 has no kernels for this GPU.", ranking_evidence: single-ep}
+  # `directml` is in no row: its speed against the CPU is not measured, so only an explicit choice uses it (ADR-W3DM).
+  # `recommend()` never chooses `amdgpu` or `migraphx` while they are `field-test` EPs. `EpRecommendation.field_test` gives the first of them that a GPU of the host can use (ADR-X08T item 6).
+  - {id: intel-windows, match: {vendor: intel, os: Windows}, candidates: [cpu], ranking_evidence: single-ep}
+  - {id: intel-gpu, match: {vendor: intel}, candidates: [cpu], ranking_evidence: single-ep}
+  - {id: amd-windows, match: {vendor: amd, os: Windows},
+     candidates: [amdgpu, cpu], offer: none-available, note: "Use the CPU EP. This release has no tested GPU EP for AMD GPUs.", ranking_evidence: none}
+  - {id: amd-linux, match: {vendor: amd, os: Linux},
+     candidates: [migraphx, cpu], offer: none-available, note: "Use the CPU EP. This release has no tested GPU EP for AMD GPUs.", ranking_evidence: none}
+  - {id: apple-silicon, match: {host: true, os: Darwin, arch: arm64}, candidates: [coreml, cpu], ranking_evidence: none}
+  - {id: snapdragon-x, match: {host: true, os: Windows, native_arch: ARM64}, candidates: [cpu], ranking_evidence: single-ep}
+  - {id: unknown-gpu, match: {}, candidates: [cpu], ranking_evidence: single-ep}
+  - {id: cpu-only, match: {host: true}, candidates: [cpu], ranking_evidence: single-ep}

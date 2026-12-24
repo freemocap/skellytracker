@@ -1,0 +1,9 @@
+# A change of ONNX Runtime or of an EP wheel moves each platform together, so a maintainer reviews it.
+/pyproject.toml                         @jonmatthis
+/uv.lock                                @jonmatthis
+/skellytracker/core/eps/ep_*.yaml       @jonmatthis
+/tools/ep_catalog.py                    @jonmatthis
+/tools/tests/test_ep_catalog.py         @jonmatthis
+/.pre-commit-config.yaml                @jonmatthis
+/.github/workflows/                     @jonmatthis
+/CODEOWNERS                             @jonmatthis

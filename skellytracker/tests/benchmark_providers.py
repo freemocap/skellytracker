@@ -180,9 +180,9 @@ def main():
     if len(set(args.providers)) != len(args.providers):
         parser.error("Providers must be unique")
     import onnxruntime as ort
-    required = {"cpu": "CPUExecutionProvider", "cuda": "CUDAExecutionProvider"}
+    from skellytracker.core.sessions.ort_session_utils import provider_loads
     for provider in args.providers:
-        if required[provider] not in ort.get_available_providers():
+        if not provider_loads(provider):
             raise RuntimeError(f"Requested {provider} is unavailable; refusing a partial comparison")
     paths = sorted(args.video_dir.resolve().glob("*.mp4"))
     if not paths:

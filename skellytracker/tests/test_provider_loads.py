@@ -1,6 +1,7 @@
 """Auto provider selection must use providers that load, not ones merely installed."""
 import pytest
 
+from skellytracker.core.eps import registration
 from skellytracker.core.sessions import ort_session_utils as utils
 
 LISTED = ["TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"]
@@ -12,6 +13,7 @@ def probes(monkeypatch):
     calls = []
     results = {}
     monkeypatch.setattr(utils, "_session_probe_results", {})
+    monkeypatch.setattr(registration, "_registered", {})  # an earlier test can register the CUDA pack of this computer
     monkeypatch.setattr(utils.ort, "get_available_providers", lambda: LISTED)
 
     def probe(ep, *, cuda):

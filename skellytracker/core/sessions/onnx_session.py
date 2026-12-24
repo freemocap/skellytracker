@@ -35,6 +35,7 @@ import numpy as np
 import onnxruntime as ort
 from numpy.typing import NDArray
 
+from skellytracker.core.sessions import cuda_pack
 from skellytracker.core.sessions.execution_provider_name import ExecutionProviderName
 from skellytracker.core.sessions.model_registry import resolve_model_path
 from skellytracker.core.sessions.ort_session_utils import (
@@ -96,7 +97,12 @@ class OnnxSession(Session):
             )  # raises SessionCreationError if unavailable
             active_provider = config.execution_provider
 
-        if active_provider in ("cuda", "trt"):
+        # The CUDA pack loads its own libraries, selects the GPU with the most VRAM and sizes its own arena.
+        on_pack = active_provider == "cuda" and cuda_pack.is_active()
+        if on_pack and config.device_id is not None:
+            raise SessionCreationError("The CUDA pack selects the GPU itself: it takes no device_id.")
+        cuda_built_in = active_provider in ("cuda", "trt") and not on_pack
+        if cuda_built_in:
             ensure_cuda_dlls_loaded()
 
         # CoreML does not support fp16 inputs.
@@ -104,12 +110,12 @@ class OnnxSession(Session):
 
         device_id = config.device_id
         total_vram_bytes: int | None = None
-        if device_id is None and active_provider in ("cuda", "trt"):
+        if device_id is None and cuda_built_in:
             device_id, _free, total_vram_bytes = select_best_cuda_device()
         device_id = device_id if device_id is not None else 0
 
         gpu_mem_limit = config.gpu_mem_limit
-        if gpu_mem_limit is None and active_provider in ("cuda", "trt"):
+        if gpu_mem_limit is None and cuda_built_in:
             if total_vram_bytes is None:
                 total_vram_bytes = cuda_device_total_bytes(device_id)
             if total_vram_bytes and total_vram_bytes > 0:
@@ -130,7 +136,10 @@ class OnnxSession(Session):
                 model_path = spec.prepare(model_path)
 
             try:
-                ort_session = build_tuned_ort_session(
+                ort_session = cuda_pack.open_model(
+                    str(model_path), gpu_mem_limit=config.gpu_mem_limit, use_tf32=spec.cuda_use_tf32,
+                    intra_op_num_threads=config.intra_op_num_threads,
+                ) if on_pack else build_tuned_ort_session(
                     onnx_path=str(model_path),
                     provider=active_provider,
                     fp16=fp16,
@@ -341,9 +350,9 @@ def _verify_ort_install() -> None:
         raise RuntimeError(
             "ONNX Runtime install appears broken — "
             "`onnxruntime.get_available_providers()` is missing. "
-            "This usually means CPU `onnxruntime` and GPU `onnxruntime-gpu` "
-            "collided on disk. Reinstall a single build, e.g. "
-            "`pip install --force-reinstall onnxruntime-gpu`."
+            "This usually means that two ONNX Runtime builds "
+            "collided on disk. Install the environment again, e.g. "
+            "`uv sync --reinstall`."
         ) from e
     if not providers:
         raise RuntimeError("ONNX Runtime reports no execution providers. The install is broken.")
@@ -354,8 +363,8 @@ def _load_nvidia_dlls_on_windows() -> None:
     if spec is None or not spec.submodule_search_locations:
         raise RuntimeError(
             "Could not find `nvidia` pip namespace package. "
-            "Install skellytracker with the `all-cuda` or `all-trt` extra: "
-            "`uv sync --extra all-cuda`."
+            "Install the `cuda` provider pack: "
+            "`skellytracker-eps install cuda`."
         )
     nvidia_root = Path(spec.submodule_search_locations[0])
     bin_dirs = sorted(nvidia_root.glob("*/bin"))

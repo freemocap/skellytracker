@@ -19,6 +19,9 @@ import onnx
 import onnxruntime as ort
 from numpy.typing import NDArray
 
+from skellytracker.core.sessions import cuda_pack
+from skellytracker.core.sessions.cuda_pack import is_active as cuda_is_a_pack
+
 logger = logging.getLogger(__name__)
 
 
@@ -280,6 +283,8 @@ def provider_loads(provider: ExecutionProviderName) -> bool:
     checks use after session creation. Session probes are cached per process,
     so this is startup work only.
     """
+    if provider == "cuda" and cuda_is_a_pack():
+        return cuda_pack.problem() is None
     ep = _PROVIDER_EP_NAME[provider]
     if ep not in ort.get_available_providers():
         return False
@@ -319,13 +324,16 @@ def auto_detect_provider() -> ExecutionProviderName:
 
     Called when the caller did not specify an execution provider. Probes in
     preference order: trt → cuda → coreml (macOS only) → cpu. Never raises —
-    cpu is always available.
+    cpu is always available. When it returns cpu on a system with an NVIDIA GPU,
+    it logs one warning with the reason.
     """
     probe_order: list[ExecutionProviderName] = ["trt", "cuda", "coreml", "cpu"]
     for candidate in probe_order:
         if candidate == "coreml" and sys.platform != "darwin":
             continue
         if provider_loads(candidate):
+            if candidate == "cpu":
+                cuda_pack.warn_when_a_gpu_is_not_used()
             logger.info("auto_detect_provider: selected %r (installed: %s)",
                         candidate, sorted(ort.get_available_providers()))
             return candidate
@@ -349,13 +357,17 @@ def require_provider(requested: ExecutionProviderName) -> None:
 
     available = set(ort.get_available_providers())
     ep_name = _PROVIDER_EP_NAME.get(requested)
+    if requested == "cuda" and cuda_is_a_pack():
+        problem = cuda_pack.problem()
+        if problem is not None:
+            raise SessionCreationError(problem)
+        return
     if ep_name and ep_name in available:
         return
     raise SessionCreationError(
         f"Requested execution_provider={requested!r} is not available in this "
         f"ONNX Runtime install (available: {sorted(available)}). "
-        f"Install the matching onnxruntime build (e.g. onnxruntime-gpu for cuda/trt) "
-        f"or choose a different provider. No fallback will be used."
+        f"Choose a different provider. No fallback will be used."
     )
 
 
@@ -378,8 +390,8 @@ def resolve_provider(
     if on_missing == "raise":
         raise RuntimeError(
             f"Requested execution_provider={requested!r} but ONNX Runtime "
-            f"only sees providers={sorted(available)}. Install onnxruntime-gpu "
-            f"(and a TensorRT-enabled build for trt) to enable GPU execution."
+            f"only sees providers={sorted(available)}. For NVIDIA GPUs, "
+            f"install the `cuda` provider pack: `skellytracker-eps install cuda`."
         )
     fallback_order: list[ExecutionProviderName] = ["trt", "cuda", "coreml", "cpu"]
     start = fallback_order.index(requested)
@@ -645,7 +657,7 @@ def build_tuned_ort_session(
             hint = (
                 " TensorRT libraries are most likely missing from the DLL search path "
                 "(onnxruntime_providers_tensorrt.dll needs nvinfer_10.dll and "
-                "nvonnxparser_10.dll) -- install the `onnx-trt` extra."
+                "nvonnxparser_10.dll). skellytracker does not install them."
             )
         logger.warning(
             "  [%s] EXECUTION PROVIDER FELL BACK: requested %r (%s) but the session is "

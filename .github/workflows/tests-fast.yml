@@ -3,7 +3,7 @@ name: Fast tests
 on:
   push:
   pull_request:
-    branches: [main]
+    branches: [main, development]
   workflow_dispatch:
 
 jobs:
@@ -14,9 +14,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13.18"
           enable-caching: true
-      - run: uv sync --extra recommended
+      - run: uv sync --locked --all-extras
+      # MediaPipe loads these libraries.
+      - run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libgles2
+      # The pinned commit of skellyspecs, for test_skellyspecs.py.
+      - run: uv run python skellytracker/tests/test_skellyspecs.py fetch
       - uses: actions/cache@v4
         with:
           path: |
@@ -25,3 +29,5 @@ jobs:
             ~/.freemocap/skellytracker-models
           key: test-assets-${{ runner.os }}-v1
       - run: uv run pytest -m "not video"
+      # A run of its own: tools/dlc_training and tools/dlc_inference have their own environments.
+      - run: uv run pytest tools/tests

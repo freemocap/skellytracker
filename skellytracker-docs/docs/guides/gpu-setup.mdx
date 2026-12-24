@@ -14,23 +14,19 @@ execution provider is selected per session.
 
 ## Execution providers
 
-| Provider | Hardware | Extra |
-|----------|----------|-------|
-| `cuda` | NVIDIA GPU (CUDA 12 + cuDNN 9) | `onnx-cuda` |
-| `trt` | NVIDIA GPU (CUDA 12 + TensorRT) — fastest | `onnx-trt` |
-| `directml` | Any GPU on Windows (AMD/Intel/NVIDIA) | `onnx-directml` |
-| CoreML | Apple Silicon (macOS) | `onnx-cpu` |
-| `cpu` | Any platform (fallback) | `onnx-cpu` |
+| Provider | Hardware | Install |
+|----------|----------|---------|
+| `trt-rtx` (pipelines only) | NVIDIA RTX GPU, driver R580 or later | `skellytracker-eps install trt-rtx` |
+| `cuda` | NVIDIA GPU of the Turing generation or newer, driver R580 or later | `skellytracker-eps install cuda` |
+| `coreml` | Apple Silicon (macOS) | In the base package |
+| `directml` | Any DirectX 12 GPU on Windows (field test) | `skellytracker-eps install directml --field-test` |
+| `cpu` | Any platform | In the base package |
 
-On Windows, skellytracker bundles the NVIDIA runtime DLLs as pip packages and
-preloads them, so a separate CUDA Toolkit / cuDNN system install is not required.
-The first TensorRT run compiles engines (1–5 min) and caches them afterward.
+`skellytracker-eps status` shows what this system can run. `skellytracker-eps install` with no name installs each
+pack that fits its GPU. A separate CUDA Toolkit is not necessary.
 
-{/* TODO(prose):
-    - Port the repo's GPU_SETUP_GUIDE.md (skellytracker/GPU_SETUP_GUIDE.md).
-    - Show how the provider is chosen (OnnxSessionConfig / RTMPoseDetectorConfig.resolved_provider /
-      ExecutionProviderName; SOURCE: core/sessions/execution_provider_name.py).
-    - Confirm the provider/extra mapping against pyproject.toml + code. */}
+The [GPU setup guide](https://github.com/freemocap/skellytracker/blob/development/GPU_SETUP_GUIDE.md) of the
+repository gives the details, the AMD execution providers and the install with no network.
 
 ## See also
 

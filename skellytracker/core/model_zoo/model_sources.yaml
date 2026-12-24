@@ -1,0 +1,21 @@
+# The model sources of the project (decision T0C1). Written by hand.
+# `repository` is a Hugging Face model repository: its address, or `<owner>/<name>`.
+# `revision` is the commit of `prod` that holds the ONNX files of the package sidecars. Change it when
+# a package sidecar changes, after the upload of its files. Do not squash the history of `prod`.
+# `files` gives the size in bytes of each of these files, for the download plan (decision 6NEN). A path is
+# relative to this folder. A test compares the paths with the sidecars, which hold the hashes.
+sources:
+  prod:
+    repository: https://huggingface.co/domscott/freemocap/
+    revision: 58033a2802cc270a796f7f3dda9d536ddb3cd723
+    files:
+      detectors/object_detectors/yolox-person/yolox-person-m_b3_fp32.onnx: 101459852
+      detectors/object_detectors/yolox-person/yolox-person-m_b3_fp16.onnx: 50784136
+      detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-m_b3_fp32.onnx: 129054802
+      detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-m_b3_fp16.onnx: 64583226
+      detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b3_fp32.onnx: 228801181
+      detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b3_fp16.onnx: 114466053
+      detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-384_b3_fp32.onnx: 229413533
+      detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-384_b3_fp16.onnx: 114772231
+  experimental:
+    repository: https://huggingface.co/domscott/freemocap-experimental/
