@@ -55,7 +55,7 @@ keywords = [
 ]
 
 dependencies = [
-    "opencv-contrib-python==5.0.0.93",
+    "opencv-contrib-python==5.1.0.95",
     "pydantic==2.14.3",
     "numpy==2.5.5",
     # One ONNX Runtime release on each OS. Windows takes the Windows ML build of the same release.
