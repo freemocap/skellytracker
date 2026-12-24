@@ -2,6 +2,11 @@
 # A test with no row must pass. The first row that matches applies. `*` matches any text.
 
 [[result]]
+test = "test_vector[post.object.selection.none:max-detections-equals-the-row-count]"
+outcome = "pass"
+reason = "The case is a check of the sidecar, which the package does."
+
+[[result]]
 test = "test_vector[post.object.selection.none:*"
 outcome = "skip"
 reason = "The package has no processing module for this section."

@@ -25,3 +25,13 @@ reason = "`letterbox_preprocess` cuts the fraction of a size and does not round 
 test = "test_vector[pre.resize.letterbox:top-left-float-noise-below-integer]"
 outcome = "fail"
 reason = "`letterbox_preprocess` cuts the fraction of a size and does not round it."
+
+[[result]]
+test = "test_vector[pre.resize.fit:pad-value-is-required]"
+outcome = "skip"
+reason = "The old resize functions take no pad value and refuse nothing."
+
+[[result]]
+test = "test_vector[pre.resize.letterbox:rounding-is-required]"
+outcome = "skip"
+reason = "`letterbox_preprocess` takes no rounding rule and refuses nothing."
