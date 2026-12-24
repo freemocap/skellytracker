@@ -1,0 +1,13 @@
+# Run `uvx pre-commit install` once in each clone. CI runs the same check on each pull request.
+default_install_hook_types: [pre-commit, pre-merge-commit]
+repos:
+  - repo: local
+    hooks:
+      # No network. When it fails, use the skill `change-ep-versions` (.agents/skills/change-ep-versions/SKILL.md).
+      - id: ep-lock
+        name: ONNX Runtime and EP versions are in lockstep (change-ep-versions)
+        entry: uv run --locked python tools/ep_catalog.py --check
+        language: system
+        pass_filenames: false
+        files: ^(pyproject\.toml|uv\.lock|skellytracker/core/eps/ep_(catalog|lock)\.yaml)$
+        stages: [pre-commit, pre-merge-commit]

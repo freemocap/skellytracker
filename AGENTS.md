@@ -25,7 +25,7 @@ Pipelines are the second way to track, beside the `Tracker`. A pipeline YAML nam
 
 - **Both ways stay.** Keep the `Tracker` working when you change a pipeline. `core/io/pipeline_observations.py` gives a pipeline result in the point names of a `Tracker` preset, so mappings serve the two.
 - **GPU support is a download, not a dependency.** `skellytracker-eps install` puts an EP pack in a store of the user. Keep GPU packages in the `ep-*` dependency groups of `pyproject.toml`, which a plain `uv sync` does not install.
-- **EP versions:** load the skill [change-ep-versions](.agents/skills/change-ep-versions/SKILL.md) before you change ONNX Runtime, an EP wheel or `ep_lock.yaml`.
+- **EP versions:** load the skill [change-ep-versions](.agents/skills/change-ep-versions/SKILL.md) before you change ONNX Runtime, an EP wheel or `ep_lock.yaml`. All platforms move together: CI checks it, and `uvx pre-commit install` (once in each clone) adds the same check before a commit.
 - **Import cost:** `import skellytracker.core.eps` loads no `onnxruntime`. Import it in the function that uses it (`tests/test_import_rules.py`).
 
 ## Key invariants
