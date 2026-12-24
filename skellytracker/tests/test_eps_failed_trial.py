@@ -127,13 +127,15 @@ def test_the_permission_ends_with_the_driver_and_when_the_user_ends_it(check, mo
     assert eps.end_local_permission("cuda") == ()
 
 
-def test_two_unclean_exits_end_the_permission_and_keep_the_cause(check):
+def test_two_unclean_exits_stop_an_allowed_ep_and_the_warning_stays(check):
     check(WRONG)
     eps.clear_local_failure("cuda")
     pair = gate.EpTarget(eps.load_catalog(), "cuda", gpu(), "gpu:10de:2484:0", "Windows").pair
     with store.store_lock():
         assert [local_results.count_unclean_exits([pair]) for _ in range(2)] == [[], [pair]]
-    assert row().reason_code == "wrong-results"
+    assert (row().reason_code, row().failed_trial) == ("unclean-exits", "wrong-results")
+    eps.clear_local_failure("cuda")
+    assert (row().usable, row().failed_trial) == (True, "wrong-results")
 
 
 def test_retry_says_that_an_ep_with_a_library_that_does_not_load_still_cannot_run(check, capsys):
@@ -151,23 +153,26 @@ def test_an_install_reports_wrong_results_and_a_new_pack_version_starts_with_no_
     assert target.failed_trial() is None and gate.check_reason(target) is None
 
 
-def test_the_tracker_does_not_use_a_stopped_pack(check, caplog):
+def test_the_old_tracker_ignores_a_failed_trial_run_and_obeys_two_unclean_exits(check, monkeypatch, caplog):
+    monkeypatch.setattr(eps, "ensure_registered", lambda key: None)
+    monkeypatch.setattr(session, "open_session", lambda *args, **options: 1 / 0)
     check(WRONG)
-    with caplog.at_level(logging.WARNING):
-        assert ort_session_utils.auto_detect_provider() == "cpu"
-    assert "The Tracker runs on the CPU" in caplog.text and "wrong results" in caplog.text
-    with pytest.raises(SessionCreationError, match="wrong results"):
+    ort_session_utils.require_provider("cuda")
+    with caplog.at_level(logging.WARNING), pytest.raises(SessionCreationError, match="division"):  # it reached the build of the session
+        cuda_pack.open_model("model.onnx", gpu_mem_limit=None, use_tf32=None, intra_op_num_threads=None)
+    assert "the output differs" in caplog.text and "was allowed" not in caplog.text
+    with pytest.raises(EpUnavailableError):
+        eps.check_start("cuda")  # a pipeline stays stopped
+    pair = gate.EpTarget(eps.load_catalog(), "cuda", gpu(), "gpu:10de:2484:0", "Windows").pair
+    with store.store_lock():
+        assert [local_results.count_unclean_exits([pair]) for _ in range(2)] == [[], [pair]]
+    with pytest.raises(SessionCreationError, match="no clean exit"):
         ort_session_utils.require_provider("cuda")
 
 
-def test_a_failed_check_also_stops_directml_for_a_pipeline_and_the_tracker(check, monkeypatch):
-    monkeypatch.setattr(ort_session_utils.ort, "get_available_providers", lambda: ["DmlExecutionProvider", "CPUExecutionProvider"])
-    monkeypatch.setitem(ort_session_utils._session_probe_results, "DmlExecutionProvider", True)
+def test_a_failed_check_also_stops_directml(check):
     eps.opt_in_field_test("directml")
-    assert ort_session_utils.provider_loads("directml")
+    assert eps.check_start("directml")
     check(WRONG, key="directml")
     with pytest.raises(EpUnavailableError, match="wrong results"):
         eps.check_start("directml")
-    assert not ort_session_utils.provider_loads("directml")
-    with pytest.raises(SessionCreationError, match="wrong results"):
-        ort_session_utils.require_provider("directml")
