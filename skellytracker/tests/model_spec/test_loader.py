@@ -179,9 +179,9 @@ def test_the_registry_reads_the_user_root_and_a_user_file_wins_over_the_package_
     write_yaml(mine, {**SCHEMA, "source": "the user"})
     registry = load_landmark_schema_registry(user, package)
     assert registry["Demo"].path == mine and registry["Demo"].source == "the user" and not registry.failures
-    write_yaml(mine, {**SCHEMA, "groups": []})  # a file that breaks a rule: no silent use of the package file
+    write_yaml(mine, {**SCHEMA, "source": ""})  # a file that breaks a rule: no silent use of the package file
     registry = load_landmark_schema_registry(user, package)
-    assert sorted(registry) == ["Mine"] and registry.failures["Demo"].rules == ("V-post.keypoint.landmark_schema-2",)
+    assert sorted(registry) == ["Mine"] and registry.failures["Demo"].rules == ("V-post.keypoint.landmark_schema-1",)
     assert str(mine) in str(registry.failures["Demo"])
 
 
