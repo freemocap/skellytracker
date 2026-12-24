@@ -331,7 +331,8 @@ def test_nodes_lists_the_13_node_types_as_text_and_as_json(capsys: pytest.Captur
     assert cli.main(["nodes", "--json"]) == 0
     nodes = json.loads(capsys.readouterr().out)
     assert [node["type"] for node in nodes] == names
-    assert set(nodes[0]) == {"type", "section", "inputs", "outputs", "any_from", "timing_spans", "params", "params_schema"}
+    assert set(nodes[0]) == {"type", "section", "inputs", "outputs", "any_from", "timing_spans", "params", "params_schema",
+                             "model_param", "model_size_param", "model_dependent_params"}
     for node in nodes:
         assert list(node["params_schema"]["properties"]) == [param["name"] for param in node["params"] if "." not in param["name"]]
         assert node["params_schema"]["additionalProperties"] is False

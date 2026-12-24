@@ -28,6 +28,7 @@ A plain import of this module loads no `onnxruntime` and no `mediapipe`.
 """
 from __future__ import annotations
 
+import logging
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -36,11 +37,20 @@ from typing import Any, Self
 
 import numpy as np
 
-from skellytracker.core.errors import RunClosedError, VRAMExhaustionError
+from skellytracker.core.eps.choice import EpChoice, choose_execution_provider
+from skellytracker.core.errors import (
+    EpUnavailableError,
+    RunClosedError,
+    SessionCreationError,
+    VRAMExhaustionError,
+)
 from skellytracker.core.pipelines._runtime.executor import Executor
 from skellytracker.core.pipelines._runtime.resolve import ResolvedPipeline, resolve
 from skellytracker.core.pipelines.config import PipelineConfig
+from skellytracker.core.pipelines.loading import check_pipeline
 from skellytracker.core.pipelines.warnings import PipelineWarning
+
+logger = logging.getLogger(__name__)
 
 CameraId = str | int
 
@@ -256,4 +266,33 @@ def start_pipeline(
     )
 
 
-__all__ = ["Frame", "PipelineRun", "start_pipeline"]
+def start_pipeline_for_user(
+    config: PipelineConfig, *, execution_provider: str | None = None, device: str | None = None, precision: str | None = None,
+    progress: Callable[[str], None] = lambda _: None, stopped: Callable[[], bool] = lambda: False,
+    user_root: Path | str | None = None, **parameters: Any,
+) -> tuple[PipelineRun, EpChoice | None]:
+    """Start `config` on the EP that the user chose, or on the best one for None (Auto), and tell what the user must know.
+
+    `precision` is one precision for each model. `progress` gets a text for the user, and `stopped` ends a long test. The
+    other parameters are those of `start_pipeline`. Auto uses the CPU when its EP cannot start. An EP that the user chose
+    never changes without a message: its error passes through. A pipeline that takes no EP has no choice.
+    """
+    if precision is not None:
+        config = config.model_copy(update={"nodes": [
+            node.model_copy(update={"params": node.params.model_copy(update={"precision": precision})}) if node.type == "onnx_model" else node
+            for node in config.nodes]})
+    if not check_pipeline(config, user_root=user_root).needs_execution_provider:
+        return start_pipeline(config, user_root=user_root, **parameters), None
+    choice = choose_execution_provider(execution_provider, device=device, precision=precision, progress=progress, stopped=stopped)
+    try:
+        return start_pipeline(config, execution_provider=choice.execution_provider, ep_options=choice.ep_options, device=choice.device,
+                              user_root=user_root, **parameters), choice
+    except (EpUnavailableError, SessionCreationError, VRAMExhaustionError) as error:
+        if execution_provider is not None or choice.execution_provider == "cpu":
+            raise
+        note = f"{choice.execution_provider} could not start, so tracking uses the CPU: {error}"
+        logger.warning(note)
+        return start_pipeline(config, execution_provider="cpu", user_root=user_root, **parameters), EpChoice("cpu", note=note)
+
+
+__all__ = ["Frame", "PipelineRun", "start_pipeline", "start_pipeline_for_user"]

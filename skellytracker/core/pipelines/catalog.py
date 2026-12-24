@@ -140,10 +140,10 @@ def list_pipelines(user_root: Path | str | None = None) -> list[PipelineEntry]:
     with `superseded=True`.
     """
     user = resolve_user_root(user_root)
-    return [_check(entry, user) for entry in _scan(user_root)]
+    return [_check(entry, user) for entry in scan_pipelines(user_root)]
 
 
-def _scan(user_root: Path | str | None) -> list[PipelineEntry]:
+def scan_pipelines(user_root: Path | str | None) -> list[PipelineEntry]:
     """Return the entries of `list_pipelines` before the load checks of the files."""
     package_root, user = lexical_path(PACKAGE_PIPELINE_ROOT), resolve_user_root(user_root)
     places = {package_root: (sources.BUILTIN_SOURCE, "builtin"), user / PIPELINES_FOLDER: (sources.USER_SOURCE, "user")}
@@ -172,7 +172,7 @@ def get_pipeline(key: str, user_root: Path | str | None = None) -> PipelineEntry
     back: a load gives the warning, and a start fails (pipeline.running, Behaviour item 8). A load
     by path does not use this function, so it always works.
     """
-    entries = _scan(user_root)
+    entries = scan_pipelines(user_root)
     try:
         found: PipelineEntry = select_entry(key, entries)
     except DetectorNotFoundError as exc:
@@ -194,4 +194,5 @@ __all__ = [
     "PipelineUnavailableError",
     "get_pipeline",
     "list_pipelines",
+    "scan_pipelines",
 ]

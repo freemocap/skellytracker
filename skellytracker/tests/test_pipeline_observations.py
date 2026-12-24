@@ -4,7 +4,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from skellytracker.core.io.pipeline_observations import stages_from_result
+from skellytracker.core.io.pipeline_observations import (
+    observation_layout,
+    stages_from_result,
+)
 from skellytracker.core.io.tracker_profiles import tracker_profile
 from skellytracker.core.pipelines import check_pipeline, load_pipeline
 
@@ -63,3 +66,23 @@ def test_a_hand_keeps_its_side_and_its_track():
     hand, = stages_from_result(result("mediapipe-hands-tasks", value), "mediapipe_hands", 0.5)["hands"].hands
     assert (hand.track_id, hand.handedness) == (7, "right")
     assert set(hand.sided_keypoints().names) < set(tracker_profile("mediapipe_hands").keypoint_names)
+
+
+def test_a_body_only_pipeline_with_no_person_box_has_missing_hands_and_no_box():
+    names, value = output("yolox-rtmw-wholebody")
+    body = [row for row, name in enumerate(names) if name.startswith("body/")]
+    value.point_names, value.xy, value.score = tuple(names[row] for row in body), value.xy[:, body], value.score[:, body]
+    layout = observation_layout({"wholebody": {"point_names": value.point_names}})
+    assert (layout.preset, layout.gives) == ("rtmpose", ("body",))
+    stage = stages_from_result({"wholebody": value, "image_width": 640, "image_height": 480}, layout.preset, 0.5)["body"]
+    seen = {name for name, point in zip(stage.keypoints.names, stage.keypoints.xyz, strict=True) if not np.isnan(point).any()}
+    assert "left_wrist" in seen and not any(name.startswith(("left_hand_", "right_hand_", "face_")) for name in seen)
+    assert not stage.bounding_boxes
+
+
+@pytest.mark.parametrize(("schema", "reason"), [
+    ({"boxes": {}}, "gives no points"), ({"hands": {"tracked": False}}, "no track ids"),
+    ({"wholebody": {"point_names": ("body/tail",)}}, "no body point")])
+def test_a_pipeline_that_cannot_fill_a_layout_has_a_reason(schema, reason):
+    with pytest.raises(ValueError, match=reason):
+        observation_layout(schema)

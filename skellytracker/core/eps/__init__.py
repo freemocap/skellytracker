@@ -44,11 +44,27 @@ and takes its recommended and automatic choices from `recommend()`:
   supports. It can need an install first: `PackStatus.usable` and `PackStatus.install_hint` of the
   key tell the application. An application calls it only for such a setting. On None, the
   application uses the recommendation.
+- `choose_execution_provider(key or None)` gives the EP of a run with the sentences for the user, and tests an EP before its
+  first use. `execution_provider_settings()` gives each EP with its texts for a settings screen, and `install_job(key)`,
+  `check_again_job(key)` and `allow_execution_provider(key)` are the commands of that screen.
 - `PackStatus.certified` is true when the project has a reviewed pass of the EP on this GPU model
   on this OS.
 """
 
 from skellytracker.core.eps.catalog import EpCatalog, load_catalog
+from skellytracker.core.eps.choice import (
+    EpChoice,
+    EpJob,
+    EpJobResult,
+    EpSetting,
+    EpSettings,
+    EpStoppedError,
+    allow_execution_provider,
+    check_again_job,
+    choose_execution_provider,
+    execution_provider_settings,
+    install_job,
+)
 from skellytracker.core.eps.exits import (
     clear_local_failure,
     end_local_permission,
@@ -98,8 +114,14 @@ __all__ = [
     "DeviceCheck",
     "EpCandidate",
     "EpCatalog",
+    "EpChoice",
+    "EpJob",
+    "EpJobResult",
     "EpRecommendation",
+    "EpSetting",
+    "EpSettings",
     "EpStatus",
+    "EpStoppedError",
     "GcResult",
     "InstallOffer",
     "InstallPlan",
@@ -116,14 +138,19 @@ __all__ = [
     "SessionReport",
     "Verdict",
     "WheelRef",
+    "allow_execution_provider",
     "build_session",
+    "check_again_job",
     "check_start",
+    "choose_execution_provider",
     "clear_local_failure",
     "download",
     "end_local_permission",
     "ensure_registered",
+    "execution_provider_settings",
     "gc",
     "install",
+    "install_job",
     "load_catalog",
     "note_exit_requested",
     "opt_in_field_test",

@@ -21,6 +21,8 @@ These names are fixed: `list_pipelines`, `get_pipeline`, `load_pipeline`, `check
 `annotate`, `to_canonical` with `CanonicalKeypoints.point_names`, `OutputBoxes` with `xyxy` and `detector_ran`,
 `PipelineEntry.needs_execution_provider`, and the errors `CallRefusedError`,
 `SetParamsRefusedError` and `RunClosedError`. No name has an alias.
+
+`offers.py` gives an application the pipelines for its menu, and `editing.py` serves an editor of pipeline files.
 """
 from skellytracker.core.errors import (
     CallRefusedError,
@@ -42,6 +44,19 @@ from skellytracker.core.pipelines.catalog import (
     list_pipelines,
 )
 from skellytracker.core.pipelines.config import PipelineConfig
+from skellytracker.core.pipelines.editing import (
+    EditablePipeline,
+    PipelineExistsError,
+    PipelineFormat,
+    PipelineInvalidError,
+    PipelineModel,
+    SavedPipeline,
+    list_pipeline_models,
+    open_pipeline_for_edit,
+    pipeline_format,
+    pipeline_problems,
+    save_pipeline,
+)
 from skellytracker.core.pipelines.loading import (
     PipelineCheck,
     check_pipeline,
@@ -50,7 +65,22 @@ from skellytracker.core.pipelines.loading import (
     plan_pipeline_download,
 )
 from skellytracker.core.pipelines.nodes import list_node_types
-from skellytracker.core.pipelines.run import Frame, PipelineRun, start_pipeline
+from skellytracker.core.pipelines.offers import (
+    PipelineOffer,
+    PrecisionText,
+    list_pipeline_offers,
+    load_offered_pipeline,
+    pipeline_layout,
+    precision_texts,
+    refresh_pipeline_offers,
+)
+from skellytracker.core.pipelines.run import (
+    Frame,
+    PipelineRun,
+    start_pipeline,
+    start_pipeline_for_user,
+)
+from skellytracker.core.pipelines.structure import PipelineProblem
 from skellytracker.core.pipelines.values import (
     InstanceBoxes,
     InstanceKeypoints,
@@ -61,6 +91,7 @@ from skellytracker.core.pipelines.warnings import PipelineWarning
 __all__ = [
     "CallRefusedError",
     "CanonicalKeypoints",
+    "EditablePipeline",
     "Frame",
     "HandKeypoints",
     "InstanceBoxes",
@@ -70,20 +101,39 @@ __all__ = [
     "PipelineCheck",
     "PipelineConfig",
     "PipelineEntry",
+    "PipelineExistsError",
+    "PipelineFormat",
+    "PipelineInvalidError",
+    "PipelineModel",
     "PipelineNotFoundError",
+    "PipelineOffer",
+    "PipelineProblem",
     "PipelineRun",
     "PipelineUnavailableError",
     "PipelineWarning",
+    "PrecisionText",
     "RunClosedError",
+    "SavedPipeline",
     "SetParamsRefusedError",
     "annotate",
     "check_pipeline",
     "export_pipeline",
     "get_pipeline",
     "list_node_types",
+    "list_pipeline_models",
+    "list_pipeline_offers",
     "list_pipelines",
+    "load_offered_pipeline",
     "load_pipeline",
+    "open_pipeline_for_edit",
+    "pipeline_format",
+    "pipeline_layout",
+    "pipeline_problems",
     "plan_pipeline_download",
+    "precision_texts",
+    "refresh_pipeline_offers",
+    "save_pipeline",
     "start_pipeline",
+    "start_pipeline_for_user",
     "to_canonical",
 ]

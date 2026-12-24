@@ -47,6 +47,10 @@ class NodeType:
     # The inputs that give an output with more than one port type its type (pipeline.graph, Behaviour item 4).
     any_from: ClassVar[tuple[str, ...]] = ()
     timing_spans: ClassVar[tuple[str, ...]] = ("run",)
+    # The param that names a model of the detector catalog, the param that names its size, and the params that belong to that one model.
+    model_param: ClassVar[str | None] = None
+    model_size_param: ClassVar[str | None] = None
+    model_dependent_params: ClassVar[tuple[str, ...]] = ()
 
 
 class OnnxModel(NodeType):
@@ -59,6 +63,9 @@ class OnnxModel(NodeType):
     outputs = {"boxes": ("boxes",), "keypoints": ("keypoints",)}
     required_inputs = ("image",)
     timing_spans = ("preprocess", "inference", "postprocess")
+    model_param = "key"
+    model_size_param = "size"
+    model_dependent_params = ("sidecar_sha256", "size", "precision", "object_decode")
 
 
 class MediapipeTasks(NodeType):

@@ -76,7 +76,9 @@ class NodeTypeInfo:
 
     `any_from` names the inputs that give an output with two or more port types its type
     (pipeline.graph, Behaviour item 4). `params_schema` is the JSON Schema of the params model of the node type. An editor makes
-    its param fields from it (ADR-4WR9).
+    its param fields from it (ADR-4WR9). `model_param` names the param that takes a key of `list_pipeline_models`, and
+    `model_size_param` the one that takes a size of that model. `model_dependent_params` are the params that an editor removes
+    when the model changes. They are empty for a node type with no such model.
     """
 
     type: str
@@ -87,6 +89,9 @@ class NodeTypeInfo:
     timing_spans: tuple[str, ...]
     params: tuple[NodeParam, ...]
     params_schema: dict[str, Any]
+    model_param: str | None = None
+    model_size_param: str | None = None
+    model_dependent_params: tuple[str, ...] = ()
 
 
 def _type_text(annotation: Any, module: str) -> str:
@@ -146,6 +151,9 @@ def list_node_types() -> list[NodeTypeInfo]:
             timing_spans=tuple(node.timing_spans),
             params=tuple(_param(name, field, types, node.Params.__module__) for name, field, types in _fields(node.Params.model_fields)),
             params_schema=node.Params.model_json_schema(),
+            model_param=node.model_param,
+            model_size_param=node.model_size_param,
+            model_dependent_params=node.model_dependent_params,
         )
         for node in NODE_TYPES
     ]
