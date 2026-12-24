@@ -204,6 +204,14 @@ def test_the_resolved_export_of_a_default_size_loads_again() -> None:
     assert export_pipeline(load_pipeline(resolved), resolved=True) == resolved
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_a_number_that_is_not_finite_is_refused(value: float) -> None:
+    """skellyspecs ADR-1YZ5: JSON has no form for such a number."""
+    smooth = {**BASE["nodes"][1], "params": {"max_gap_ms": value}}
+    with pytest.raises(ValidationError, match="finite number"):
+        load_pipeline(changed(nodes=[BASE["nodes"][0], smooth]))
+
+
 def test_the_export_as_written_holds_a_param_that_the_caller_changes() -> None:
     config = load_pipeline(BASE)
     config.nodes[1].params.filter.min_cutoff = 2.0

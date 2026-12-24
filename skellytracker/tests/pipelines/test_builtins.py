@@ -39,6 +39,13 @@ def test_a_built_in_loads_by_its_key_and_its_export_is_the_file(name: str, tmp_p
     assert load_pipeline(written) == config
 
 
+@pytest.mark.parametrize("name", BUILT_INS)
+def test_the_resolved_export_of_a_built_in_loads_again_and_does_not_change(name: str, tmp_path: Path) -> None:
+    """skellyspecs ADR-1YZ5."""
+    resolved = export_pipeline(load_pipeline(f"{name}@skellytracker", user_root=tmp_path), resolved=True)
+    assert export_pipeline(load_pipeline(resolved), resolved=True) == resolved
+
+
 def test_each_sidecar_sha256_of_a_built_in_is_the_hash_of_its_package_sidecar(tmp_path: Path) -> None:
     sidecars = {found.key: found.sha256 for found in scan_sidecar_roots(tmp_path)}
     nodes = [

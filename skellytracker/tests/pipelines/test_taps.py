@@ -8,7 +8,12 @@ from typing import Any
 import numpy as np
 import pytest
 
-from skellytracker.core.pipelines import Frame, load_pipeline, timing
+from skellytracker.core.pipelines import (
+    Frame,
+    SetParamsRefusedError,
+    load_pipeline,
+    timing,
+)
 from skellytracker.core.pipelines._runtime import executor
 from skellytracker.core.pipelines.run import _start
 from skellytracker.tests.pipelines.pipeline_models import (
@@ -189,6 +194,15 @@ def test_a_start_refuses_a_tap_of_a_port_whose_file_form_no_text_fixes(root: Pat
 # ---------------------------------------------------------------------------------------------
 # Replay
 # ---------------------------------------------------------------------------------------------
+
+
+def test_v_pipeline_running_10_set_params_refuses_a_node_upstream_of_a_replay_tap(root: Path, tmp_path: Path) -> None:
+    data = {**tracking_pipeline(), "instrumentation": {"taps": [{"action": "record", "port": "trigger.redetect", "name": "need"}]}}
+    run_frames(start(root, data, image_ids=IMAGE_IDS, tap_dir=tmp_path / "taps"))
+    data["instrumentation"]["taps"][0]["action"] = "replay"
+    refused = pytest.raises(SetParamsRefusedError, match="V-pipeline.running-10: the replay tap 'need'")
+    with start(root, data, image_ids=IMAGE_IDS, tap_dir=tmp_path / "taps") as run, refused:
+        run.set_params("trigger", {"max_frames_without_redetect": 5})
 
 
 def test_a_replay_puts_each_line_in_its_row_and_the_replayed_node_does_not_run(root: Path, tmp_path: Path) -> None:

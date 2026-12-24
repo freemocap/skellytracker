@@ -62,6 +62,9 @@ def test_merge_keeps_the_os_facts_and_other_vendors(monkeypatch):
     ("nvidia", "610.88", "Windows", ("nvidia", "610.88")),
     ("nvidia", "32.0.16.1088", "Windows", ("nvidia", "610.88")),  # the DXGI value, when NVML gives nothing
     ("nvidia", "580.95.05", "Linux", ("nvidia", "580.95.05")),
+    ("nvidia", "535.104.05", "Linux", ("nvidia", "535.104.05")),
+    ("nvidia", "570.169", "Linux", ("nvidia", "570.169")),
+    ("nvidia", "570.133.07", "Linux", ("nvidia", "570.133.07")),
     ("nvidia", None, "Linux", (None, None)),  # for example the `nouveau` driver
     ("intel", "32.0.101.7088", "Windows", ("wddm", "32.0.101.7088")),
     ("amd", "32.0.21025.1024", "Windows", ("wddm", "32.0.21025.1024")),

@@ -96,6 +96,22 @@ def test_a_boxes_value_with_a_padding_row_before_a_present_row_keeps_its_rows_an
     assert np.isnan(value.xy[0]).all() and spans == ["preprocess", "inference", "postprocess"]
 
 
+@pytest.mark.parametrize("bad", [(6, 6, 0, 0, 0), (float("nan"), 6, 8, 8, 0), (6, 6, 8, float("inf"), 0)])
+def test_a_present_box_with_no_valid_crop_gives_a_padding_row_and_the_other_rows_run(root: Path, bad: tuple[float, ...]) -> None:
+    """skellyspecs ADR-2P5T: such a box is a miss and not an error."""
+    resolved = resolve(PipelineConfig.model_validate(detector_pipeline(max_instances=2)), root)
+    detector = create_onnx_detector(KEYPOINT_KEY, execution_provider="cpu", user_root=root)
+    runner = OnnxModelRunner(resolved.nodes["body"], "fp32", [detector.session])
+    boxes = InstanceBoxes.empty(2)
+    boxes.boxes[:], boxes.instance_score[:], boxes.present[:] = [bad, (25, 25, 10, 10, 0)], [0.9, 0.4], True
+    value = runner.run(0, [image(1)], [boxes])[0]["keypoints"]
+    assert value.present.tolist() == [False, True] and value.instance_score.tolist() == [0.0, 0.4]
+    assert np.isnan(value.xy[0]).all() and (value.score[0] == 0).all()
+    np.testing.assert_allclose(value.xy[1, 0], [25, 25])
+    boxes.present[1] = False  # no box with a valid crop is left
+    assert not runner.run(0, [image(1)], [boxes])[0]["keypoints"].present.any()
+
+
 def test_the_timer_of_a_generic_detector_gets_three_spans_in_order_and_changes_no_result(root: Path) -> None:
     detector = create_onnx_detector(OBJECT_KEY, execution_provider="cpu", user_root=root)
     spans: list[tuple[str, int, int]] = []
