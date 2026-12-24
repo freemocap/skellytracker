@@ -60,7 +60,7 @@ class CharucoBoardSelector:
             raise ValueError("Board selection requires a nonempty uint8 grayscale or BGR image")
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
         marker_corners, marker_ids, _ = self._marker_detector.detectMarkers(gray)
-        if marker_ids is None:
+        if marker_ids is None or len(marker_ids) == 0:  # OpenCV 5.1 gives an empty array
             return None
         for preset, detector in self._board_detectors.items():
             corners, corner_ids, _, _ = detector.detectBoard(

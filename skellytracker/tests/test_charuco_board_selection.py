@@ -36,6 +36,13 @@ class CharucoBoardSelectionTests(unittest.TestCase):
         selected = CharucoBoardSelector.from_images(images=[blank, image, blank, image, image, blank])
         self.assertEqual(selected.squares_x, 5)
 
+    def test_image_with_no_marker_does_not_run_the_board_detectors(self) -> None:
+        selector = CharucoBoardSelector()
+        selector._board_detectors = {preset: Mock() for preset in StandardCharucoBoard}
+        self.assertIsNone(selector.observe_image(image=np.full((480, 640), 255, dtype=np.uint8)))
+        for detector in selector._board_detectors.values():
+            detector.detectBoard.assert_not_called()
+
     def test_first_match_stops_consuming_images(self) -> None:
         for preset in StandardCharucoBoard:
             def images() -> Iterator[NDArray[np.uint8]]:
