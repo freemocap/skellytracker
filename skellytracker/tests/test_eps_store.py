@@ -18,7 +18,7 @@ import pytest
 from skellytracker.core.eps import _download, installer, store
 from skellytracker.core.eps import catalog as catalog_module
 from skellytracker.core.eps.records import InstallPlan
-from skellytracker.core.errors import EpRequestError, EpUnavailableError
+from skellytracker.core.errors import EpRequestError
 from skellytracker.tests.hw_fakes import gpu, host
 
 DATA = bytes(range(256)) * 2000  # 512 000 bytes
@@ -380,16 +380,10 @@ def test_plan_selections(fake_pack, monkeypatch):
             installer.plan_install([key])
 
 
-def test_a_field_test_ep_needs_the_opt_in_for_a_plan(ep_store):
-    """ADR-Z5X7: `directml` (built-in) is refused with no opt-in and never in `all-compatible`; `--field-test` plans it."""
-    with pytest.raises(EpUnavailableError, match="field test") as caught:
-        installer.plan_install(["directml"])
-    assert caught.value.hint == "Run `skellytracker-eps install directml --field-test`."
-    assert "directml" not in [pack.ep_key for pack in installer.plan_install("all-compatible").packs]
-    plan = installer.plan_install(["directml"], field_test=True)
+def test_directml_needs_no_opt_in_and_no_pack(ep_store):
+    """ADR-W3DM."""
+    plan = installer.plan_install(["directml"])
     assert plan.packs == () and "needs no pack" in plan.warnings[0] and not (ep_store / "field-test.json").exists()
-    store.opt_in_field_test("directml")
-    assert installer.plan_install(["directml"]).packs == () and set(store.field_test_opt_ins()) == {"directml"}
 
 
 def test_download_writes_the_wheels_and_a_manifest(fake_pack, server, tmp_path, monkeypatch):

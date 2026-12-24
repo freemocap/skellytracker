@@ -95,8 +95,7 @@ def recommend(form: str, host: HostInfo | None = None) -> EpRecommendation:
     is skipped, and so is one with `needs_check` after `set_check_rule(True)` (`gate.py`, ADR-ER5X). A
     `field-test` EP is never a candidate, a skipped candidate or an offer, also after an opt-in
     (ADR-Z5X7). For `performance`, `field_test` gives the first `field-test` EP of the hardware class whose state
-    is not `unsupported`, for example `amdgpu` for an AMD GPU on Windows, and `directml` when `amdgpu` is
-    `unsupported`. It does not change `chosen` (ADR-X08T item 6).
+    is not `unsupported`, for example `amdgpu` for an AMD GPU on Windows. It does not change `chosen` (ADR-X08T item 6).
     """
     if form not in ("performance", "accuracy"):
         raise ValueError(f"the form must be 'performance' or 'accuracy', not {form!r}")

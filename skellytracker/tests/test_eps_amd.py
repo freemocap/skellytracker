@@ -19,6 +19,7 @@ from skellytracker.core.eps import (
     evidence,
     registration,
     store,
+    verification,
     windows_ml,
 )
 from skellytracker.core.eps import catalog as catalog_module
@@ -367,6 +368,9 @@ def test_cli_install_of_a_windows_ml_ep_opts_in_and_installs(monkeypatch, ep_sto
     on(monkeypatch, "win_amd64", host(RADEON))
     provider = fake_windowsml["m"] = FakeProvider("MIGraphXExecutionProvider", "NotReady")
     assert cli.main(["install", "migraphx"]) == 3  # no opt-in, no --field-test: refused before any change
+    monkeypatch.setattr(verification, "probe_host", lambda: host(RADEON))
+    with pytest.raises(EpUnavailableError, match="field test.*--field-test"):
+        eps.verify(["migraphx"])
     assert provider.ensured == 0 and "migraphx" not in store.field_test_opt_ins()
     assert cli.main(["install", "migraphx", "--field-test", "--yes"]) == 0
     assert provider.ensured == 1 and "migraphx" in store.field_test_opt_ins()
@@ -529,7 +533,7 @@ INTEL = gpu("intel", cc=None, vram=None, bus="0000:00:02.0", device_id=0xA780, n
     ("manylinux_x86_64", host(RADEON, os_name="Linux"), "10.2", "amd-linux", "migraphx"),
     ("manylinux_x86_64", host(RADEON, os_name="Linux"), None, "amd-linux", "migraphx"),  # the pack holds ROCm: the host needs none
     ("manylinux_x86_64", host(dataclasses.replace(RADEON, amd_gfx_target="gfx1031"), os_name="Linux"), None, "amd-linux", None),  # no device wheel
-    ("win_amd64", host(INTEL), None, "intel-windows", "directml"),
+    ("win_amd64", host(INTEL), None, "intel-windows", None),
     ("manylinux_x86_64", host(INTEL, os_name="Linux"), None, "intel-gpu", None),
     ("win_amd64", host(RTX), None, "nvidia-cc80-r580", None),
 ], ids=["amd-windows", "amd-linux", "amd-linux-no-rocm", "amd-linux-no-device-wheel", "intel-windows", "intel-linux", "nvidia"])
@@ -543,10 +547,3 @@ def test_recommend_names_the_field_test_ep_of_the_gpu_and_never_chooses_it(monke
     if field_test is not None:
         assert result.field_test.status == "field_test"  # no opt-in yet: the offer of the application is the opt-in
     assert eps.recommend("accuracy").field_test is None
-
-
-def test_the_field_test_ep_of_amd_on_windows_is_directml_when_amdgpu_is_unsupported(monkeypatch, ep_store):  # noqa: F811
-    on(monkeypatch, "win_amd64", host(RADEON))
-    real = store.pack_state
-    monkeypatch.setattr(store, "pack_state", lambda catalog, key, *args: ("unsupported", "no-device", "fake") if key == "amdgpu" else real(catalog, key, *args))
-    assert eps.recommend("performance").field_test.ep_key == "directml"

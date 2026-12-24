@@ -391,7 +391,7 @@ def test_verify_stores_the_result_and_a_new_driver_runs_it_again(gpu_host, monke
     monkeypatch.setattr(verification, "probe_host", lambda: host(newer))
     (second,) = eps.verify(["cuda"])
     assert len(jobs) == 3 and second.key != first.key
-    assert [verdict.ep_key for verdict in eps.verify()] == ["trt-rtx", "cuda", "cpu"]  # `directml` has no opt-in: skipped
+    assert [verdict.ep_key for verdict in eps.verify()] == ["trt-rtx", "cuda", "directml", "cpu"]
 
 
 def test_verify_stores_no_verdict_of_a_child_that_a_shorter_time_limit_stopped(gpu_host, monkeypatch):
@@ -424,8 +424,6 @@ def test_verify_refuses_a_pack_that_is_not_installed(monkeypatch):
         eps.verify(["cuda"])
     with pytest.raises(EpRequestError):
         eps.verify(["qnn"])
-    with pytest.raises(EpUnavailableError, match="field test.*--field-test"):  # ADR-Z5X7: no opt-in in the store
-        eps.verify(["directml"])
     with pytest.raises(ValueError, match="level"):
         eps.verify(["cpu"], level="L4")
 
@@ -498,17 +496,8 @@ def dml_host(monkeypatch):
         monkeypatch.setattr(FakeSession, name, value)
 
 
-def test_directml_needs_the_field_test_opt_in(dml_host):
-    with pytest.raises(EpUnavailableError, match="field test") as caught:
-        eps.build_session(b"model", execution_provider="directml")
-    assert caught.value.hint == "Run `skellytracker-eps install directml --field-test`." and FakeSession.created == []
-    with pytest.raises(EpUnavailableError, match="field test"):
-        eps.check_start("directml")
-
-
 def test_directml_selects_the_ort_device_of_the_requested_gpu(dml_host):
     """The session takes the EP device of the GPU (PCI ids, then LUID), never `device_id`: here index 2 is the NVIDIA GPU again."""
-    store.opt_in_field_test("directml")
     assert [d.device_key for d in eps.check_start("directml")] == ["gpu:10de:2484:0", "gpu:8086:a780:0"]  # the most VRAM first
     _, report = eps.build_session(b"model", execution_provider="directml", cpu_threads=6)
     options = FakeSession.created[-1][0]
@@ -525,7 +514,6 @@ def test_directml_selects_the_ort_device_of_the_requested_gpu(dml_host):
 def test_verify_of_directml_runs_on_the_chosen_gpu(dml_host, monkeypatch):
     jobs = []
     monkeypatch.setattr(verification, "run_child", lambda job, cancel=None, timeout=None: jobs.append(job) or {"level": job["level"], "ok": True, "max_abs_diff": 0.0})
-    store.opt_in_field_test("directml")
     (verdict,) = eps.verify(["directml"], level="L2", device_key="gpu:8086:a780:0")
     assert verdict.ok and verdict.pack_id is None and jobs[0]["gpu"] == INTEL_DXGI and jobs[0]["pack"] is None
     assert jobs[0]["device_key"] == "gpu:8086:a780:0" and jobs[0]["atol"] == 1.5e-2
@@ -538,7 +526,6 @@ def test_the_check_rule_refuses_a_run_and_a_session_and_the_probe_passes_it(dml_
 
     monkeypatch.setattr(evidence, "certified", lambda key, gpu, os_name: False)
     monkeypatch.setattr(gate, "_check_rule", True)
-    store.opt_in_field_test("directml")
     catalog = eps.load_catalog()
     for call in (lambda: eps.check_start("directml"), lambda: eps.check_start("directml", device="gpu:8086:a780:0"),
                  lambda: eps.build_session(b"model", execution_provider="directml")):
@@ -570,8 +557,8 @@ def test_the_check_rule_refuses_a_run_and_a_session_and_the_probe_passes_it(dml_
         eps.build_session(b"model", execution_provider="directml", device_key="gpu:8086:a780:0")
 
 
-def test_with_the_check_rule_off_an_opted_in_directml_runs_and_a_local_failure_stops_it_until_cleared(dml_host, monkeypatch):
-    """ADR-8S4F: an application with no certify reports switches the rule off. The field-test opt-in still applies."""
+def test_with_the_check_rule_off_directml_runs_and_a_local_failure_stops_it_until_cleared(dml_host, monkeypatch):
+    """ADR-8S4F: an application with no certify reports switches the rule off."""
     from skellytracker.core.eps import evidence, exits, gate, local_results
 
     monkeypatch.setattr(exits, "probe_host", lambda: host(RTX_DXGI, INTEL_DXGI))
@@ -579,9 +566,6 @@ def test_with_the_check_rule_off_an_opted_in_directml_runs_and_a_local_failure_s
     monkeypatch.setattr(gate, "_check_rule", True)
     monkeypatch.setattr(exits, "note_session", lambda *args: None)  # this test is not about the unclean exits
     eps.set_check_rule(False)
-    with pytest.raises(EpUnavailableError, match="field test"):
-        eps.build_session(b"model", execution_provider="directml")
-    eps.opt_in_field_test("directml")
     assert [d.device_key for d in eps.check_start("directml")] == ["gpu:10de:2484:0", "gpu:8086:a780:0"]
     (row,) = [row for row in eps.status().eps if row.key == "directml"]
     assert row.usable and [(c.usable, c.reason_code) for c in row.checks] == [(True, None), (True, None)]

@@ -9,11 +9,12 @@ and takes its recommended and automatic choices from `recommend()`:
 - `EpStatus.eps` has one `PackStatus` for each EP key of this platform, in the order of the EP
   catalog: `trt-rtx`, `cuda`, `coreml`, `amdgpu`, `migraphx`, `directml`, `cpu`. The order is a
   contract. A platform shows only its own EPs.
-- A `field-test` EP (`PackStatus.catalog_status`, today `directml`, `amdgpu` and `migraphx`) is
+- A `field-test` EP (`PackStatus.catalog_status`, today `amdgpu` and `migraphx`) is
   usable only after an explicit opt-in: `skellytracker-eps install KEY --field-test` or `opt_in_field_test(key)`. Without the opt-in its `state` is `field_test`. `recommend()` never gives it (ADR-Z5X7).
   An application records the explicit choice of the user with `opt_in_field_test(key)`. For a pack or a Windows ML
   EP, after the confirmation of the user, it calls `opt_in_field_test(key)` and then
   `install(plan_install([key], field_test=True))`, as the CLI does (ADR-8S4F).
+- `directml` needs no opt-in, and `recommend()` never gives it (ADR-W3DM).
 - `migraphx` is a pack for ROCm 10.2 on Linux only (ADR-X08T). `amdgpu` is an EP of the Windows ML catalog on Windows only. Windows installs
   the package of a Windows ML EP: `PackStatus.source` is `windows-ml` (ADR-XSE7).
 - `install(plan_install([key]), progress=..., cancel=...)` is the one install call for a pack EP

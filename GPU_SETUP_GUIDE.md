@@ -1,11 +1,11 @@
 # GPU setup
 
 The base dependency `onnxruntime` gives the CPU EP, the CoreML EP on macOS and the DirectML EP on
-Windows. The DirectML EP is in a field test (see [Field test](#field-test)). A GPU EP for an
+Windows. A GPU EP for an
 NVIDIA GPU comes as a plugin EP pack. The command `skellytracker-eps install` puts a pack in the EP
 store of the user. A pack is not a dependency of the package
 ([ADR-N6E8](decisions/entries/N6E8-onnxruntime-1-30-on-each-os.md) items 2 and 3). The AMD GPU EPs
-are in a field test too: a pack on Linux, and a package of the Windows ML catalog on Windows
+are in a [field test](#field-test): a pack on Linux, and a package of the Windows ML catalog on Windows
 ([ADR-XSE7](decisions/entries/XSE7-amd-eps-in-the-field-test.md)).
 
 The pipelines (`skellytracker.core.pipelines`) can use each EP of the table. The older `Tracker` takes `cpu`,
@@ -21,7 +21,7 @@ system with an NVIDIA GPU, it logs one warning with the reason and the command t
 | `coreml` | Apple Core ML, a part of ONNX Runtime | macOS on Apple Silicon |
 | `amdgpu` | AMD GPU EP of the Windows ML catalog | Windows, an AMD GPU, an AMD driver 24.12.1 or later, and the field-test opt-in |
 | `migraphx` | AMD MIGraphX. Linux only: pack `onnxruntime-ep-migraphx` for ROCm 10.2, with `migraphx-libs` | An AMD GPU and the field-test opt-in. ROCm 10.2 is installed |
-| `directml` | Microsoft DirectML, a part of the Windows ML build of ONNX Runtime | Windows and a DirectX 12 GPU, and the field-test opt-in |
+| `directml` | Microsoft DirectML, a part of the Windows ML build of ONNX Runtime | Windows and a DirectX 12 GPU. Auto never selects it ([ADR-W3DM](decisions/entries/W3DM-directml-leaves-the-field-test.md)) |
 | `cpu` | The CPU EP, a part of ONNX Runtime | – |
 
 - The packs use CUDA 13. R580 is the first driver branch with CUDA 13.
@@ -55,11 +55,9 @@ uv run skellytracker-eps install cuda        # one pack
 ## Field test
 
 An EP in a field test has had little testing on that OS. Today these are
-`directml` on Windows ([ADR-Z5X7](decisions/entries/Z5X7-field-test-state-and-directml.md)),
 `amdgpu` on Windows and `migraphx` on Linux ([ADR-XSE7](decisions/entries/XSE7-amd-eps-in-the-field-test.md)).
 
 ```sh
-uv run skellytracker-eps install directml --field-test   # the opt-in; DirectML needs no download
 uv run skellytracker-eps install migraphx --field-test   # Linux: the pack
 uv run skellytracker-eps install amdgpu --field-test     # Windows: the Windows ML package
 ```
@@ -68,7 +66,6 @@ uv run skellytracker-eps install amdgpu --field-test     # Windows: the Windows 
   state `field_test`. No other EP runs in its place.
 - `status()` shows the EP with the state `field_test` and the `catalog_status` `field-test`.
   `recommend()` never gives the EP, also after the opt-in.
-- The app offers DirectML for AMD GPUs only. You can opt in on each GPU, for example to test it.
 - For `amdgpu`, `install` asks one question. Then Windows downloads and installs the package of
   the Windows ML catalog. `skellytracker-eps remove amdgpu` removes that package only when this
   install added it. It never removes a package that was on the system before.

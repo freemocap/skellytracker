@@ -33,7 +33,7 @@ def ep_store(tmp_path, monkeypatch):
 def test_catalog_keys_and_reserved_keys():
     catalog = eps.load_catalog()
     assert catalog.keys() == ("trt-rtx", "cuda", "coreml", "amdgpu", "migraphx", "directml", "cpu")
-    assert [catalog.ep_status(key) for key in catalog.keys()] == ["ready", "ready", "ready", "field-test", "field-test", "field-test", "ready"]
+    assert [catalog.ep_status(key) for key in catalog.keys()] == ["ready", "ready", "ready", "field-test", "field-test", "ready", "ready"]
     for key in ("trt", "openvino", "qnn", "vitisai"):
         with pytest.raises(EpRequestError, match="reserved"):
             catalog.ep(key)
@@ -80,7 +80,7 @@ CASES = [
     (host(gpu(cc="7.5", driver="566.36")), ("cuda",), "nvidia-cc75-pre580", "cpu", (), ("update-driver",)),
     (host(gpu(cc="6.1")), ("cuda",), "nvidia-pre-turing", "cpu", (), ("none-available",)),
     (host(INTEL), (), "intel-windows", "cpu", (), ()),
-    (host(gpu("amd", cc=None, device_id=0x73BF)), (), "amd-windows", "cpu", (), ("none-available",)),  # `directml` is a field-test EP
+    (host(gpu("amd", cc=None, device_id=0x73BF)), (), "amd-windows", "cpu", (), ("none-available",)),  # never `directml` (ADR-W3DM)
     (host(gpu("amd", cc=None, device_id=0x73BF), os_name="Linux"), (), "amd-linux", "cpu", (), ("none-available",)),  # `migraphx` is a field-test EP
     (host(gpu("other", cc=None)), (), "unknown-gpu", "cpu", (), ()),
     (host(), (), "cpu-only", "cpu", (), ()),
@@ -102,7 +102,7 @@ def test_recommend_for_each_hardware_class(fake_host, installed, row, chosen, sk
     assert result.precision == ("fp32" if chosen == "cpu" or row == "nvidia-cc75-r580" else "fp16")  # a GTX 16 GPU: ADR-3KHA
     accuracy = eps.recommend("accuracy", fake_host)
     assert (accuracy.chosen.ep_key, accuracy.precision, accuracy.options, accuracy.hardware_class) == ("cpu", "fp32", (), row)
-    never = {"trt", "openvino", "qnn", "vitisai", "directml", "migraphx", "amdgpu"}  # reserved keys and the field-test EPs
+    never = {"trt", "openvino", "qnn", "vitisai", "directml", "migraphx", "amdgpu"}  # reserved keys, the field-test EPs and `directml`
     assert not never & {c.ep_key for c in (result.chosen, *result.skipped)} and not never & {o.ep_key for o in result.offers}
 
 
@@ -207,11 +207,11 @@ def test_run_devices_on_two_fake_gpus(monkeypatch):
 
 
 def test_a_field_test_ep_is_never_recommended_also_after_the_opt_in():
-    """ADR-Z5X7: an AMD GPU on Windows has the class `amd-windows` with `directml`, but `recommend()` gives the CPU EP."""
+    """ADR-Z5X7: an AMD GPU on Windows has the class `amd-windows` with `amdgpu`, but `recommend()` gives the CPU EP."""
     amd = host(gpu("amd", cc=None, device_id=0x73BF, name="Radeon RX 6800"))
     for opted_in in (False, True):
         if opted_in:
-            store.opt_in_field_test("directml")
+            store.opt_in_field_test("amdgpu")
         result = eps.recommend("performance", amd)
         assert (result.hardware_class, result.chosen.ep_key, result.skipped) == ("amd-windows", "cpu", ())
         assert [offer.kind for offer in result.offers] == ["none-available"]
@@ -249,7 +249,6 @@ def test_the_device_checks_and_the_recommendation_follow_the_quick_checks_of_thi
     monkeypatch.setattr(evidence, "load_evidence", lambda: (row, {**row, "ep": "cuda"}))
     assert not state._device_checks(catalog, "trt-rtx", two)[0].usable  # a failure on this PC wins over a reviewed row
     assert state._device_checks(catalog, "cuda", two)[0].usable  # a reviewed row, and no quick check
-    store.opt_in_field_test("directml")
     record("directml", RTX, "passed")
     record("directml", INTEL, "failed")
     assert [(c.device_key, c.local_result, c.usable) for c in state._device_checks(catalog, "directml", two)] == [

@@ -152,14 +152,13 @@ eps:
     selects_gpu: true
     display_name: DirectML (AMD, Intel)
     short_name: DirectML
-    description: "Runs on AMD and Intel GPUs on Windows with DirectX 12, and needs no download. It is in a field test."
+    description: "Runs on AMD and Intel GPUs on Windows with DirectX 12, and needs no download."
     ep_name: DmlExecutionProvider
     platforms: [win_amd64]
     precision_order: [fp16, fp32]
     l3_atol: 1.5e-2
     options: {allowed: {}, defaults: {}}
-    # The app offers DirectML for Intel GPUs, and for an AMD GPU when `amdgpu` is not possible (ADR-X08T item 6). A reviewed passing report of the certify suite moves it to `ready`.
-    status: field-test
+    status: ready  # with no certify report (ADR-W3DM)
   cpu:
     kind: builtin
     gpu: false
@@ -188,8 +187,8 @@ eps:
 
 # The EP keys that a setting of an older release can hold, each with its successors in order.
 # Only `suggest_execution_provider()` reads this table (ADR-4CB1). A request for one of these keys
-# does not change: `cuda` runs on `cuda`, `trt` stays reserved, and `directml` stays in its field test.
-# `directml` has no successor, so an older setting never gives a field-test EP.
+# does not change: `cuda` runs on `cuda`, `trt` stays reserved, and `directml` runs on `directml`.
+# `directml` has no successor, so an older setting never selects it.
 # A key with no successor has an empty list. Each successor is an EP key that is not reserved.
 # When classic TensorRT comes back under the key `trt`, the row of `trt` must leave this table.
 legacy_keys:
@@ -215,12 +214,12 @@ hardware_classes:
      candidates: [cpu], offer: update-driver, note: "Update the NVIDIA driver to R580 or later. Then run `skellytracker-eps install cuda`.", ranking_evidence: single-ep}
   - {id: nvidia-pre-turing, match: {vendor: nvidia},
      candidates: [cpu], offer: none-available, note: "Use the CPU EP. CUDA 13 has no kernels for this GPU.", ranking_evidence: single-ep}
-  # `recommend()` never chooses `amdgpu`, `migraphx` or `directml` while they are `field-test` EPs. Their order is not
-  # measured. `EpRecommendation.field_test` gives the first of them that a GPU of the host can use (ADR-X08T item 6).
-  - {id: intel-windows, match: {vendor: intel, os: Windows}, candidates: [directml, cpu], ranking_evidence: single-ep}
+  # `directml` is in no row: its speed against the CPU is not measured, so only an explicit choice uses it (ADR-W3DM).
+  # `recommend()` never chooses `amdgpu` or `migraphx` while they are `field-test` EPs. `EpRecommendation.field_test` gives the first of them that a GPU of the host can use (ADR-X08T item 6).
+  - {id: intel-windows, match: {vendor: intel, os: Windows}, candidates: [cpu], ranking_evidence: single-ep}
   - {id: intel-gpu, match: {vendor: intel}, candidates: [cpu], ranking_evidence: single-ep}
   - {id: amd-windows, match: {vendor: amd, os: Windows},
-     candidates: [amdgpu, directml, cpu], offer: none-available, note: "Use the CPU EP. This release has no tested GPU EP for AMD GPUs.", ranking_evidence: none}
+     candidates: [amdgpu, cpu], offer: none-available, note: "Use the CPU EP. This release has no tested GPU EP for AMD GPUs.", ranking_evidence: none}
   - {id: amd-linux, match: {vendor: amd, os: Linux},
      candidates: [migraphx, cpu], offer: none-available, note: "Use the CPU EP. This release has no tested GPU EP for AMD GPUs.", ranking_evidence: none}
   - {id: apple-silicon, match: {host: true, os: Darwin, arch: arm64}, candidates: [coreml, cpu], ranking_evidence: none}

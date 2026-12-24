@@ -171,7 +171,6 @@ def test_the_old_tracker_ignores_a_failed_trial_run_and_obeys_two_unclean_exits(
 
 
 def test_a_failed_check_also_stops_directml(check):
-    eps.opt_in_field_test("directml")
     assert eps.check_start("directml")
     check(WRONG, key="directml")
     with pytest.raises(EpUnavailableError, match="wrong results"):

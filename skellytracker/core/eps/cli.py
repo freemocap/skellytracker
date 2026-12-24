@@ -16,7 +16,7 @@
 `skellytracker.eps.status/1`. `status --format ini` is UTF-16LE with a BOM, for an installer that has
 no JSON parser. No environment variable selects the EP or the device.
 
-`install KEY --field-test` is the opt-in to a field-test EP, for example `directml` on Windows. The
+`install KEY --field-test` is the opt-in to a field-test EP, for example `amdgpu` on Windows. The
 EP store keeps the opt-in. Without it, a request for such an EP fails with the state `field_test`
 (exit 3), and no recommendation gives it (ADR-Z5X7). For an EP of the Windows ML catalog (`amdgpu`),
 `install` asks, then Windows downloads and installs its package. Its
@@ -396,7 +396,7 @@ def parser() -> argparse.ArgumentParser:
     install.add_argument("--yes", action="store_true")
     install.add_argument("--progress", choices=["jsonl"])
     install.add_argument("--cancel-file")
-    install.add_argument("--field-test", action="store_true", help="opt in to each named field-test EP key, for example directml")
+    install.add_argument("--field-test", action="store_true", help="opt in to each named field-test EP key, for example amdgpu")
     install.set_defaults(run=cmd_install)
     verify = commands.add_parser("verify", help="verify EPs in a child process")
     verify.add_argument("keys", nargs="*", metavar="KEY")

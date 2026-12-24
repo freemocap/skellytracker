@@ -97,9 +97,7 @@ def test_the_legacy_keys_do_not_change_a_request(rtx_host):
     assert [device.device_key for device in eps.check_start("cuda")] == ["gpu:10de:2484:0"]  # a request for `cuda` runs on `cuda`
     with pytest.raises(EpRequestError, match="reserved"):
         eps.check_start("trt")
-    with pytest.raises(EpUnavailableError, match="field test") as raised:  # no silent fallback to an other EP (ADR-Z5X7)
-        eps.check_start("directml")
-    assert raised.value.hint == "Run `skellytracker-eps install directml --field-test`."
+    assert eps.check_start("directml")
 
 
 def test_status_json(rtx_host, capsys):
@@ -111,15 +109,15 @@ def test_status_json(rtx_host, capsys):
     assert [row["key"] for row in data["eps"]] == ["trt-rtx", "cuda", "amdgpu", "directml", "cpu"]
     assert [(row["state"], row["reason_code"]) for row in data["eps"]] == [
         ("not_installed", None), ("installed_unverified", None), ("unsupported", "no-device"),
-        ("field_test", "field-test"), ("builtin", None)]
+        ("builtin", None), ("builtin", None)]
     assert [(row["usable"], row["install_hint"], row["uses_gpu"]) for row in data["eps"]] == [
         (False, "Run `skellytracker-eps install trt-rtx`.", True), (True, None, True), (False, None, True),
-        (False, None, True), (True, None, False)]
-    assert [row["catalog_status"] for row in data["eps"]] == ["ready", "ready", "field-test", "field-test", "ready"]
+        (True, None, True), (True, None, False)]
+    assert [row["catalog_status"] for row in data["eps"]] == ["ready", "ready", "field-test", "ready", "ready"]
     assert [row["source"] for row in data["eps"]] == ["pypi", "azure", "windows-ml", "builtin", "builtin"]
     catalog = catalog_module.load_catalog()
     assert data["eps"][0]["download_bytes"] == catalog.pack_lock("trt-rtx-cu13")["download_bytes"]
-    assert [[device["device_key"] for device in row["devices"]] for row in data["eps"]] == [[], ["gpu:10de:2484:0"], [], [], []]
+    assert [[device["device_key"] for device in row["devices"]] for row in data["eps"]] == [[], ["gpu:10de:2484:0"], [], ["gpu:10de:1b06:0", "gpu:10de:2484:0"], []]
     assert data["eps"][1]["devices"][0] == {"device_key": "gpu:10de:2484:0", "gpu_key": "0000:01:00.0", "name": "NVIDIA GeForce RTX 3070",
                                             "pci_bus_id": "0000:01:00.0", "vram_total_bytes": 8 * GIB}
     assert all(row["description"].startswith("Runs on ") and len(row["description"]) <= 120 for row in data["eps"])
@@ -173,7 +171,7 @@ def test_status_ini_is_utf16_with_a_bom(rtx_host, tmp_path):
     assert "recommended=trt-rtx" in lines and "recommended_download_mb=106" in lines and "recommended_row=nvidia-cc80-r580" in lines
     assert [line for line in lines if line.startswith("[ep.")] == [f"[ep.{n}]" for n in range(5)]
     assert lines[lines.index("[ep.4]") + 1] == "key=cpu" and "builtin=1" in lines[lines.index("[ep.4]"):]
-    assert "state=field_test" in lines[lines.index("[ep.3]"):lines.index("[ep.4]")]  # `directml`
+    assert "key=directml" in lines[lines.index("[ep.3]"):lines.index("[ep.4]")]
     assert all(len(line.partition("=")[2]) < 1024 for line in lines)
 
 
@@ -265,18 +263,13 @@ def test_remove_takes_an_ep_key_or_a_pack_id_and_refuses_each_other_word(rtx_hos
     assert (ep_store / "openvino-test").exists()
 
 
-def test_install_field_test_is_the_opt_in_of_directml(rtx_host, ep_store, capsys, monkeypatch):  # noqa: F811
+def test_directml_needs_no_opt_in_and_is_never_the_automatic_choice(rtx_host, monkeypatch):
+    """ADR-W3DM."""
     hw_fakes.reviewed_rows_for_each_gpu(monkeypatch)  # the subject is not the check rule of `gate.py`
-    """ADR-Z5X7: `install directml` is refused (exit 3); `--field-test` records the opt-in; the option needs field-test keys."""
-    assert cli.main(["install", "directml", "--yes"]) == errors.EXIT_EP_UNAVAILABLE
-    assert "field test" in capsys.readouterr().err and not (ep_store / "field-test.json").exists()
-    assert cli.main(["install", "directml", "--field-test", "--dry-run"]) == 0 and not (ep_store / "field-test.json").exists()
-    for argv in (["install", "--field-test"], ["install", "cuda", "--field-test"], ["install", "cuda", "directml", "--field-test"]):
-        assert cli.main(argv) == errors.EXIT_USAGE
-    assert cli.main(["install", "directml", "--field-test"]) == 0 and "opted in" in capsys.readouterr().out
-    rows = {row.key: row for row in eps.status().eps}
-    assert (rows["directml"].state, rows["directml"].usable, rows["directml"].catalog_status) == ("builtin", True, "field-test")
-    assert [d.device_key for d in rows["directml"].devices] == ["gpu:10de:1b06:0", "gpu:10de:2484:0"]
+    assert cli.main(["install", "directml", "--field-test"]) == errors.EXIT_USAGE  # the option needs field-test keys
+    (row,) = [row for row in eps.status().eps if row.key == "directml"]
+    assert (row.state, row.usable, row.catalog_status) == ("builtin", True, "ready")
+    assert [d.device_key for d in row.devices] == ["gpu:10de:1b06:0", "gpu:10de:2484:0"]
     assert eps.recommend("performance").chosen.ep_key != "directml"
 
 
