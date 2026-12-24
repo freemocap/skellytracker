@@ -70,9 +70,13 @@ class EpTarget:
     def certified(self) -> bool:
         return evidence.certified(self.key, self.unit, OS_LABELS.get(self.os_name, self.os_name))
 
-    def local_result(self) -> tuple[str | None, str | None]:
-        """`local_results.read_result()` of this target."""
-        return (None, None) if self.unit is None else local_results.read_result(self.pair, self.driver)
+    def local_result(self, trials: bool = True) -> tuple[str | None, str | None]:
+        """`local_results.read_result()` of this target. With `trials`, also `failed` with its cause after a failed trial run that stops it."""
+        if self.unit is None:
+            return None, None
+        result, cause = local_results.read_result(self.pair)
+        trial = local_results.trial_cause(self.pair, self.driver) if trials and result != "failed" else None
+        return ("failed", trial) if trial else (result, cause)
 
     def failed_trial(self) -> dict | None:
         """`local_results.read_trial()` of this target."""

@@ -141,14 +141,14 @@ def clear_local_failure(execution_provider: str, device_key: str | None = None) 
 
     It removes the row `failed` of `quick-checks.json` and the count of unclean exits. The row of a failed trial run
     stays as a warning: `PackStatus.failed_trial`. The permission after a failed trial run ends when a trial run
-    passes, with `end_local_permission()`, after two unclean exits in a row, and when the pack version, the driver or
-    the GPU model changes. An application calls it when the user chooses the EP again after the warning of a failure. `device_key` names one
+    passes, with `end_local_permission()`, and when the pack version, the driver or the GPU model changes. An application calls it when the user chooses the EP again after the warning of a failure. `device_key` names one
     GPU of `checks` of `status()`; None clears each GPU of the EP, or the chip of `coreml`. Two more unclean exits mark it as failed again. It returns the device key of each GPU whose
     failure it removed. An unknown or reserved EP key, and a device key that the EP cannot use on this host, raise
     `EpRequestError`.
     """
     found = _targets(execution_provider, device_key)
-    failed = local_results.clear_failures({target.pair: target.driver for target in found})
+    failed = local_results.clear_failures([target.pair for target in found])
+    failed |= local_results.allow_after_trial({target.pair: target.driver for target in found})
     return tuple(target.check_key for target in found if target.pair in failed)
 
 

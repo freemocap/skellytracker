@@ -11,6 +11,7 @@ folder `<pack_id>/<pack_ver>/` does not change after its install.
     <root>/verdicts.json                    the verification results
     <root>/field-test.json                  the opt-in to each `field-test` EP key (ADR-Z5X7)
     <root>/quick-checks.json                the EPs that failed on this PC (`local_results.py`)
+    <root>/failed-trials.json               the EPs that failed a trial run of `verify()` on this PC (`local_results.py`)
     <root>/unclean-exits.json               the number of unclean exits in a row of each EP (`local_results.py`)
     <root>/windows-ml.json                  each EP key that this store installed from the Windows ML catalog (ADR-XSE7)
     <root>/.lock                            the lock between processes; it is held only for a short time

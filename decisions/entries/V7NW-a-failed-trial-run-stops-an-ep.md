@@ -6,16 +6,19 @@
 
 1. **Stop.** `verify()` stops an EP on a GPU model when its trial run gives wrong results, crashes, does not end in
    the time limit, or gives an error. `recommend()` skips the EP. A run that names it is refused with the reason. This
-   applies to a pipeline and to the old `Tracker`, and also to `directml` and `coreml`.
+   applies to each pipeline, and also to `directml` and `coreml`.
 2. **No stop.** An EP with correct results stays usable with a warning when the CPU EP ran a part of the probe model.
    With no node on the EP, the trial run is an error.
 3. **How long.** The stop stays after an update of the driver or of the OS. A trial run that passes at L3 ends it. A
    new version of the pack starts with no failure, because its install runs a check.
 4. **The user allows it.** `clear_local_failure()` lets the EP run with no new check. After a failed trial run, the
    failure stays in `PackStatus.failed_trial` and each process that uses the EP logs a warning, until a trial run passes.
-   The permission ends when a trial run passes, when the user ends it (`end_local_permission()`), after two unclean exits
-   in a row, or when the pack version, the driver or the GPU model changes. A restart does not end it.
+   The permission ends when a trial run passes, when the user ends it (`end_local_permission()`), or when
+   the pack version, the driver or the GPU model changes. A restart does not end it.
 5. **Not stored.** A check that a user cancels, or that a time limit shorter than the default stops, changes nothing.
+
+6. **Old `Tracker`.** The old `Tracker` ignores a failed trial run, because it is a reference to upstream. Two unclean
+   exits in a row still stop it.
 
 The rules of [ADR-M6R2](M6R2-verify-never-reuses-a-failed-result.md) and
 [ADR-8S4F](8S4F-an-application-can-switch-off-the-check-rule.md) stay. Item 4 adds the warning to item 3 of ADR-8S4F.
@@ -30,6 +33,7 @@ The rules of [ADR-M6R2](M6R2-verify-never-reuses-a-failed-result.md) and
 ## Consequences
 
 - An error with a passing cause, for example a full GPU memory, also stops the EP. A new check ends that stop.
+- The old `Tracker` can use a pack that gives wrong results. The only sign is a line in the log.
 - No install checks `directml` and `coreml`, so only an explicit `verify()` can stop them.
 - The trial session no longer sets `session.disable_cpu_ep_fallback`. With it, ONNX Runtime refused the session, and
   a part on the CPU was the same as an error.

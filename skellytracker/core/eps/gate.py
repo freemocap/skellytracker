@@ -13,11 +13,13 @@ session calls it: a `spawn` child does not inherit it. The rule also applies to 
 Mac and selects no GPU: `targets.Chip` is the stand-in for its GPU, and the key of its results is the chip name.
 
 The probe of `verify()` runs an EP inside `probe_run()`, which switches the rule off for its process.
+The old `Tracker` is a reference to upstream: `without_trials()` lets it run after a failed trial run (ADR-V7NW).
 
 This module loads no library and uses no network. `local_results.py` reads the failures of this PC.
 """
 
 import contextlib
+from contextvars import ContextVar
 
 from skellytracker.core.eps.local_results import TRIAL_CAUSES
 from skellytracker.core.eps.records import ReasonCode
@@ -40,6 +42,7 @@ REASONS = {
 
 _probe_runs = 0  # the depth of `probe_run()` in this process
 _check_rule = False  # `set_check_rule()`
+_trials = ContextVar("trials", default=True)  # `without_trials()`; for the calling thread only: a pipeline can start in an other one
 
 
 def set_check_rule(enabled: bool) -> None:
@@ -62,6 +65,21 @@ def probe_run():
         _probe_runs -= 1
 
 
+@contextlib.contextmanager
+def without_trials():
+    """Ignore a failed trial run in this thread, for the old `Tracker` only. Each other failure still stops the EP."""
+    token = _trials.set(False)
+    try:
+        yield
+    finally:
+        _trials.reset(token)
+
+
+def trials_active() -> bool:
+    """False inside `without_trials()`."""
+    return _trials.get()
+
+
 def probe_active() -> bool:
     """True inside `probe_run()`."""
     return bool(_probe_runs)
@@ -73,7 +91,7 @@ def check_reason(target: EpTarget) -> ReasonCode | None:
     It does not read the state of the pack. A target with no GPU and no chip, for example `cpu`, has no rule.
     It gives `quick-check-needed` only after `set_check_rule(True)`.
     """
-    result, cause = target.local_result()
+    result, cause = target.local_result(_trials.get())
     if result == "failed":
         return cause or FAILED_CHECK
     if target.unit is None or result == "passed" or not _check_rule or target.certified():

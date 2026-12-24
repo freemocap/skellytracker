@@ -58,15 +58,6 @@ def check_start(execution_provider: str, ep_options: Mapping[str, str] | None = 
     return tuple(item for item in devices if item.device_key in allowed)
 
 
-def local_failure(execution_provider: str) -> str | None:
-    """Why the EP is stopped on the default GPU of this host after a failure on this PC, with the commands that help; else None."""
-    target = target_of(load_catalog(), execution_provider, probe_host())
-    code = gate.check_reason(target)
-    if code not in gate.FAILED_CODES:
-        return None
-    return f"The EP '{execution_provider}' cannot run on '{target.unit.name}': {gate.REASONS[code]}. {gate.check_hint(execution_provider, code)}"
-
-
 REPAIRABLE_STATES = ("not_installed", "stale", "not_ready")  # the states that `skellytracker-eps install` repairs
 SOURCES = {"pypi": "pypi", "ort-cuda-13": "azure", "amd-ort": "amd"}  # the index of a pack -> `PackStatus.source`
 

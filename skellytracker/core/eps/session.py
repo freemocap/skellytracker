@@ -259,7 +259,8 @@ def build_session(model: str | os.PathLike | bytes, *, execution_provider: str, 
         raise EpUnavailableError(f"The EP '{key}' is not available: {reason}.", install_hint(key))
     gate.require(target)
     exits.note_session(target)  # before the session opens: a crash at the build counts
-    if trial := target.failed_trial():  # `gate.require()` let it run, so the user allowed it
+    trial = target.failed_trial() if gate.trials_active() else None
+    if trial:  # `gate.require()` let it run, so the user allowed it
         store.warn_once(f"{key}:{trial['cause']}", f"The EP '{key}' runs because it was allowed on this system, but {gate.REASONS[trial['cause']]}: {trial['detail']}.")
     elif state not in ("ready", "builtin"):
         store.warn_once(f"{key}:{state}", f"The EP '{key}' is in the state {state}: {reason}.")

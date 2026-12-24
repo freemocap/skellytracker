@@ -95,7 +95,7 @@ skellytracker stops an EP on a GPU model of this system when:
 - the check gives wrong results, crashes, does not end or gives an error;
 - the EP ended the application two times in a row.
 
-A run then does not use the EP. It stays stopped after a driver update. `skellytracker-eps status` shows the reason. To
+A pipeline then does not use the EP. The older `Tracker` obeys only the second rule. The EP stays stopped after a driver update. `skellytracker-eps status` shows the reason. To
 check it again, for example after a driver update:
 
 ```sh
