@@ -89,12 +89,26 @@ application of the user share one store.
 
 ## An EP that fails on this system
 
-An EP that ended the application two times in a row is blocked on that GPU, so that it cannot crash each start.
-`skellytracker-eps status` shows the reason. After a driver update, allow it again:
+`skellytracker-eps install` checks a new pack: it runs a small model on the GPU and compares the results with the CPU.
+skellytracker stops an EP on a GPU model of this system when:
+
+- the check gives wrong results, crashes, does not end or gives an error;
+- the EP ended the application two times in a row.
+
+A run then does not use the EP. It stays stopped after a driver update. `skellytracker-eps status` shows the reason. To
+check it again, for example after a driver update:
+
+```sh
+uv run skellytracker-eps verify cuda
+```
+
+A check that passes ends the stop after a failed check. To use the EP with no new check:
 
 ```sh
 uv run skellytracker-eps retry cuda
 ```
+
+After a failed check, each run then gives a warning, because the results can be wrong.
 
 ## Install with no network
 

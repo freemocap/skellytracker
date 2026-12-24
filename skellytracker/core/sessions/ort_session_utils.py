@@ -19,6 +19,8 @@ import onnx
 import onnxruntime as ort
 from numpy.typing import NDArray
 
+from skellytracker.core.eps import store
+from skellytracker.core.eps.state import local_failure
 from skellytracker.core.sessions import cuda_pack
 from skellytracker.core.sessions.cuda_pack import is_active as cuda_is_a_pack
 
@@ -288,6 +290,9 @@ def provider_loads(provider: ExecutionProviderName) -> bool:
     ep = _PROVIDER_EP_NAME[provider]
     if ep not in ort.get_available_providers():
         return False
+    if provider in ("coreml", "directml") and (failure := local_failure(provider)):
+        store.warn_once(f"tracker-{provider}", f"The Tracker does not use it: {failure}")
+        return False
     if provider == "cpu":
         return True
     # TensorRT's EP runs on top of CUDA; skip its costlier probe when CUDA cannot load.
@@ -362,6 +367,8 @@ def require_provider(requested: ExecutionProviderName) -> None:
         if problem is not None:
             raise SessionCreationError(problem)
         return
+    if requested in ("coreml", "directml") and ep_name in available and (failure := local_failure(requested)):
+        raise SessionCreationError(failure)
     if ep_name and ep_name in available:
         return
     raise SessionCreationError(

@@ -256,7 +256,7 @@ def _verify(key: str, progress, cancel) -> str | None:
         return str(error)
     if verdict.reason_code == "cancelled":
         raise _download.CancelledError(key)
-    return None if verdict.ok else verdict.reason
+    return None if verdict.ok or verdict.reason_code == "cpu-nodes" else verdict.reason
 
 
 def install(plan: InstallPlan, *, progress: Callable[[InstallProgress], None] | None = None,
@@ -264,7 +264,8 @@ def install(plan: InstallPlan, *, progress: Callable[[InstallProgress], None] | 
     """Install each pack of a plan into the EP store. It does not raise for a pack that fails.
 
     After the install of a pack, `verify` runs the verification levels L2 and L3 in a child process.
-    A pack that fails the verification stays in the store, with the error code `verify-failed`. After a cancel,
+    A pack that fails the verification stays in the store, with the error code `verify-failed`, and `gate.py` stops it.
+    A pack with correct results is installed, also when the CPU EP ran a node (`cpu-nodes`). After a cancel,
     also during the verification, the store does not keep the new pack. One install runs at a time in a store: a second
     one waits, and a cancel ends its wait.
 

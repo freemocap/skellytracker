@@ -15,8 +15,10 @@ PackState = Literal["builtin", "ready", "installed_unverified", "untested-ort", 
                     "field_test"]  # `field_test`: a `field-test` EP with no opt-in in the EP store (ADR-Z5X7)
 SetupCode = Literal["os", "no-device", "cc-too-low", "driver-too-old", "gfx-target-unknown", "gfx-target-unsupported", "not-installed", "stale"]
 """Why an EP cannot start on a GPU at all. A certification report shows each one as `ep-<code>`."""
-ReasonCode = Literal[SetupCode, "field-test", "path-guard", "files", "verify-failed", "untested-ort", "quick-check-needed", "quick-check-failed", "unclean-exits"]
-"""Each reason code of `DeviceCheck` and `PackStatus`. The last three are of the check rule (`gate.py`)."""
+ReasonCode = Literal[SetupCode, "field-test", "path-guard", "files", "verify-failed", "untested-ort", "quick-check-needed", "quick-check-failed", "unclean-exits",
+                     "wrong-results", "trial-crashed", "trial-timed-out", "trial-error"]
+"""Each reason code of `DeviceCheck` and `PackStatus`. The codes from `quick-check-needed` are of the check rule (`gate.py`)."""
+LocalCause = Literal["unclean-exits", "wrong-results", "trial-crashed", "trial-timed-out", "trial-error"]
 InstallErrorCode = Literal["offline", "http-error", "hash-mismatch", "disk-full", "path-guard", "core-mismatch", "verify-failed", "failed"]
 USABLE_STATES = ("builtin", "ready", "installed_unverified", "untested-ort")
 
@@ -52,10 +54,12 @@ class DeviceCheck:
     - `usable`: a run can use the EP on this GPU now: the EP is ready, no quick check failed here, and
       the EP is certified or passed a quick check here. An application offers the GPU from this field.
     - `local_cause`: `unclean-exits` when `local_result` is `failed` because the process that used the EP
-      ended two times in a row with no clean exit (ADR-ER5X item 5). Else None: a quick check gave the result.
+      ended two times in a row with no clean exit (ADR-ER5X item 5), or `wrong-results`, `trial-crashed`,
+      `trial-timed-out` or `trial-error` after a failed trial run of `verify()` (ADR-V7NW). Else None: a quick
+      check gave the result.
     - `reason_code`: why a run cannot use the EP on this GPU now, or None when `usable`. It is the reason code of
       the state of the EP when the EP is not ready, for example `not-installed`. Else it is the code of the check
-      rule: `quick-check-needed`, `quick-check-failed` or `unclean-exits`.
+      rule: `quick-check-needed`, `quick-check-failed` or a `local_cause`.
     """
 
     device_key: str
@@ -63,7 +67,7 @@ class DeviceCheck:
     certified: bool = False
     local_result: Literal["passed", "failed"] | None = None
     usable: bool = False
-    local_cause: Literal["unclean-exits"] | None = None
+    local_cause: LocalCause | None = None
     reason_code: ReasonCode | None = None
 
 
@@ -71,7 +75,7 @@ class DeviceCheck:
 class EpCandidate:
     """One EP of a hardware class, with the state of its pack. A state in `USABLE_STATES` is ready.
 
-    `failed_locally` is true when the last quick check of the EP on its GPU failed on this PC.
+    `failed_locally` is true when the EP failed on its GPU on this PC (`gate.FAILED_CODES`).
     `needs_check` is true when the EP has no reviewed row for the GPU and no quick check on this PC.
     A run does not start on such a candidate, and `recommend()` never chooses it.
     """
@@ -211,7 +215,9 @@ class Verdict:
 
     `exit_reason_code` is `hung-at-exit` or `crashed` when the child process gave its result and then did
     not exit cleanly. The result stays. Else it is None. `reason_code` is `timed-out`, `cancelled`,
-    `crashed` or `no-result` when the child gave no result, with `exit_code` of the child; else both are None.
+    `crashed` or `no-result` when the child gave no result, with `exit_code` of the child. It is `wrong-results` when the
+    output differs too much from the CPU EP, `no-nodes` when the EP ran no node, and `cpu-nodes` when the output is
+    correct but the CPU EP ran a part of the model. `cpu-nodes` is the one failure that does not stop the EP. Else both are None.
     """
 
     ep_key: str
@@ -265,7 +271,11 @@ class PackStatus:
 
     - `usable`: true when a run can use the EP now, on one GPU or more. An application does not compare
       `state`. An EP that is ready is not usable when the check rule lets it run on no GPU: `reason_code` is
-      then `quick-check-needed`, `quick-check-failed` or `unclean-exits` (ADR-ER5X).
+      then `quick-check-needed`, `quick-check-failed` or a `local_cause` of `DeviceCheck` (ADR-ER5X, ADR-V7NW).
+    - `failed_trial`: the cause of the last failed trial run of `verify()` on the default GPU of the EP, for example
+      `wrong-results`, or None. It is also given when the user allowed the EP after that failure: `usable` is then
+      true, and an application keeps a warning visible. `failed_trial_detail` is the text of that failure, for
+      example with the measured difference and the limit. A trial run that passes ends both.
     - `install_hint`: the text with the command that installs or repairs the pack, or that runs the quick
       check. It is None when the EP is usable, and when no command helps: `reason` then gives the cause.
     - `uses_gpu`: true when the EP runs a model on a GPU.
@@ -314,6 +324,8 @@ class PackStatus:
     devices: tuple[RunDevice, ...] = ()
     certified: bool | None = None
     checks: tuple[DeviceCheck, ...] = ()
+    failed_trial: LocalCause | None = None
+    failed_trial_detail: str | None = None
     installed: bool | None = None
     place: Literal["store", "bundled"] | None = None  # where the pack is: the EP store, or the bundled folder of an application
 

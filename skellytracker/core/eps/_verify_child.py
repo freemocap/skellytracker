@@ -9,16 +9,22 @@ import numpy as np
 from skellytracker.core._hardware.sanitize import sanitize_text
 
 
-def judge(ops_by_ep: dict[str, set[str]], ep_name: str, max_abs_diff: float | None, atol: float) -> str | None:
-    """The reason why a trial session fails; `None` for a pass. A built session alone is not a pass."""
+def judge(ops_by_ep: dict[str, set[str]], ep_name: str, max_abs_diff: float | None, atol: float) -> tuple[str | None, str | None]:
+    """`(reason code, reason)` when a trial session fails; `(None, None)` for a pass. A built session alone is not a pass.
+
+    `cpu-nodes` is the one code that does not stop the EP: the results are correct, but the CPU EP ran a part of the model.
+    With no node on the EP, a correct result says nothing about the EP: `no-nodes`.
+    """
+    if max_abs_diff is None or not max_abs_diff <= atol:
+        return "wrong-results", f"the output differs from the CPU EP by {max_abs_diff}, and the limit is {atol}"
+    if not ops_by_ep.get(ep_name):
+        return "no-nodes", f"no node of the probe model is on {ep_name}"
     others = sorted(name for name in ops_by_ep if name != ep_name)
     if others:
-        return f"nodes of the probe model are on {', '.join(others)}, not on {ep_name}"
-    if not any("Conv" in op for op in ops_by_ep.get(ep_name, ())):
-        return f"the node assignment does not show the Conv node on {ep_name}"
-    if max_abs_diff is None or not max_abs_diff <= atol:
-        return f"the output differs from the CPU EP by {max_abs_diff}, and the limit is {atol}"
-    return None
+        return "cpu-nodes", f"nodes of the probe model are on {', '.join(others)}, not on {ep_name}"
+    if not any("Conv" in op for op in ops_by_ep[ep_name]):
+        return "cpu-nodes", f"the node assignment does not show the Conv node on {ep_name}"
+    return None, None
 
 
 def run(job: dict, passed=lambda level: None) -> dict:
@@ -49,7 +55,7 @@ def run(job: dict, passed=lambda level: None) -> dict:
         result.update(level="L3", ok=False)
         model, x = _probe_model.model_bytes(), _probe_model.probe_input()
         reference = onnxruntime.InferenceSession(model, providers=["CPUExecutionProvider"]).run(None, {"x": x})
-        trial, _, _ = session.open_session(model, load_catalog(), key, {}, gpu, device_key, strict=True)
+        trial, _, _ = session.open_session(model, load_catalog(), key, {}, gpu, device_key)
         outputs = session.run_session(trial, None, {"x": x})
         ops_by_ep: dict[str, set[str]] = {}
         for subgraph in trial.get_provider_graph_assignment_info():
@@ -57,7 +63,7 @@ def run(job: dict, passed=lambda level: None) -> dict:
         diff = float(np.max([np.max(np.abs(output.astype(np.float64) - expected.astype(np.float64)))
                              for output, expected in zip(outputs, reference, strict=True)]))
         result["max_abs_diff"] = None if np.isnan(diff) else diff
-        result["reason"] = judge(ops_by_ep, ep_name, result["max_abs_diff"], job["atol"])
+        result["reason_code"], result["reason"] = judge(ops_by_ep, ep_name, result["max_abs_diff"], job["atol"])
         result["ok"] = result["reason"] is None
     except Exception as error:  # noqa: BLE001 - each failure is a result with its reason
         result["reason"] = sanitize_text(f"{type(error).__name__}: {error}")[:1000]

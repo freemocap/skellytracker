@@ -25,7 +25,8 @@ stop the install. `remove KEY` removes that package only when the install of thi
 store added it. It never removes a package that was on the PC before. It exits 1 when a package
 does not go (ADR-XSE7).
 
-`retry KEY` lets an EP run again that this PC blocked after two unclean exits in a row.
+`retry KEY` lets an EP run again that this PC stopped after two unclean exits in a row or after a failed check.
+`verify KEY` repeats the check, and a pass also ends the stop.
 
 Exit codes, the same as the pipeline CLI: 0 ok; 1 failure; 2 usage error, no confirmation, a
 reserved or unknown EP key, or a refused option; 3 an EP is not available; 4 a session was not
@@ -275,6 +276,11 @@ def ask(question: str) -> str | None:
 def cmd_retry(args) -> int:
     cleared = exits.clear_local_failure(args.key)
     print(f"{args.key}: " + (f"can run again on {', '.join(cleared)}" if cleared else "is not blocked on this system"))
+    try:
+        state.check_start(args.key)
+    except errors.EpUnavailableError as error:  # an EP that does not load cannot run, also after `retry`
+        print(error, file=sys.stderr)
+        return errors.EXIT_EP_UNAVAILABLE
     return errors.EXIT_OK
 
 
@@ -398,7 +404,7 @@ def parser() -> argparse.ArgumentParser:
     verify.add_argument("--level", choices=["L2", "L3"], default="L3")
     verify.add_argument("--force", action="store_true")
     verify.set_defaults(run=cmd_verify)
-    retry = commands.add_parser("retry", help="let an EP run again that this PC blocked after unclean exits")
+    retry = commands.add_parser("retry", help="let an EP run again that this PC stopped after a failure, with no new check")
     retry.add_argument("key", metavar="KEY")
     retry.set_defaults(run=cmd_retry)
     remove = commands.add_parser("remove", help="remove packs or consumer refs from the store")

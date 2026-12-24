@@ -1,7 +1,10 @@
-"""The results of the EPs on this PC: `quick-checks.json` and `unclean-exits.json` of the EP store (ADR-21BK, ADR-ER5X, ADR-8S4F).
+"""The results of the EPs on this PC: `quick-checks.json` and `unclean-exits.json` of the EP store (ADR-21BK, ADR-ER5X, ADR-8S4F, ADR-V7NW).
 
 A pair names an EP, its pack version, the OS and the GPU model. `quick-checks.json` holds the last result of a
 pair, `passed` or `failed`, and `unclean-exits.json` holds the number of its unclean exits in a row.
+A failed trial run of `verify()` is also a row `failed`, with its `cause` and `detail`. The pair holds no driver version,
+so the failure stays after a driver update, until a trial run passes. `allowed` is true when the user allowed the EP
+with no new trial run.
 This module loads no library and uses no network.
 """
 
@@ -14,6 +17,7 @@ from skellytracker.core.eps.catalog import EpCatalog
 
 UNCLEAN_LIMIT = 2  # this many unclean exits in a row mark the EP as failed on this PC
 CAUSE = "unclean-exits"
+TRIAL_CAUSES = ("wrong-results", "trial-crashed", "trial-timed-out", "trial-error")  # why a trial run of `verify()` failed
 
 
 def _checks_path() -> Path:
@@ -30,11 +34,30 @@ def pair_key(catalog: EpCatalog, key: str, gpu, os_name: str) -> str:
 
 
 def read_result(pair: str) -> tuple[str | None, str | None]:
-    """`(result, cause)`: `passed`, `failed` or None with no quick check, and `unclean-exits` when such exits gave the result `failed`."""
+    """`(result, cause)`: `passed`, `failed` or None with no result. The cause of `failed` is `unclean-exits`, one of `TRIAL_CAUSES`, or None for a quick check."""
     row = (store.read_json(_checks_path()) or {}).get(pair)
-    if not isinstance(row, dict) or row.get("result") not in ("passed", "failed"):
+    if not isinstance(row, dict) or row.get("result") not in ("passed", "failed") or row.get("allowed"):
         return None, None
-    return row["result"], CAUSE if row["result"] == "failed" and row.get("cause") == CAUSE else None
+    return row["result"], row.get("cause") if row["result"] == "failed" and row.get("cause") in (CAUSE, *TRIAL_CAUSES) else None
+
+
+def read_trial(pair: str) -> dict | None:
+    """The row of a failed trial run, with `cause`, `detail` and `allowed`; None when no trial run failed or a later one passed."""
+    row = (store.read_json(_checks_path()) or {}).get(pair)
+    return row if isinstance(row, dict) and row.get("cause") in TRIAL_CAUSES else None
+
+
+def note_trial(pair: str, cause: str | None, detail: str | None = None) -> None:
+    """Keep the failure of a trial run, or remove it when the trial run passed (`cause` None). An other failure of the pair stays."""
+    with store.store_lock():
+        checks = store.read_json(_checks_path()) or {}
+        row = checks.get(pair) or {}
+        if row.get("cause") not in TRIAL_CAUSES and (cause is None or row.get("result") == "failed"):
+            return
+        checks.pop(pair, None)
+        if cause is not None:
+            checks[pair] = {"result": "failed", "cause": cause, "detail": detail, "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        store.write_json(_checks_path(), checks)
 
 
 def count_unclean_exits(pairs: Collection[str]) -> list[str]:
@@ -60,11 +83,16 @@ def reset_counts(pairs: Collection[str]) -> None:
 
 
 def clear_failures(pairs: Collection[str]) -> set[str]:
-    """Remove the result `failed` and the count of each pair, and give the pairs that had such a result."""
+    """Let each pair run again, and give the pairs that were stopped. The row of a failed trial run stays, with `allowed`: a run then gives a warning."""
     with store.store_lock():
         checks = store.read_json(_checks_path()) or {}
-        failed = {pair for pair in pairs if (checks.get(pair) or {}).get("result") == "failed"}
+        failed = {pair for pair in pairs if (checks.get(pair) or {}).get("result") == "failed" and not checks[pair].get("allowed")}
+        for pair in failed:
+            if checks[pair].get("cause") in TRIAL_CAUSES:
+                checks[pair]["allowed"] = True
+            else:
+                del checks[pair]
         if failed:
-            store.write_json(_checks_path(), {pair: row for pair, row in checks.items() if pair not in failed})
+            store.write_json(_checks_path(), checks)
         reset_counts(pairs)
     return failed

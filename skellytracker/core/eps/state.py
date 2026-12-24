@@ -58,6 +58,15 @@ def check_start(execution_provider: str, ep_options: Mapping[str, str] | None = 
     return tuple(item for item in devices if item.device_key in allowed)
 
 
+def local_failure(execution_provider: str) -> str | None:
+    """Why the EP is stopped on the default GPU of this host after a failure on this PC, with the commands that help; else None."""
+    target = target_of(load_catalog(), execution_provider, probe_host())
+    code = gate.check_reason(target)
+    if code not in gate.FAILED_CODES:
+        return None
+    return f"The EP '{execution_provider}' cannot run on '{target.unit.name}': {gate.REASONS[code]}. {gate.check_hint(execution_provider, code)}"
+
+
 REPAIRABLE_STATES = ("not_installed", "stale", "not_ready")  # the states that `skellytracker-eps install` repairs
 SOURCES = {"pypi": "pypi", "ort-cuda-13": "azure", "amd-ort": "amd"}  # the index of a pack -> `PackStatus.source`
 
@@ -91,7 +100,7 @@ def _pack_status(catalog, key: str, host) -> PackStatus | None:
         usable, code = False, checks[0].reason_code
         reason, hint = gate.REASONS[code], gate.check_hint(key, code)
     allowed = {check.device_key for check in checks if check.usable}
-    facts = {}
+    trial, facts = target.failed_trial() or {}, {}
     if pack:
         facts = {"source": SOURCES[pack["index"]], "download_bytes": lock["download_bytes"], "disk_bytes": lock["unpacked_bytes"],
                  "pack_id": pack["id"], "pack_version": pack["version"], "exclusive_group": pack["exclusive_group"],
@@ -103,7 +112,8 @@ def _pack_status(catalog, key: str, host) -> PackStatus | None:
         key, row["display_name"], state, catalog_status=catalog.ep_status(key), reason_code=code, reason=reason, usable=usable, install_hint=hint,
         uses_gpu=row["gpu"], description=row["description"], checks=checks,
         devices=tuple(device for device in run_devices(key) if device.device_key in allowed) if usable else (),
-        certified=None if builtin or target.unit is None else target.certified(), **facts)
+        certified=None if builtin or target.unit is None else target.certified(),
+        failed_trial=trial.get("cause"), failed_trial_detail=trial.get("detail"), **facts)
 
 
 def status() -> EpStatus:

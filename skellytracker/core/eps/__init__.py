@@ -31,9 +31,11 @@ and takes its recommended and automatic choices from `recommend()`:
 - `PackStatus.checks` holds one `DeviceCheck` for each GPU that passes the floors of the EP:
   `certified`, `local_result` and `usable`. An application offers an EP on a GPU from `checks[n].usable`.
 - The check rule (`gate.py`, ADR-ER5X): `check_start()` and `build_session()` raise `EpUnavailableError` for an EP that
-  failed on the GPU on this PC, for example after two unclean exits in a row. `PackStatus.usable`,
+  failed on the GPU on this PC, for example after two unclean exits in a row or a failed trial run. `PackStatus.usable`,
   `PackStatus.devices` and `recommend()` obey the rule. `clear_local_failure(key, device_key)` removes the failure
   when the user chooses the EP again (ADR-8S4F).
+- `verify([key])` repeats the trial run in a child process. `Verdict.ok` true ends the stop after a failed trial run.
+  `PackStatus.failed_trial` and `failed_trial_detail` give that failure, also after the user allowed the EP (ADR-V7NW).
 - `note_exit_requested()` is the exit notice: an application calls it when the user closes it, so that the end of
   its process does not count as an unclean exit.
 - `suggest_execution_provider(saved_execution_provider)` gives the EP key to use on this host for an

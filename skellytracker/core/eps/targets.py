@@ -70,6 +70,10 @@ class EpTarget:
         """`local_results.read_result()` of this target."""
         return (None, None) if self.unit is None else local_results.read_result(self.pair)
 
+    def failed_trial(self) -> dict | None:
+        """`local_results.read_trial()` of this target."""
+        return None if self.unit is None else local_results.read_trial(self.pair)
+
 
 def ep_gpus(catalog: EpCatalog, key: str, host: HostInfo) -> list[tuple[str, GpuInfo]]:
     """The `(device_key, GpuInfo)` of each GPU that passes the floors of the pack of a plugin EP, in the default order.

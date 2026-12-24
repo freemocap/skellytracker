@@ -8,10 +8,18 @@
 | L3 | A trial session on a probe model: each node on the EP, and the output within `l3_atol` of the CPU EP. |
 
 An EP pack is ready when it is installed, current, registers and lists a device. A pack with no
-L3 pass stays usable, with one warning line for each process. Do not call `verify()` in a daemonic
-worker process: it starts a child process. `spawn_child()` runs each child of `eps` that loads an EP library.
+L3 result stays usable, with one warning line for each process.
+
+A failed check stops the EP on the GPU model (ADR-V7NW): wrong results, a crash, no end in the time limit, or an error.
+`gate.py` then refuses it, also after a driver update, until a check passes or the user allows it with
+`clear_local_failure()`. This applies also to `directml` and `coreml`, which no install checks. One failure does not
+stop the EP: the results are correct, but the CPU EP ran a part of the model (`cpu-nodes`).
+
+Do not call `verify()` in a daemonic worker process: it starts a child process. `spawn_child()` runs each child of
+`eps` that loads an EP library.
 """
 
+import logging
 import multiprocessing
 import os
 import signal
@@ -19,13 +27,15 @@ import sys
 import time
 from collections.abc import Callable, Sequence
 
-from skellytracker.core.eps import _verify_child, store
+from skellytracker.core.eps import _verify_child, local_results, store
 from skellytracker.core.eps.catalog import load_catalog
 from skellytracker.core.eps.recommendation import install_hint
 from skellytracker.core.eps.records import USABLE_STATES, Verdict
 from skellytracker.core.eps.targets import target_of
 from skellytracker.core.errors import EpUnavailableError
 from skellytracker.core.system.host import probe_host
+
+logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 180.0  # the first TensorRT RTX session compiles the model
 EXIT_GRACE_SECONDS = 20.0  # time a child gets to exit after its result (`hung-at-exit`)
@@ -37,6 +47,14 @@ DEFAULT_L3_ATOL = 1e-4  # the L3 limit of an EP row with no `l3_atol`
 def l3_limit(row: dict) -> float:
     """The L3 limit of an EP row of the catalog: the largest `max_abs_diff` of the probe output against the CPU EP."""
     return float(row.get("l3_atol", DEFAULT_L3_ATOL))
+
+
+def failure_cause(record: dict) -> str | None:
+    """The cause of `local_results.TRIAL_CAUSES` that stops the EP after a check, or None when the check does not stop it."""
+    if record["ok"] or record.get("reason_code") == "cpu-nodes":
+        return None
+    return {"wrong-results": "wrong-results", "timed-out": "trial-timed-out", "crashed": "trial-crashed",
+            "no-result": "trial-crashed"}.get(record.get("reason_code"), "trial-error")
 
 
 def child_failure_reason(exit_code: int | None, timeout: float = TIMEOUT_SECONDS) -> str:
@@ -167,8 +185,9 @@ def verify(keys: Sequence[str] | None = None, *, level: str = "L3", device_key: 
     """Verify each EP key at level `L2` or `L3`. With no keys: each EP that is usable on this host.
 
     A stored passed result with the same key is returned with no new check, unless `force` is true. A stored failed
-    result is never reused: the check runs again, so "run this command again" can succeed. The
-    key holds the ONNX Runtime distribution version, the pack, the driver version, the device, the OS
+    result is never reused: the check runs again, so "run this command again" can succeed. The check also runs
+    again while an earlier failure stops the EP. A failure that stops the EP, and a pass at L3 that ends the stop, go
+    to `local_results.note_trial()`. The key holds the ONNX Runtime distribution version, the pack, the driver version, the device, the OS
     build and the sha256 of the catalog entry of the pack (`store.entry_digest()`). A change elsewhere
     in the catalog keeps the stored result. A pack that is not installed raises `EpUnavailableError`.
     `cancel` is an object with `is_set()`: when it is set, the child of the running check stops within about
@@ -190,7 +209,7 @@ def verify(keys: Sequence[str] | None = None, *, level: str = "L3", device_key: 
                 continue
             raise EpUnavailableError(f"The EP '{key}' is not available: {reason}.", install_hint(key))
         stored_key = target.verdict_key
-        record = None if force else store.read_verdicts().get(stored_key)
+        record = None if force or target.failed_trial() else store.read_verdicts().get(stored_key)
         if record is not None and not record["ok"]:
             record = None  # a failed result is never reused: the host can have changed (a missing runtime library)
         if record is None or (level == "L3" and record["level"] == "L2" and record["ok"]):
@@ -199,6 +218,13 @@ def verify(keys: Sequence[str] | None = None, *, level: str = "L3", device_key: 
             cut = record.get("reason_code") == "timed-out" and timeout < TIMEOUT_SECONDS
             if record.get("reason_code") != "cancelled" and not cut:
                 store.write_verdict(stored_key, record)
+                cause = failure_cause(record)
+                if cause:
+                    logger.warning(f"The check of the EP '{key}' failed on this system, so it is stopped ({cause}): {record.get('reason')}")
+                elif not record["ok"]:
+                    logger.warning(f"The EP '{key}' gives correct results on this system, but it can be slow: {record.get('reason')}")
+                if target.unit is not None and (cause or record["level"] == "L3"):
+                    local_results.note_trial(target.pair, cause, record.get("reason"))
         verdicts.append(Verdict(key, record["level"], record["ok"], stored_key, pack["id"] if pack else None,
                                 pack["version"] if pack else None, record.get("reason"), record.get("max_abs_diff"),
                                 record.get("exit_reason_code"), record.get("reason_code"), record.get("exit_code")))

@@ -128,9 +128,10 @@ def collect() -> list[str]:
 
 
 def clear_local_failure(execution_provider: str, device_key: str | None = None) -> tuple[str, ...]:
-    """Remove the local failure of an EP: the row `failed` of `quick-checks.json` and the count of unclean exits (ADR-8S4F).
+    """Let an EP run again after a failure on this PC, with no new check (ADR-8S4F, ADR-V7NW).
 
-    An application calls it when the user chooses the EP again after the warning of a failure. `device_key` names one
+    It removes the row `failed` of `quick-checks.json` and the count of unclean exits. The row of a failed trial run
+    stays as a warning: `PackStatus.failed_trial`. An application calls it when the user chooses the EP again after the warning of a failure. `device_key` names one
     GPU of `checks` of `status()`; None clears each GPU of the EP, or the chip of `coreml`. Two more unclean exits mark it as failed again. It returns the device key of each GPU whose
     failure it removed. An unknown or reserved EP key, and a device key that the EP cannot use on this host, raise
     `EpRequestError`.

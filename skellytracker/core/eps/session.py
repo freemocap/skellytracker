@@ -12,8 +12,8 @@ the new code only. The caller fills `ModelRef` from the sidecar: this module rea
 value that the EP catalog does not list, before any call of ONNX Runtime. It builds the session with
 `enable_fallback=0`. Then it checks that the requested EP is the first provider and has one node or
 more, else it raises `SessionCreationError`. Each session sets
-`session.record_ep_graph_assignment_info=1`. `session.disable_cpu_ep_fallback` stays 0, except in
-the strict probe of `verify()` (ADR-9NW0 items 1, 2, 4 and 5).
+`session.record_ep_graph_assignment_info=1`. `session.disable_cpu_ep_fallback` stays 0 (ADR-9NW0 items 1, 2,
+4 and 5; ADR-V7NW for the trial run of `verify()`).
 """
 
 import hashlib
@@ -95,8 +95,8 @@ def model_cache(catalog: EpCatalog, key: str, model: str | bytes, gpu=None) -> P
 
 
 def open_session(model, catalog: EpCatalog, key: str, options: Mapping[str, str], gpu=None, device_key: str | None = None,
-                 strict: bool = False, cpu_threads: int | None = None, intra_op_num_threads: int | None = None):
-    """Register the EP and create the session with no retry on the CPU. `strict` refuses each node on the CPU EP.
+                 cpu_threads: int | None = None, intra_op_num_threads: int | None = None):
+    """Register the EP and create the session with no retry on the CPU.
 
     `cpu_threads` sets the intra-op threads of a session with no GPU. With None, ONNX Runtime
     uses its default. A session on a GPU (a GPU pack or `directml`) uses `intra_op_num_threads`
@@ -110,8 +110,6 @@ def open_session(model, catalog: EpCatalog, key: str, options: Mapping[str, str]
     session_options.log_severity_level = 3
     session_options.graph_optimization_level = onnxruntime.GraphOptimizationLevel.ORT_ENABLE_ALL
     session_options.add_session_config_entry("session.record_ep_graph_assignment_info", "1")
-    if strict and ep_name != CPU_EP:
-        session_options.add_session_config_entry("session.disable_cpu_ep_fallback", "1")
     options = dict(options)
     cache, cache_option = None, catalog.ep(key)["options"].get("cache_path_option")
     if cache_option:
@@ -261,7 +259,9 @@ def build_session(model: str | os.PathLike | bytes, *, execution_provider: str, 
         raise EpUnavailableError(f"The EP '{key}' is not available: {reason}.", install_hint(key))
     gate.require(target)
     exits.note_session(target)  # before the session opens: a crash at the build counts
-    if state not in ("ready", "builtin"):
+    if trial := target.failed_trial():  # `gate.require()` let it run, so the user allowed it
+        store.warn_once(f"{key}:{trial['cause']}", f"The EP '{key}' runs because it was allowed on this system, but {gate.REASONS[trial['cause']]}: {trial['detail']}.")
+    elif state not in ("ready", "builtin"):
         store.warn_once(f"{key}:{state}", f"The EP '{key}' is in the state {state}: {reason}.")
     precisions = () if model_ref is None else model_ref.precisions
     report = SessionReport(

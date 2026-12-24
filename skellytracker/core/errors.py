@@ -24,8 +24,8 @@ class EpUnavailableError(RuntimeError):
     """The EP pack is not installed, does not register, or lists no device. `hint` is the install command.
 
     A refusal of the check rule (`core/eps/gate.py`) also gives `execution_provider`, `device_key` and
-    `reason_code`: the EP key, the device key of the GPU, and `quick-check-needed`, `quick-check-failed` or
-    `unclean-exits`. `device_key` is None for `coreml`. Each other refusal leaves the three as None.
+    `reason_code`: the EP key, the device key of the GPU, and a code of `gate.REASONS`, for example
+    `wrong-results` or `unclean-exits`. `device_key` is None for `coreml`. Each other refusal leaves the three as None.
     """
 
     exit_code = EXIT_EP_UNAVAILABLE

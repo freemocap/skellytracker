@@ -361,12 +361,14 @@ def test_run_session_maps_an_out_of_memory_error_and_passes_each_other_error_thr
 
 
 def test_judge_of_the_trial_session():
-    assert _verify_child.judge({CUDA: {"Conv", "Relu"}}, CUDA, 1e-6, 1e-3) is None
-    assert _verify_child.judge({CUDA: {"FusedConv"}}, CUDA, 1e-6, 1e-3) is None
-    assert "CPUExecutionProvider" in _verify_child.judge({CPU: {"Conv", "Relu"}}, CUDA, 0.0, 1e-3)  # each node on the CPU
-    assert "Conv" in _verify_child.judge({CUDA: {"Transpose"}}, CUDA, 0.0, 1e-3)  # only Transpose nodes
-    assert "limit" in _verify_child.judge({CUDA: {"Conv", "Relu"}}, CUDA, 0.5, 1e-3)
-    assert "limit" in _verify_child.judge({CUDA: {"Conv", "Relu"}}, CUDA, None, 1e-3)
+    def code(ops_by_ep, max_abs_diff):
+        return _verify_child.judge(ops_by_ep, CUDA, max_abs_diff, 1e-3)[0]
+
+    assert code({CUDA: {"Conv", "Relu"}}, 1e-6) is None and code({CUDA: {"FusedConv"}}, 1e-6) is None
+    assert code({CPU: {"Conv", "Relu"}}, 0.0) == "no-nodes"  # each node on the CPU
+    assert code({CUDA: {"Conv"}, CPU: {"Relu"}}, 0.0) == code({CUDA: {"Transpose"}}, 0.0) == "cpu-nodes"
+    assert code({CUDA: {"Conv", "Relu"}}, 0.5) == code({CUDA: {"Conv", "Relu"}}, None) == "wrong-results"
+    assert code({CUDA: {"Conv"}, CPU: {"Relu"}}, 0.5) == "wrong-results"  # never hidden behind `cpu-nodes`
     assert "127" in verification.child_failure_reason(127) and "did not end" in verification.child_failure_reason(None)
 
 
@@ -451,10 +453,11 @@ def test_a_child_that_hangs_after_its_result_keeps_the_result(monkeypatch):
 
 @pytest.mark.parametrize(("child", "level"), [(child_fakes.crash, "L2"), (child_fakes.crash_in_l3, "L3")])
 def test_a_crash_has_the_level_that_the_child_did_not_finish(monkeypatch, child, level):
-    """A failed L2 makes the pack `not_ready`, so `recommend()` does not choose an EP whose library crashes at its load."""
+    """A crash stops the EP at each level (ADR-V7NW). A failed L2 also makes the pack `not_ready`: its library crashes at its load."""
     monkeypatch.setattr(_verify_child, "main", child)
     result = verification.run_child({"level": "L3"})
     assert (result["level"], result["ok"], result["reason_code"], result["exit_code"]) == (level, False, "crashed", 5)
+    assert verification.failure_cause(result) == "trial-crashed"
 
 
 def test_the_intra_op_threads_of_a_gpu_session(gpu_host):
