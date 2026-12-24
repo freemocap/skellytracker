@@ -225,7 +225,8 @@ class TestOnnxSessionThreadsVerificationFields:
             expected_filename="stub-expected.onnx",
             expected_sha256="deadbeef",
         )
-        config = OnnxSessionConfig(batch_size=1, models=[spec])
+        # Auto can select an EP pack of this computer, and a pack does not use the patched session builder.
+        config = OnnxSessionConfig(batch_size=1, models=[spec], execution_provider="cpu")
         fake_ort_session = MagicMock(spec=ort.InferenceSession)
 
         with patch(
