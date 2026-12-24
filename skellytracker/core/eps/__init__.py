@@ -36,6 +36,7 @@ and takes its recommended and automatic choices from `recommend()`:
   when the user chooses the EP again (ADR-8S4F).
 - `verify([key])` repeats the trial run in a child process. `Verdict.ok` true ends the stop after a failed trial run.
   `PackStatus.failed_trial` and `failed_trial_detail` give that failure, also after the user allowed the EP (ADR-V7NW).
+  `end_local_permission(key, device_key)` takes that permission back. It also ends when the driver changes.
 - `note_exit_requested()` is the exit notice: an application calls it when the user closes it, so that the end of
   its process does not count as an unclean exit.
 - `suggest_execution_provider(saved_execution_provider)` gives the EP key to use on this host for an
@@ -48,7 +49,11 @@ and takes its recommended and automatic choices from `recommend()`:
 """
 
 from skellytracker.core.eps.catalog import EpCatalog, load_catalog
-from skellytracker.core.eps.exits import clear_local_failure, note_exit_requested
+from skellytracker.core.eps.exits import (
+    clear_local_failure,
+    end_local_permission,
+    note_exit_requested,
+)
 from skellytracker.core.eps.gate import set_check_rule
 from skellytracker.core.eps.installer import download, gc, install, plan_install, remove
 from skellytracker.core.eps.recommendation import (
@@ -115,6 +120,7 @@ __all__ = [
     "check_start",
     "clear_local_failure",
     "download",
+    "end_local_permission",
     "ensure_registered",
     "gc",
     "install",

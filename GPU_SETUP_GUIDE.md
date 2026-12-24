@@ -108,7 +108,8 @@ A check that passes ends the stop after a failed check. To use the EP with no ne
 uv run skellytracker-eps retry cuda
 ```
 
-After a failed check, each run then gives a warning, because the results can be wrong.
+After a failed check, each run then gives a warning, because the results can be wrong. After a driver update, the EP is
+stopped again.
 
 ## Install with no network
 

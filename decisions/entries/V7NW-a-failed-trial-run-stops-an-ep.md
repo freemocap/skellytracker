@@ -13,6 +13,8 @@
    new version of the pack starts with no failure, because its install runs a check.
 4. **The user allows it.** `clear_local_failure()` lets the EP run with no new check. After a failed trial run, the
    failure stays in `PackStatus.failed_trial` and each process that uses the EP logs a warning, until a trial run passes.
+   The permission ends when a trial run passes, when the user ends it (`end_local_permission()`), after two unclean exits
+   in a row, or when the pack version, the driver or the GPU model changes. A restart does not end it.
 5. **Not stored.** A check that a user cancels, or that a time limit shorter than the default stops, changes nothing.
 
 The rules of [ADR-M6R2](M6R2-verify-never-reuses-a-failed-result.md) and

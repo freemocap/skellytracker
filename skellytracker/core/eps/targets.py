@@ -57,6 +57,10 @@ class EpTarget:
         return local_results.pair_key(self.catalog, self.key, self.unit, self.os_name)
 
     @property
+    def driver(self) -> str | None:
+        return None if self.gpu is None else self.gpu.driver_version
+
+    @property
     def verdict_key(self) -> str:
         return store.verdict_key(self.catalog, store.pack_row(self.catalog, self.key), self.gpu, self.device_key, self.os_build)
 
@@ -68,7 +72,7 @@ class EpTarget:
 
     def local_result(self) -> tuple[str | None, str | None]:
         """`local_results.read_result()` of this target."""
-        return (None, None) if self.unit is None else local_results.read_result(self.pair)
+        return (None, None) if self.unit is None else local_results.read_result(self.pair, self.driver)
 
     def failed_trial(self) -> dict | None:
         """`local_results.read_trial()` of this target."""

@@ -12,10 +12,11 @@ L3 result stays usable, with one warning line for each process.
 
 A failed check stops the EP on the GPU model (ADR-V7NW): wrong results, a crash, no end in the time limit, or an error.
 `gate.py` then refuses it, also after a driver update, until a check passes or the user allows it with
-`clear_local_failure()`. This applies also to `directml` and `coreml`, which no install checks. One failure does not
+`clear_local_failure()`, for this driver only. This applies also to `directml` and `coreml`, which no install checks. One failure does not
 stop the EP: the results are correct, but the CPU EP ran a part of the model (`cpu-nodes`).
 
-Do not call `verify()` in a daemonic worker process: it starts a child process. `spawn_child()` runs each child of
+Do not call `verify()` while a run uses the GPU: a full GPU memory gives a failure that stops the EP. Do not call it in a
+daemonic worker process: it starts a child process. A worker thread can call it. `spawn_child()` runs each child of
 `eps` that loads an EP library.
 """
 

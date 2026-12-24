@@ -127,19 +127,37 @@ def collect() -> list[str]:
     return marked
 
 
-def clear_local_failure(execution_provider: str, device_key: str | None = None) -> tuple[str, ...]:
-    """Let an EP run again after a failure on this PC, with no new check (ADR-8S4F, ADR-V7NW).
-
-    It removes the row `failed` of `quick-checks.json` and the count of unclean exits. The row of a failed trial run
-    stays as a warning: `PackStatus.failed_trial`. An application calls it when the user chooses the EP again after the warning of a failure. `device_key` names one
-    GPU of `checks` of `status()`; None clears each GPU of the EP, or the chip of `coreml`. Two more unclean exits mark it as failed again. It returns the device key of each GPU whose
-    failure it removed. An unknown or reserved EP key, and a device key that the EP cannot use on this host, raise
-    `EpRequestError`.
-    """
+def _targets(execution_provider: str, device_key: str | None) -> list[EpTarget]:
     found = targets(load_catalog(), execution_provider, probe_host())  # an unknown or reserved key raises `EpRequestError`
     if device_key is not None:
         found = [target for target in found if target.check_key == device_key]
         if not found:
             raise EpRequestError(f"{device_key!r} is not a GPU of this host that {execution_provider!r} can use")
-    failed = local_results.clear_failures([target.pair for target in found])
+    return found
+
+
+def clear_local_failure(execution_provider: str, device_key: str | None = None) -> tuple[str, ...]:
+    """Let an EP run again after a failure on this PC, with no new check (ADR-8S4F, ADR-V7NW).
+
+    It removes the row `failed` of `quick-checks.json` and the count of unclean exits. The row of a failed trial run
+    stays as a warning: `PackStatus.failed_trial`. The permission after a failed trial run ends when a trial run
+    passes, with `end_local_permission()`, after two unclean exits in a row, and when the pack version, the driver or
+    the GPU model changes. An application calls it when the user chooses the EP again after the warning of a failure. `device_key` names one
+    GPU of `checks` of `status()`; None clears each GPU of the EP, or the chip of `coreml`. Two more unclean exits mark it as failed again. It returns the device key of each GPU whose
+    failure it removed. An unknown or reserved EP key, and a device key that the EP cannot use on this host, raise
+    `EpRequestError`.
+    """
+    found = _targets(execution_provider, device_key)
+    failed = local_results.clear_failures({target.pair: target.driver for target in found})
     return tuple(target.check_key for target in found if target.pair in failed)
+
+
+def end_local_permission(execution_provider: str, device_key: str | None = None) -> tuple[str, ...]:
+    """Stop an EP again that `clear_local_failure()` allowed after a failed trial run (ADR-V7NW).
+
+    The arguments and the errors are those of `clear_local_failure()`. It returns the device key of each GPU on which
+    the EP is stopped again. After an other failure there is no permission to end: `clear_local_failure()` removed that failure.
+    """
+    found = _targets(execution_provider, device_key)
+    ended = local_results.end_permission([target.pair for target in found])
+    return tuple(target.check_key for target in found if target.pair in ended)
