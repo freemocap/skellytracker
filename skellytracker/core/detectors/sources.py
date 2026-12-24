@@ -30,7 +30,8 @@ The rules of the sources (decision T0C1):
   sidecars.
 - `model_sources.yaml` gives one commit of `prod`, as `revision`. The ONNX files of the built-in
   pipelines download from that commit. The list of each repository reads the head commit. The
-  history of `prod` must not be squashed.
+  history of `prod` must not be squashed. `files` of `prod` gives the size of each of these files, for the
+  download plan. The sidecars hold their hashes (decision 6NEN).
 - The landmark schema registry does not read the root of a source. For now, a sidecar of a source
   can use only a landmark schema of the package. A sidecar with an other schema is not usable.
 - The model manager of MediaPipe downloads a task file as before, with no hash check, no prompt and
@@ -42,7 +43,7 @@ import json
 import os
 import re
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -75,6 +76,7 @@ class ModelSourceEntry:
     catalogs scan. It can be absent: a repository with no download has no root folder yet.
     `commit` and `fetched_at` are the commit and the UTC time of the last refresh of a repository
     (`refresh_model_source`). They are None for a folder, and for a repository that is not fetched.
+    `files` is the size of each ONNX file at `revision` by its path, only for a source of the project.
     """
 
     name: str
@@ -85,6 +87,7 @@ class ModelSourceEntry:
     revision: str | None = None
     commit: str | None = None
     fetched_at: str | None = None
+    files: dict[str, int] = field(default_factory=dict)
 
 
 def _beside_user_root(user_root: Path | str | None) -> Path:
@@ -114,8 +117,8 @@ def _source(name: str, row: dict[str, Any], channel: str, beside: Path) -> Model
         raise ModelSourceError(f"the source name {name!r} must be lower-case letters, digits and `-`")
     if (folder is None) == (repository is None):
         raise ModelSourceError(f"the source {name!r} must give exactly one of `folder` and `repository`")
-    if set(row) - {"folder", "repository", "revision"}:
-        raise ModelSourceError(f"the source {name!r} has unknown fields: {sorted(set(row) - {'folder', 'repository', 'revision'})}")
+    if unknown := set(row) - {"folder", "repository", "revision"} - ({"files"} if channel != USER_SOURCE else set()):
+        raise ModelSourceError(f"the source {name!r} has unknown fields: {sorted(unknown)}")
     if repository is not None:
         if isinstance(repository, str) and repository.startswith(HUGGING_FACE):  # the address form
             repository = repository[len(HUGGING_FACE) :].rstrip("/")
@@ -129,7 +132,7 @@ def _source(name: str, row: dict[str, Any], channel: str, beside: Path) -> Model
             commit, fetched_at = str(state["commit"]), str(state["fetched_at"])
         except (OSError, ValueError, KeyError, TypeError):
             commit = fetched_at = None  # not fetched
-        return ModelSourceEntry(name, channel, root, None, repository, revision, commit, fetched_at)
+        return ModelSourceEntry(name, channel, root, None, repository, revision, commit, fetched_at, row.get("files") or {})
     if not isinstance(folder, str) or not Path(folder).is_absolute() or revision is not None:
         raise ModelSourceError(f"the folder of the source {name!r} must be an absolute path, with no `revision`; it is {folder!r}")
     return ModelSourceEntry(name, channel, lexical_path(folder), lexical_path(folder))

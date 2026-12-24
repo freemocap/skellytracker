@@ -140,31 +140,6 @@ def break_newer_dependency(catalog, lock):
     catalog["eps"]["cuda"]["packs"][0]["newer_versions"] = [{"version": "0.3.0", "ort": {}, "dependency_wheels": {"other": "1.0"}}]
 
 
-MODEL = {"path": "detectors/m.onnx", "url": "https://example.invalid/m.onnx", "sha256": "0" * 64, "bytes": 1}
-
-
-def test_a_valid_model_row_passes():
-    catalog, lock = load()
-    catalog["models"] = [MODEL]
-    assert problems(catalog, lock) == []
-
-
-def break_model_path(catalog, lock):
-    catalog["models"] = [{**MODEL, "path": "../escape.onnx"}]
-
-
-def break_model_url(catalog, lock):
-    catalog["models"] = [{**MODEL, "url": "http://example.invalid/m.onnx"}]
-
-
-def break_model_sha(catalog, lock):
-    catalog["models"] = [{**MODEL, "sha256": "abc"}]
-
-
-def break_model_bytes(catalog, lock):
-    catalog["models"] = [{**MODEL, "bytes": 0}]
-
-
 def break_windows_ml_name(catalog, lock):
     del catalog["eps"]["amdgpu"]["ep_name"]
 
@@ -196,7 +171,7 @@ def test_a_newer_versions_row_with_a_claim_passes():
                                     break_other_group, break_lock_version, break_lock_order, break_lock_sha, break_lock_indexes, break_group, break_darwin, break_reserved, break_evidence, break_candidate,
                                     break_device_id, break_url, break_sha, break_lock_row, break_revision,
                                     break_successor, break_unknown_successor, break_status, break_newer_version, break_newer_dependency,
-                                    break_model_path, break_model_url, break_model_sha, break_model_bytes, break_windows_ml_name,
+                                    break_windows_ml_name,
                                     break_plugin_without_route, break_linux_lock_row],
                          ids=lambda change: change.__name__)
 def test_check_finds_each_defect(change):

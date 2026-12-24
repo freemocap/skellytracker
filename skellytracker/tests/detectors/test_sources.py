@@ -184,22 +184,18 @@ def test_a_refresh_with_a_wrong_file_or_a_wrong_source_changes_nothing(root: Pat
 
 
 def test_the_pin_of_prod_names_the_onnx_files_of_the_package_sidecars() -> None:
-    """ADR-T0C1 item 9: each ONNX file of a package sidecar is a row of `models` at the commit `revision` of `prod`."""
-    from skellytracker.core.eps.catalog import load_catalog
+    """ADR-T0C1 item 9, ADR-6NEN: each ONNX file of a package sidecar has its size in `files` of `prod`."""
     from skellytracker.core.model_spec import load_sidecar
 
     (prod,) = [source for source in sources.list_model_sources() if source.name == "prod"]
     assert prod.revision is not None
-    rows = {row["path"]: row for row in load_catalog().data["models"]}
-    expected = {}
+    expected = set()
     for path, _, _ in catalog.discover_sidecars(catalog.PACKAGE_SIDECAR_ROOT):
         model = load_sidecar(path, catalog.PACKAGE_SIDECAR_ROOT, None)
         for size in model.sizes.values():
             for artifact in size.onnx.precision_artifacts.values():
-                expected[(path.parent / artifact.filename).relative_to(catalog.PACKAGE_SIDECAR_ROOT).as_posix()] = artifact.sha256
-    assert {path: row["sha256"] for path, row in rows.items()} == expected
-    for path, row in rows.items():
-        assert row["url"] == f"{sources.HUGGING_FACE}{prod.repository}/resolve/{prod.revision}/{path}"
+                expected.add((path.parent / artifact.filename).relative_to(catalog.PACKAGE_SIDECAR_ROOT).as_posix())
+    assert prod.files.keys() == expected and all(type(size) is int and size > 0 for size in prod.files.values())
 
 
 # ---------------------------------------------------------------------------------------------
@@ -276,7 +272,6 @@ def test_download_models_raises_the_public_errors_for_a_cancel_and_for_a_full_di
 
 def test_the_plan_gives_no_address_for_a_folder_and_the_pinned_commit_of_prod_for_the_package(root: Path, all_sections: None) -> None:  # noqa: F811
     from skellytracker.core.detectors import model_download, plan_model_download
-    from skellytracker.core.eps.catalog import load_catalog
     from skellytracker.tests.detectors.test_catalog import KEY, PIN
 
     put(root, BASES["nms"](), files=False)
@@ -284,6 +279,7 @@ def test_the_plan_gives_no_address_for_a_folder_and_the_pinned_commit_of_prod_fo
     assert (plan.items, plan.total_bytes, plan.no_address) == ((), 0, (f"{KEY}:demo-n_b3_fp32.onnx",))
 
     (builtin,) = [entry for entry in list_detectors(root) if entry.key == "charuco@skellytracker"]  # an entry of the source `skellytracker`
-    address, sizes = model_download._place(builtin, {source.name: source for source in list_model_sources(root)})
-    rows = load_catalog().data["models"]
-    assert rows and all(row["url"] == address + row["path"] and sizes[row["path"]] == row["bytes"] for row in rows)
+    found = {source.name: source for source in list_model_sources(root)}
+    address, sizes = model_download._place(builtin, found)
+    prod = found["prod"]
+    assert address == f"{sources.HUGGING_FACE}{prod.repository}/resolve/{prod.revision}/" and sizes == prod.files != {}

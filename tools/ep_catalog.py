@@ -37,9 +37,7 @@ Usage::
 - an allow-list holds ``device_id``, or an allowed value is not a list of strings or ``positive-int``;
 - a hardware class has no ``id``, no ``ranking_evidence`` or a candidate that is not an EP key that a
   request can name, or two hardware classes have one ``id``;
-- a successor of a key of ``legacy_keys`` is not an EP key that a request can name;
-- a row of ``models`` has no relative ``path`` without ``..``, no ``https`` URL, no sha256 of 64
-  hex characters or no positive ``bytes`` (ADR-Y14H item 12).
+- a successor of a key of ``legacy_keys`` is not an EP key that a request can name.
 
 ``--refresh`` uses the network. Only this mode writes ``ep_lock.yaml``. It reads ``pyproject.toml`` and
 ``uv.lock``. Run ``uv lock`` first. For each pack and each platform of the catalog that the
@@ -249,14 +247,6 @@ def check(catalog: dict, lock: dict, catalog_text: str, pyproject_text: str, uv_
         problems += [f"hardware class {row_id}: the candidate {c} is not an EP key" for c in row.get("candidates", ()) if c not in usable]
     for old, successors in catalog.get("legacy_keys", {}).items():
         problems += [f"legacy key {old}: the successor {s} is not an EP key" for s in successors if s not in usable]
-    for item in catalog.get("models") or ():
-        item = item if isinstance(item, dict) else {}
-        path = str(item.get("path", ""))
-        if not (path and not path.startswith(("/", "\\")) and ":" not in path and ".." not in re.split(r"[\\/]", path)
-                and str(item.get("url", "")).startswith("https://") and re.fullmatch(r"[0-9a-f]{64}", str(item.get("sha256", "")))
-                and isinstance(item.get("bytes"), int) and not isinstance(item["bytes"], bool) and item["bytes"] > 0):
-            problems.append(f"model {path or '?'}: needs a relative path with no '..', an https URL, "
-                            "a sha256 of 64 hex characters and a positive size")
     return problems
 
 

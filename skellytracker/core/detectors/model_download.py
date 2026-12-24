@@ -84,13 +84,10 @@ class ModelDownloadPlan:
 def _place(entry: DetectorEntry, found: dict[str, sources.ModelSourceEntry]) -> tuple[str, dict[str, Any]] | None:
     """The address of the root of the sidecar in a repository, and the size of each ONNX file there by its path."""
     if entry.source == sources.BUILTIN_SOURCE:
-        from skellytracker.core.eps.catalog import load_catalog
-
         prod = found.get("prod")
         if prod is None or prod.revision is None:
             return None
-        sizes = {row["path"]: row["bytes"] for row in load_catalog().data["models"]}
-        return f"{sources.HUGGING_FACE}{prod.repository}/resolve/{prod.revision}/", sizes
+        return f"{sources.HUGGING_FACE}{prod.repository}/resolve/{prod.revision}/", prod.files
     source = found.get(entry.source)
     if source is None or source.repository is None or source.commit is None:
         return None
