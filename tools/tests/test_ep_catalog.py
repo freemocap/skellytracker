@@ -27,6 +27,7 @@ def load() -> tuple[dict, dict]:
 
 
 def problems(catalog: dict, lock: dict, pyproject: str = PYPROJECT, uv_lock: str = UV_LOCK) -> list[str]:
+    lock["content_sha256"] = ep_catalog.content_sha256(lock)  # each test finds its own defect, not only an edited lock
     return ep_catalog.check(catalog, lock, CATALOG_TEXT, pyproject, uv_lock)
 
 
@@ -191,6 +192,47 @@ def test_check_finds_a_group_of_pyproject_that_the_lock_does_not_follow(old, new
     assert any(text in problem for problem in found), found
 
 
+LINUX_PIN, WINDOWS_PIN = '"onnxruntime==1.30.0 ;', '"onnxruntime-windowsml==1.30.0.202609102321 ;'
+TRT = "onnxruntime-ep-nv-tensorrt-rtx-cu13==0.5.0 ; sys_platform "
+
+
+@pytest.mark.parametrize(("changes", "text"), [
+    ([(LINUX_PIN, '"onnxruntime==1.30.1 ;')], "not one exact release on each OS"),  # `dependencies` and the override
+    ([(WINDOWS_PIN, '"onnxruntime-windowsml==1.30.1.202610302006 ;')], "not one exact release on each OS"),
+    ([(LINUX_PIN, '"onnxruntime>=1.30.0 ;')], "not one exact release on each OS"),
+    ([(LINUX_PIN, '"onnxruntime==1.30.0 ; sys_platform == \'linux\'", "onnxruntime==1.29.0 ; sys_platform == \'darwin\' and')], "not one exact release"),
+    ([("    " + LINUX_PIN, '    "onnxruntime==1.31.1 ;'), (WINDOWS_PIN, '"onnxruntime-windowsml==1.31.1.1 ;')], "override-dependencies"),
+    ([('override-dependencies = ["onnxruntime==1.30.0', 'override-dependencies = ["onnxruntime==1.31.1')], "override-dependencies"),
+    ([(f"[\"{TRT}!= 'darwin'\"]", f"[\"{TRT}== 'win32'\", \"{TRT.replace('0.5.0', '0.4.0')}== 'linux'\"]")], "two versions"),
+    ([(LINUX_PIN, '"onnxruntime==1.31.1 ;'), (WINDOWS_PIN, '"onnxruntime-windowsml==1.31.1.1 ;')], "cuda/cuda-cu13: the `ort` claim"),
+], ids=["linux-and-mac-only", "windows-only", "range", "mac-only", "not-the-override", "override-only", "ep-differs-by-os", "ep-not-tested"])
+def test_lockstep_fails_also_when_the_locks_follow_the_change(changes, text):
+    changed = PYPROJECT
+    for old, new in changes:
+        assert old in changed
+        changed = changed.replace(old, new)
+    found = ep_catalog.lockstep_problems(*load(), tomllib.loads(changed))
+    assert any(text in problem for problem in found), found
+
+
+def test_a_field_test_pack_can_be_behind():
+    catalog, lock = load()
+    assert ep_catalog.lockstep_problems(catalog, lock, tomllib.loads(PYPROJECT)) == []  # AMD tested MIGraphX with 1.29 only
+    catalog["eps"]["migraphx"]["packs"][0]["status"] = "ready"
+    assert any("migraphx" in problem for problem in ep_catalog.lockstep_problems(catalog, lock, tomllib.loads(PYPROJECT)))
+
+
+@pytest.mark.parametrize("edit", [
+    lambda row: row["preload"].reverse(),
+    lambda row: row.update(library="other.so"),
+    lambda row: row["wheels"][0].update(sha256="a" * 64),
+], ids=["preload", "library", "sha256"])
+def test_check_finds_an_edit_by_hand_that_uv_lock_cannot_show(edit):
+    catalog, lock = load()
+    edit(lock["packs"]["trt-rtx-cu13"]["manylinux_x86_64"])
+    assert any("edited by hand" in problem for problem in ep_catalog.check(catalog, lock, CATALOG_TEXT, PYPROJECT, UV_LOCK))
+
+
 def wheel_bytes(members: dict[str, bytes]) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
@@ -256,6 +298,7 @@ def test_refresh_reads_the_groups_and_uv_lock_and_downloads_no_wheel_with_a_hash
                and wheel["index_hash"] == "sha256" for wheel in windows["wheels"])
     assert windows["download_bytes"] == sum(len(project.site[wheel["url"]]) for wheel in windows["wheels"])
     assert first["catalog_revision"] == ep_catalog.revision_of("text")
+    assert first["content_sha256"] == ep_catalog.content_sha256(yaml.safe_load(yaml.safe_dump(first)))  # the same after the file
     assert first["indexes"] == {"pypi": "https://pypi.org/simple/", "test": "https://index.test/simple/"}
 
 
