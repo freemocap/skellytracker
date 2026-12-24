@@ -11,6 +11,7 @@ from skellytracker.core.eps import (
     exits,
     gate,
     installer,
+    local_results,
     recommendation,
     registration,
     session,
@@ -114,6 +115,25 @@ def test_the_user_can_allow_the_ep_and_the_warning_stays(check, monkeypatch, cap
     assert "it was allowed on this system, but it gave wrong results" in caplog.text
     check(PASS)
     assert row().failed_trial is None
+
+
+def test_the_permission_ends_with_the_driver_and_when_the_user_ends_it(check, monkeypatch):
+    check(WRONG)
+    eps.clear_local_failure("cuda")
+    use_host(monkeypatch, gpu(driver="620.10"))
+    assert row().reason_code == "wrong-results"
+    assert eps.clear_local_failure("cuda") == ("gpu:10de:2484:0",) and row().usable  # allowed again, with the new driver
+    assert eps.end_local_permission("cuda") == ("gpu:10de:2484:0",) and row().reason_code == "wrong-results"
+    assert eps.end_local_permission("cuda") == ()
+
+
+def test_two_unclean_exits_end_the_permission_and_keep_the_cause(check):
+    check(WRONG)
+    eps.clear_local_failure("cuda")
+    pair = gate.EpTarget(eps.load_catalog(), "cuda", gpu(), "gpu:10de:2484:0", "Windows").pair
+    with store.store_lock():
+        assert [local_results.count_unclean_exits([pair]) for _ in range(2)] == [[], [pair]]
+    assert row().reason_code == "wrong-results"
 
 
 def test_retry_says_that_an_ep_with_a_library_that_does_not_load_still_cannot_run(check, capsys):
