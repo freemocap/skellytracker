@@ -96,3 +96,13 @@ class GnmHeadFitterConfig(ParametricFitterConfig):
     ransac_iterations: int = Field(default=100, ge=1)
     pnp_threshold_px: float = Field(default=8.0, gt=0)
     seed: int = 0
+    # Input sanity checks. Observed face size relative to GNM's average head
+    # (from 3D or multi-view points): outside [1/warn, warn] logs a warning,
+    # outside [1/error, error] raises, since no real head is that far from
+    # average and the usual cause is wrong calibration units (board square
+    # size) or world_unit_m. Given 3D points must also reproject onto the 2D
+    # keypoints; a larger median disagreement means they are not in the
+    # calibration's world frame.
+    scale_warning_ratio: float = Field(default=1.2, gt=1)
+    scale_error_ratio: float = Field(default=1.5, gt=1)
+    max_3d_reprojection_disagreement_px: float = Field(default=30.0, gt=0)

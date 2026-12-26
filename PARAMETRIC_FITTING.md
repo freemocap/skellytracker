@@ -49,7 +49,11 @@ first use. The base `parametric` types and the GNM config import without the ext
    triangulated internally (confidence-weighted DLT, used only for this init),
    because a single view's PnP depth error leaves the other views far outside
    the robust 2D kernel. PnP in the best view is the fallback and the monocular
-   path. Unsolved frames are interpolated.
+   path. Unsolved frames are interpolated. Two input checks run here: given 3D
+   points must reproject onto the 2D keypoints (otherwise they are in another
+   world frame, e.g. re-oriented after triangulation, and fitting stops), and the
+   observed face size is compared with GNM's average head, which catches wrong
+   calibration units (board square size or `world_unit_m`) with a suggested fix.
 2. **2D pose fit**, only without 3D points: pose and expression are fitted per
    frame to every view.
 3. **Shape**, once per person: identity is solved on spread-out, well-observed

@@ -6,6 +6,7 @@ correspondence, independently of the fitter's sparse forward pass.
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 
 import cv2
@@ -266,3 +267,20 @@ def test_vertices_are_in_world_units(fitter, scenario) -> None:
     face = fitter.model.vertex_group_mask("hockey_mask")
     error_mm = np.linalg.norm(mesh[:, face] * result.world_unit_m - vertices[[0, 20]][:, face], axis=-1) * 1000
     assert np.median(error_mm) < 3.0
+
+
+def test_wrong_calibration_units_are_reported(fitter, scenario) -> None:
+    names, _, _, points = scenario
+    inputs = _inputs(points, names, n_cameras=2, with_3d=False)
+    mislabeled = dataclasses.replace(inputs, world_unit_m=0.0005)
+    with pytest.raises(ValueError, match=r"0\.5\dx the size of GNM's average head.*about 0\.00(09|10)"):
+        fitter.fit_sequence(mislabeled)
+
+
+def test_3d_points_in_another_world_frame_are_rejected(fitter, scenario) -> None:
+    names, _, _, points = scenario
+    inputs = _inputs(points, names, n_cameras=2, with_3d=True)
+    rotation, _ = cv2.Rodrigues(np.array([0.0, 0.0, 2.0]))
+    reoriented = dataclasses.replace(inputs, points_3d=inputs.points_3d @ rotation.T + 300.0, confidence_3d=None)
+    with pytest.raises(ValueError, match="not in the calibration's world frame"):
+        fitter.fit_sequence(reoriented)

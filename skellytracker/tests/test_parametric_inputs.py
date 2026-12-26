@@ -33,6 +33,7 @@ from skellytracker.core.parametric.rigid_alignment import (
     fill_missing_poses,
     pnp_world_pose,
     ransac_rigid_transform,
+    similarity_scale,
     triangulate_views,
     weighted_rigid_transform,
 )
@@ -292,6 +293,30 @@ def test_triangulate_views_recovers_points_and_masks_single_view() -> None:
     np.testing.assert_allclose(out_confidence[2:], 1.0)
 
 
+def test_triangulate_views_millimeter_calibration_with_camera_at_origin() -> None:
+    rng = np.random.default_rng(6)
+    points = rng.normal(size=(30, 3)) * 50.0 + np.array([0.0, 0.0, 600.0])
+    intrinsics = np.array([[945.0, 0, 639.5], [0, 945.0, 359.5], [0, 0, 1]])
+    origin_camera = CameraParameters(
+        name="2725", intrinsic_matrix=intrinsics, distortion=np.zeros(5),
+        rotation_vector=np.zeros(3), translation=np.zeros(3), image_size=(1280, 720),
+    )
+    side_camera = CameraParameters(
+        name="539d", intrinsic_matrix=intrinsics, distortion=np.zeros(5),
+        rotation_vector=np.array([-0.1, 1.04, 0.12]), translation=np.array([-530.0, -199.0, 162.0]),
+        image_size=(1280, 720),
+    )
+    cameras = (origin_camera, side_camera)
+    pixels = np.stack([camera.project(points) for camera in cameras])
+    pixels += rng.normal(scale=1.0, size=pixels.shape)
+    triangulated, _ = triangulate_views(pixels, np.ones((2, 30)), cameras)
+    errors = np.stack([np.linalg.norm(camera.project(triangulated) - pixels[i], axis=-1)
+                       for i, camera in enumerate(cameras)])
+    assert np.median(errors[0]) > 0.05 and np.median(errors[1]) > 0.05
+    assert np.median(errors) < 1.5
+    assert np.median(np.linalg.norm(triangulated - points, axis=-1)) < 3.0
+
+
 def test_fill_missing_poses_interpolates_and_holds_ends() -> None:
     rotations = np.tile(np.eye(3), (4, 1, 1))
     rotations[3], _ = cv2.Rodrigues(np.array([0.0, 0.6, 0.0]))
@@ -317,3 +342,10 @@ def test_gnm_config_round_trips_through_json() -> None:
     config = GnmHeadFitterConfig(window_size=64, sigma_2d_px=3.0)
     restored = GnmHeadFitterConfig.model_validate_json(config.model_dump_json())
     assert restored == config
+
+
+def test_similarity_scale_recovers_scale_under_rotation() -> None:
+    rng = np.random.default_rng(7)
+    source = rng.normal(size=(25, 3))
+    target = 0.54 * source @ _random_rotation(rng).T + np.array([1.0, -2.0, 3.0])
+    assert similarity_scale(source, target) == pytest.approx(0.54)

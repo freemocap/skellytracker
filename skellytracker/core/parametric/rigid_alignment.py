@@ -29,6 +29,24 @@ def weighted_rigid_transform(
     return rotation, target_mean - rotation @ source_mean
 
 
+def similarity_scale(
+    source: NDArray[np.float64],
+    target: NDArray[np.float64],
+    weights: NDArray[np.float64] | None = None,
+) -> float:
+    """Umeyama scale s of the best similarity transform target ~ s R source + t."""
+    w = np.ones(len(source)) if weights is None else np.asarray(weights, dtype=np.float64)
+    w = w / w.sum()
+    source_centered = source - w @ source
+    target_centered = target - w @ target
+    covariance = (target_centered * w[:, None]).T @ source_centered
+    u, singular_values, vt = np.linalg.svd(covariance)
+    signs = np.ones(3)
+    signs[2] = np.sign(np.linalg.det(u @ vt))
+    variance = float(w @ np.sum(source_centered**2, axis=1))
+    return float(singular_values @ signs) / variance
+
+
 def ransac_rigid_transform(
     source: NDArray[np.float64],
     target: NDArray[np.float64],
@@ -119,10 +137,22 @@ def triangulate_views(
     mean over contributing views. No outlier rejection: callers should use a
     robust consumer such as ransac_rigid_transform.
     """
+    # Precondition: normalized image coordinates, and a world frame centered on the
+    # cameras and scaled by their spread, so units (mm vs m) and a camera at the
+    # origin don't make the DLT ill-conditioned.
+    centers = np.stack([camera.position_world for camera in cameras])
+    origin = centers.mean(axis=0)
+    scale = float(np.mean(np.linalg.norm(centers - origin, axis=1))) or 1.0
     projections = np.stack([
-        camera.intrinsic_matrix @ np.hstack([camera.rotation_matrix, camera.translation[:, None]])
+        np.hstack([camera.rotation_matrix, ((camera.rotation_matrix @ origin + camera.translation) / scale)[:, None]])
         for camera in cameras
     ])
+    homogeneous_pixels = np.concatenate(
+        [undistorted_pixels, np.ones((*undistorted_pixels.shape[:-1], 1))], axis=-1
+    )
+    normalized = np.einsum("cij,ckj->cki", np.linalg.inv(np.stack([c.intrinsic_matrix for c in cameras])),
+                           homogeneous_pixels)
+    undistorted_pixels = normalized[..., :2] / normalized[..., 2:]
     observed = np.isfinite(undistorted_pixels).all(axis=-1) & (confidence > 0)
     weights = np.where(observed, confidence, 0.0)
     pixels = np.where(observed[..., None], undistorted_pixels, 0.0)
@@ -136,7 +166,7 @@ def triangulate_views(
     views = (weights > 0).sum(axis=0)
     usable = (views >= 2) & (np.abs(homogeneous[:, 3]) > 1e-12)
     points = np.full((confidence.shape[1], 3), np.nan)
-    points[usable] = homogeneous[usable, :3] / homogeneous[usable, 3:]
+    points[usable] = origin + scale * homogeneous[usable, :3] / homogeneous[usable, 3:]
     out_confidence = np.where(usable, weights.sum(axis=0) / np.maximum(views, 1), 0.0)
     return points, out_confidence
 

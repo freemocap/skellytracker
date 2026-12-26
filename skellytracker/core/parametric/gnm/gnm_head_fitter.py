@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -46,6 +47,7 @@ from skellytracker.core.parametric.rigid_alignment import (
     fill_missing_poses,
     pnp_world_pose,
     ransac_rigid_transform,
+    similarity_scale,
     triangulate_views,
 )
 
@@ -294,9 +296,13 @@ class GnmHeadFitter(ParametricFitter):
         scaled_cameras = tuple(_scaled_camera(inputs, c) for c in range(inputs.n_cameras))
         triangulate = not inputs.has_3d and inputs.n_cameras >= 2
 
+        if inputs.has_3d:
+            self._check_3d_matches_2d(points_3d, confidence_3d, points_2d, confidence_2d, scaled_cameras)
+
         rotations = np.tile(np.eye(3), (n_frames, 1, 1))
         translations = np.zeros((n_frames, 3))
         solved = np.zeros(n_frames, dtype=bool)
+        scales: list[float] = []
         for frame in np.flatnonzero(problem.valid_frames):
             pose = None
             if inputs.has_3d or triangulate:
@@ -316,6 +322,8 @@ class GnmHeadFitter(ParametricFitter):
                 )
                 if fit is not None:
                     pose = fit[:2]
+                    inliers = np.flatnonzero(valid)[fit[2]]
+                    scales.append(similarity_scale(template[inliers], frame_points[inliers]))
             if pose is None:
                 counts = (confidence_2d[:, frame] > 0).sum(axis=1)
                 for camera_index in np.argsort(-counts):
@@ -336,6 +344,8 @@ class GnmHeadFitter(ParametricFitter):
                 "camera calibration and world_unit_m"
             )
         logger.info(f"Rigid init solved {solved.sum()}/{n_frames} frames")
+        if scales:
+            self._check_face_scale(float(np.median(scales)), inputs.world_unit_m)
         rotations, translations = fill_missing_poses(rotations, translations, solved, inputs.timestamps_s)
 
         root_joint = np.asarray(sparse.arrays.template_joints[0], dtype=np.float64)
@@ -349,6 +359,50 @@ class GnmHeadFitter(ParametricFitter):
             "rotations": jnp.asarray(joint_rotations, jnp.float32),
             "translation": jnp.asarray(root_translation / _TRANSLATION_PARAM_SCALE_M, jnp.float32),
         }
+
+    def _check_3d_matches_2d(
+        self,
+        points_3d: NDArray[np.float64],
+        confidence_3d: NDArray[np.float64],
+        points_2d: NDArray[np.float64],
+        confidence_2d: NDArray[np.float64],
+        cameras: tuple[CameraParameters, ...],
+    ) -> None:
+        """Raise if the 3D points don't reproject onto the 2D keypoints (different world frame)."""
+        disagreements = []
+        for camera_index, camera in enumerate(cameras):
+            both = (confidence_3d > 0) & (confidence_2d[camera_index] > 0)
+            if not both.any():
+                continue
+            pinhole = dataclasses.replace(camera, distortion=np.zeros_like(camera.distortion))
+            projected = pinhole.project(points_3d[both])
+            disagreements.append(np.linalg.norm(projected - points_2d[camera_index][both], axis=-1))
+        if not disagreements:
+            return
+        median = float(np.median(np.concatenate(disagreements)))
+        logger.info(f"3D points reproject onto the 2D keypoints with median {median:.1f} px")
+        if median > self.config.max_3d_reprojection_disagreement_px:
+            raise ValueError(
+                f"The 3D points reproject {median:.0f} px (median) from the 2D keypoints, so they are not in "
+                "the calibration's world frame or units (e.g. the 3D data was re-oriented after "
+                "triangulation, or comes from a different calibration). Pass 3D points triangulated with "
+                "these cameras, or fit without 3D points."
+            )
+
+    def _check_face_scale(self, scale: float, world_unit_m: float) -> None:
+        """Compare the observed face size with GNM's average head; wrong units show up here."""
+        ratio = max(scale, 1.0 / scale)
+        message = (
+            f"Observed face is {scale:.2f}x the size of GNM's average head. If the camera calibration's "
+            "units are wrong (check the calibration board's square size), the world unit is about "
+            f"{world_unit_m / scale:.6g} m instead of {world_unit_m:.6g} m (--world-unit-m / world_unit_m)."
+        )
+        if ratio > self.config.scale_error_ratio:
+            raise ValueError(message)
+        if ratio > self.config.scale_warning_ratio:
+            logger.warning(message)
+        else:
+            logger.info(f"Observed face is {scale:.2f}x the size of GNM's average head")
 
     def _solve_shape(
         self, problem: _PreparedProblem, init: dict[str, jax.Array]
